@@ -1,0 +1,15 @@
+# Python sanal ortami
+.venv/
+__pycache__/
+*.pyc
+
+# Kisisel veri (KVKK): plaka fotograflari ve kayitlar depoya girmez
+kayitlar/
+test_resimleri/
+*_sonuc.jpg
+
+# Kamera etiketi fotografi (varsayilan sifre iceriyor)
+OpaxCamera.jpeg
+
+# Gunluk dosyalari
+*.log
