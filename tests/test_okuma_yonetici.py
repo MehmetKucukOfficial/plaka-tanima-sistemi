@@ -42,7 +42,8 @@ def kur(mod="normal"):
     with open(yol, "w", encoding="utf-8") as f:
         f.write(SAHTE)
     os.environ["SAHTE_MOD"] = mod
-    return OkumaYoneticisi(komut=[sys.executable, yol], klasor=d), d
+    # gunluk gecici klasore: testler gercek kayitlar/gunluk'e yazmasin
+    return OkumaYoneticisi(komut=[sys.executable, yol], klasor=d, gunluk_klasoru=os.path.join(d, "gunluk")), d
 
 
 def bekle(kosul, sure=8.0):
@@ -89,6 +90,19 @@ def test_mesajlarda_sifre_gizlenir_ve_401_anlasilir():
     gizli = y._gizle("[rtsp @ 01] rtsp://admin:Gizli-123@192.168.1.211:554/stream0 DESCRIBE failed: 401 Unauthorized")
     assert "Gizli-123" not in gizli and "admin:" not in gizli and "***:***@192.168.1.211" in gizli, gizli
     assert y._gizle("baska yerde Gizli-123 gecti") == "baska yerde *** gecti"
+
+
+def test_servis_mesajlari_gunluk_dosyasina_yazilir_sifre_gizli():
+    y, d = kur()
+    y.baslat("admin", "Gizli-123")
+    assert bekle(lambda: y.durum == "calisiyor")
+    y._satir("rtsp://admin:Gizli-123@192.168.1.211 deneme")   # gizlenmemis metin dogrudan gelse bile
+    y._satir("sifre gecti: Gizli-123")
+    y.durdur()
+    gunluk = os.path.join(d, "gunluk", f"servis_{time.strftime('%Y-%m-%d')}.log")
+    icerik = open(gunluk, encoding="utf-8").read()
+    assert "Hazir. sahte okuma" in icerik and "***:***@192.168.1.211" in icerik
+    assert "Gizli-123" not in icerik, "sifre gunluk dosyasina yazilmamali"
 
 
 def test_ikinci_kez_baslatilamaz():
