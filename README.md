@@ -1,65 +1,292 @@
-# Plaka Tanıma Sistemi (Ar-Ge / Fizibilite)
+# ANPR Gate Control — Automatic Number Plate Recognition & Barrier Automation
 
-Giriş noktasında IP kamera plakayı okur; plaka izinli listedeyse Modbus röle kartı üzerinden bariyer açılır.
+![Python](https://img.shields.io/badge/python-3.11-3776AB?logo=python&logoColor=white)
+![Platform](https://img.shields.io/badge/platform-Windows-0078D6?logo=windows&logoColor=white)
+![Inference](https://img.shields.io/badge/inference-ONNX%20Runtime-005CED)
+![Status](https://img.shields.io/badge/status-R%26D%20%2F%20pilot-orange)
 
+An edge ANPR (Automatic Number Plate Recognition) system that reads vehicle plates from an IP camera,
+checks them against an allow-list and opens a gate barrier through a Modbus TCP relay board — with a
+local web dashboard for operations. Built and validated as an R&D / feasibility study on commodity
+hardware (3 MP IP camera + Waveshare Modbus PoE ETH relay), with a focus on Turkish plates.
+
+![Dashboard](docs/images/dashboard.png)
+
+*Web dashboard: live camera feed with plate overlays, allow-list management, pass log with plate crops
+and barrier outcome, manual gate override and service health.*
+
+---
+
+## Table of contents
+
+- [Features](#features)
+- [Architecture](#architecture)
+- [Hardware & network](#hardware--network)
+- [Quick start](#quick-start)
+- [Usage](#usage)
+- [Configuration](#configuration)
+- [Accuracy evaluation](#accuracy-evaluation)
+- [Testing](#testing)
+- [Project structure](#project-structure)
+- [Security & privacy](#security--privacy)
+- [Troubleshooting](#troubleshooting)
+- [Roadmap](#roadmap)
+
+## Features
+
+**Recognition pipeline**
+- Two-stage pipeline: YOLOv9 plate detector + CCT OCR (via [`fast-alpr`](https://github.com/ankandrew/fast-alpr), ONNX Runtime, CPU-only).
+- **Tiled detection** for small/distant plates: full frame + round-robin 2×2 tiles + region-of-interest
+  re-scan around tracked plates (a ~80 px plate at 5–6 m goes from *not detected* to read at 100 % confidence).
+- **Dual-read OCR**: every crop is read raw and after contrast enhancement (gamma + CLAHE for blown-out
+  plates); the more confident, rule-conformant result wins.
+- **Multi-object tracking** (IoU + centroid association) with **per-character, confidence-weighted voting**
+  across frames — a single blurry frame no longer flips the result.
+- **Fast path**: when the raw and enhanced reads agree at ≥ 97 % confidence, the decision is made on the
+  first frame.
+- **Turkish plate rules** (province code 01–81, letter/digit groups, no Q/W/X, position-aware O/0, I/1,
+  B/8 correction), **blue EU/TR band detection** (HSV) and the OCR model's **country prediction** to tell
+  domestic from foreign plates.
+- De-duplication: one event per vehicle; "last seen" debounce (30 s) and 1-character fuzzy matching
+  suppress repeated logs of the same car.
+
+**Gate control**
+- Allow-list (`izinli_plakalar.csv`) with optional validity window; **exact match** only; hot-reloaded.
+- Modbus TCP relay driver (no third-party dependency): non-blocking pulse, hard cap on pulse length,
+  guaranteed release (`finally` + retries), relay released on shutdown.
+- Barrier opens once per tracked vehicle; late decisions (vehicle already gone) are logged, not actuated.
+- Dry-run mode (`--bariyer-kapali` / dashboard "Test modu") for commissioning.
+
+**Operations**
+- Web dashboard (stdlib `http.server`, zero extra dependencies): allow-list CRUD, searchable pass log
+  with plate crops, one-click "add to allow-list", manual barrier override, service health, **live MJPEG
+  feed** (~10 fps), start/stop of the recognition service, service logs.
+- Process supervision: the recognition service runs headless as a child process, is restarted with
+  back-off on crashes, and is **not** retried on authentication failure (with a clear reason in the UI).
+- Camera credentials stored with **Windows DPAPI** (per-user, per-machine encryption); auto-start on
+  dashboard launch.
+- Pass log as CSV (`plate; date; time; country; barrier; reads; agreement; confidence; event; file`) plus
+  one cropped JPEG per vehicle named `<PLATE>_<YYYY-MM-DD>_<HH-MM-SS>.jpg`.
+
+**Tooling**
+- Accuracy evaluation (exact-match, character accuracy via Levenshtein, detection rate, latency; TR vs.
+  foreign breakdown; Markdown/CSV reports).
+- Semi-automatic labeling, Roboflow (YOLO export) → OCR training-set conversion (supports plate-box and
+  per-character annotations, incl. two-row plates), synthetic data generator.
+- Optional Roboflow hosted detector (`turkish-number-plates/1`) for offline benchmarking — never used on
+  the live feed.
+- ONVIF camera tuning (shutter cap, WDR, IR-cut) with automatic backup/restore.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    CAM["IP camera<br/>OPAX-7003 · RTSP H.265"] -->|RTSP / TCP| CAP["Frame grabber<br/>latest-frame buffer,<br/>auto-reconnect"]
+    subgraph SVC["Recognition service · plaka_oku.py (headless)"]
+        CAP --> DET["Plate detection<br/>YOLOv9 · tiled + ROI"]
+        DET --> OCR["OCR ×2<br/>raw + enhanced"]
+        OCR --> CLS["Plate rules<br/>TR / foreign"]
+        CLS --> TRK["Tracker &<br/>per-char voting"]
+        TRK --> EVT["Event"]
+    end
+    EVT --> ACL{"Allow-list"}
+    ACL -->|allowed| RLY["Modbus TCP relay<br/>CH1 pulse"] --> GATE["Barrier"]
+    EVT --> LOG["Pass log CSV<br/>+ plate crops"]
+    SVC -->|MJPEG :8081| DASH["Web dashboard :8080"]
+    DASH -->|start / stop · DPAPI creds| SVC
+    DASH --> ACL
+    DASH --> LOG
+    DASH -->|manual override| RLY
 ```
-[OPAX-7003 IP Kamera] --RTSP--> [Bilgisayar: plaka_oku.py] --Modbus TCP--> [Waveshare Röle Kartı] --CH1--> Bariyer
-```
 
-## Durum
-
-| Parça | Durum |
+| Component | Module |
 |---|---|
-| Röle kartı (Waveshare Modbus POE ETH Relay B) | Çalışıyor – CH1 bilgisayardan açılıp kapanıyor |
-| IP kamera (OPAX-7003, 3 MP) | Görüntü alınıyor (RTSP) |
-| Plaka okuma | İlk sürüm çalışıyor – gerçek plakalarla test sürüyor |
-| İzinli liste + web paneli | Planlanıyor |
+| Recognition service (capture, detection, OCR, events) | `plaka_oku.py` |
+| Multi-object tracker & voting | `takip.py` |
+| Plate rules, blue-band detection, TR/foreign classifier | `plaka_turu.py` |
+| Live MJPEG stream | `canli_yayin.py` |
+| Relay driver (Modbus TCP) | `role.py` |
+| Allow-list | `izinli.py` |
+| Gate decision policy | `bariyer.py` |
+| Web dashboard (API + static UI) | `panel.py`, `panel/index.html` |
+| Service supervisor | `okuma_yonetici.py` |
+| DPAPI credential store | `kimlik.py` |
 
-## Donanım ve ağ
+> Identifiers and user-facing strings are in Turkish (the deployment language); documentation is in English.
 
-| Cihaz | IP | Port |
-|---|---|---|
-| Röle kartı | 192.168.1.200 | Modbus TCP 502 |
-| IP kamera | 192.168.1.211 | RTSP 554 (`/stream0` ana, `/stream1` alt akış), ONVIF 80 |
-| Bilgisayar (Ethernet) | 192.168.1.50 | – |
+## Hardware & network
 
-## Kurulum
+| Device | Model | Address | Interface |
+|---|---|---|---|
+| IP camera | OPAX-7003, 3 MP (2304×1296), H.265, 12 V DC | `192.168.1.211` | RTSP `:554/stream0` (main) · `/stream1` (sub) · ONVIF |
+| Relay board | Waveshare Modbus PoE ETH Relay (B), 8 relays / 8 DI | `192.168.1.200` | Modbus TCP `:502` (FC01/02/05) |
+| Edge PC | Windows 11, 16-thread CPU (no GPU required) | `192.168.1.50` (secondary IP) | Ethernet to devices, Wi-Fi to Internet |
+
+Wiring: relay **CH1** → barrier dry-contact "open" input. Recommended for production: vehicle loop
+detector / photocell → **DI1**, plate distance 3–5 m, plate width ≥ 130 px in frame, IP65 enclosure, UPS.
+
+> If the office/home LAN uses the same `192.168.1.0/24` subnet as the devices, run
+> `scripts/ag_duzelt.ps1` (elevated) to pin host routes for the camera and relay to the Ethernet NIC.
+
+## Quick start
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+
+# fast-alpr pulls opencv-python-headless; two OpenCV builds in one site-packages corrupt each other
+# (heap corruption / random crashes). Keep exactly one:
+.\.venv\Scripts\python.exe -m pip uninstall -y opencv-python opencv-python-headless
+.\.venv\Scripts\python.exe -m pip install --no-deps opencv-python==4.12.0.88
+
+# Start the dashboard, then open http://localhost:8080
+.\.venv\Scripts\python.exe panel.py
 ```
 
-## Dosyalar
+In the dashboard enter the camera credentials, optionally tick *remember password*, and press
+**Bağlan ve başlat** (connect & start). Model weights (~13 MB) are downloaded on first run.
 
-| Dosya | Ne yapar |
-|---|---|
-| `plaka_oku.py` | Kameradan canlı ya da resimden plaka okur, Türk plaka formatına göre doğrular, çoklu kare oylaması yapar |
-| `kamera_isik.py` | Kameranın gece/gündüz modunu (ışıklarını) ONVIF ile değiştirir |
-| `role_test.ps1` | Röle kartını Modbus TCP ile test eder (durum, aç, kapat, darbe) |
-| `ag_duzelt.ps1` | Ev ağı ile cihaz ağı aynı adres aralığındayken sadece kamera ve röle trafiğini kabloya yönlendirir |
-| `Plaka_Tanima_Sistemi_Plani.md` | Ayrıntılı sistem ve fizibilite planı |
+## Usage
 
-## Kullanım
+### Dashboard
 
 ```powershell
-# Kameradan canlı (kullanıcı adı/şifre çalışırken sorulur)
-.\.venv\Scripts\python.exe plaka_oku.py
-
-# Tek resim ya da klasör
-.\.venv\Scripts\python.exe plaka_oku.py --resim ornek.jpg
-.\.venv\Scripts\python.exe plaka_oku.py --klasor test_resimleri
-
-# Röle kartı
-.\role_test.ps1 durum
-.\role_test.ps1 darbe 1 1000
-
-# Kamera ışıkları
-.\.venv\Scripts\python.exe kamera_isik.py gunduz
+.\.venv\Scripts\python.exe panel.py                         # localhost only
+.\.venv\Scripts\python.exe panel.py --otomatik-baslatma-yok # don't auto-start with stored credentials
+$env:PANEL_SIFRE = "<password>"; .\.venv\Scripts\python.exe panel.py --ag   # LAN access (Basic auth required)
 ```
 
-## Güvenlik ve KVKK
+### Recognition service (CLI)
 
-- Kamera şifresi koda yazılmaz; programlar çalışırken sorar.
-- Kameranın fabrika şifresi değiştirilmelidir.
-- Plaka fotoğrafları kişisel veridir: `kayitlar/` ve `test_resimleri/` depoya eklenmez.
+```powershell
+.\.venv\Scripts\python.exe plaka_oku.py                     # interactive: prompts for credentials, opens a window
+.\.venv\Scripts\python.exe plaka_oku.py --bariyer-kapali    # dry run: never actuates the relay
+.\.venv\Scripts\python.exe plaka_oku.py --resim car.jpg     # single image
+.\.venv\Scripts\python.exe plaka_oku.py --klasor photos\    # batch
+```
+
+### Utilities
+
+```powershell
+.\.venv\Scripts\python.exe kamera_ayar.py durum|plaka|geri  # ONVIF imaging: inspect / tune for ANPR / restore backup
+.\.venv\Scripts\python.exe role.py darbe 1 1000             # pulse relay CH1 for 1 s
+.\scripts\role_test.ps1 durum                               # relay smoke test without Python
+```
+
+## Configuration
+
+| Setting | Location | Default | Notes |
+|---|---|---|---|
+| Camera IP / stream | `plaka_oku.py` `KAMERA_IP`, `AKIS` | `192.168.1.211`, `stream0` | |
+| Relay IP / channel / pulse | `plaka_oku.py` `ROLE_IP`, `BARIYER_KANAL`, `BARIYER_DARBE_MS` | `192.168.1.200`, `1`, `1000` | pulse capped at 5 s in `role.py` |
+| Processing rate | `ISLEM_ARALIGI` | 0.08 s | ≈ 12 recognitions/s max; display is decoupled |
+| Tiling | `PARCA_IZGARA` | `2` | `0` disables tiled detection |
+| Min. plate width / sharpness | `MIN_PLAKA_GENISLIK`, `MIN_NETLIK` | 60 px, 100 | |
+| Fast-path threshold | `KESIN_OKUMA_GUVENI` | 0.97 | |
+| Tracker thresholds | `takip.py` | min. 3 reads, 0.70 agreement, 0.85 mean confidence | calibrated on field captures |
+| Re-log debounce | `takip.TEKRAR_SN` | 30 s | measured from *last seen* |
+| Dashboard password (LAN) | env `PANEL_SIFRE` | — | required with `--ag` |
+| Roboflow API key | env `ROBOFLOW_API_KEY` | — | benchmarking only; sent as `Authorization: Bearer` |
+
+Thresholds were calibrated on real captures: correct reads scored ≥ 0.94 mean OCR confidence while
+motion-blurred false reads scored ≤ 0.82; Laplacian sharpness did **not** separate them, so confidence
+is the primary gate.
+
+## Accuracy evaluation
+
+```powershell
+# 1) pre-label: writes <dir>\etiketler.csv with the model's guesses (low-confidence rows first)
+.\.venv\Scripts\python.exe etiketle.py test_resimleri
+# 2) verify every row in Excel, set durum = OK (unverified rows trigger a warning: self-comparison inflates scores)
+# 3) score
+.\.venv\Scripts\python.exe degerlendir.py test_resimleri --hatalari-kaydet
+```
+
+Alternatively name files after the plate (`34ABC123.jpg`). Roboflow datasets (YOLOv8 export) can be
+converted with `veri_hazirla.py <dataset>`; plate text is reconstructed automatically from per-character
+annotations, and `degerlendir.py --kirpinti` scores OCR on crops. `--dedektor roboflow|ikisi` benchmarks the
+hosted detector against the local one.
+
+## Testing
+
+65 hardware-free tests (fake Modbus TCP server, fake recognition process, temporary file system — the real
+allow-list, credentials and relay are never touched):
+
+```powershell
+foreach ($t in Get-ChildItem tests\test_*.py) { .\.venv\Scripts\python.exe $t.FullName }
+# or, with pytest installed:
+.\.venv\Scripts\python.exe -m pytest
+```
+
+| Suite | Tests | Covers |
+|---|---|---|
+| `test_takip.py` | 16 | tracking, voting, debounce, fast path, regression cases from field logs |
+| `test_plaka_turu.py` | 11 | TR rules, character correction, blue band, TR/foreign classification |
+| `test_bariyer.py` | 11 | Modbus framing, non-blocking pulse, pulse cap, allow-list, gate policy |
+| `test_panel.py` | 15 | REST API, CSRF/origin checks, path traversal, auth, MJPEG relay, port exclusivity |
+| `test_okuma_yonetici.py` | 7 | supervision, restart back-off, auth-failure handling, credential masking, DPAPI |
+| `test_roboflow.py` | 5 | response parsing, header auth, key redaction (no network) |
+
+## Project structure
+
+```
+├── plaka_oku.py          # recognition service (entry point / CLI)
+├── takip.py              # tracker + voting
+├── plaka_turu.py         # plate rules, TR/foreign classification
+├── canli_yayin.py        # MJPEG live stream
+├── role.py               # Modbus TCP relay driver
+├── izinli.py             # allow-list
+├── bariyer.py            # gate policy
+├── panel.py              # web dashboard (API)
+├── panel/index.html      # web dashboard (UI)
+├── okuma_yonetici.py     # service supervisor
+├── kimlik.py             # DPAPI credential store
+├── kamera_ayar.py        # ONVIF imaging tuning
+├── degerlendir.py        # accuracy evaluation
+├── etiketle.py           # semi-automatic labeling
+├── veri_hazirla.py       # Roboflow → OCR dataset
+├── roboflow_dedektor.py  # optional hosted detector
+├── sentetik_veri.py      # synthetic plates
+├── scripts/              # PowerShell helpers (relay smoke test, route pinning)
+├── tests/                # hardware-free test suites
+└── docs/                 # feasibility plan (TR), Turkish manual, images
+```
+
+Runtime data (git-ignored): `kayitlar/` (pass log + crops), `izinli_plakalar.csv`, `kamera_kimlik.bin`,
+`onizleme/`, `degerlendirme/`, `veri/`, `egitim_verisi/`.
+
+## Security & privacy
+
+- Plates and images are **personal data** (KVKK / GDPR). Only plate crops are stored, not full frames; runtime
+  data never enters the repository. Define a retention period and a privacy notice before deployment.
+- Dashboard binds to `127.0.0.1` by default; LAN mode requires a password. State-changing requests are
+  accepted only from the dashboard's own origin; file serving is restricted to `.jpg` crops.
+- Camera credentials never appear on command lines, logs or the API; stored only via DPAPI.
+- The camera ships with a default password and exposes credential hashes over unauthenticated ONVIF —
+  **change the camera password** and keep devices on an isolated VLAN.
+- The relay can never be left energised: bounded pulses, release in `finally`, release on shutdown.
+
+## Troubleshooting
+
+| Symptom | Cause / fix |
+|---|---|
+| Random `python.exe` crashes (`0xc0000374`) | Both `opencv-python` and `opencv-python-headless` installed — keep one (see Quick start). |
+| Camera not found at the label IP | Discovered via ONVIF WS-Discovery at `192.168.1.211`. |
+| Internet drops when the device cable is plugged in | Same subnet on Wi-Fi and Ethernet — run `scripts/ag_duzelt.ps1`. |
+| Plates missed at distance | Plate < 60 px; move the camera closer (3–5 m) or narrow the field of view. |
+| Glare / motion blur | `kamera_ayar.py plaka` (shutter ≤ 1/1000 s, WDR, IR-cut day mode). |
+| Dashboard: *"Kullanıcı adı veya şifre yanlış"* | Camera rejected the credentials (RTSP 401); the service is not retried. |
+
+## Roadmap
+
+- [ ] Field accuracy benchmark on a verified, held-out set of real plates
+- [ ] OCR fine-tuning on Turkish plates (`fast-plate-ocr[train]`, data via `veri_hazirla.py`)
+- [ ] Vehicle-presence gating from loop detector (DI1) and barrier state feedback (DI2)
+- [ ] Windows service / auto-start on boot, log rotation and retention policy
+- [ ] Varifocal ANPR camera + IR illuminator for night operation
+- [ ] Role-based access and audit log for the dashboard
+
+## Documentation
+
+- [Feasibility & system plan (TR)](docs/feasibility-plan.tr.md)
+- [Turkish user manual](docs/README.tr.md)

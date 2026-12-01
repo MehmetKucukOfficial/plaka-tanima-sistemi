@@ -1,0 +1,11 @@
+[project]
+name = "anpr-gate-control"
+version = "0.2.0"
+description = "Automatic number plate recognition with Modbus TCP barrier control and a local web dashboard"
+readme = "README.md"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+python_files = ["test_*.py"]
