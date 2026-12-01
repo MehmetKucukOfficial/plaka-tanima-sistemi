@@ -134,7 +134,7 @@ def main():
         print(f"Plaka bulucu: {a.dedektor} (goruntuler Roboflow bulutuna gonderilir)")
 
     print(f"{len(etiketler)} etiketli resim bulundu. Model yukleniyor...")
-    alpr = p.ALPR(detector_model="yolo-v9-t-512-license-plate-end2end", ocr_model="cct-s-v2-global-model")
+    alpr = p.alpr_olustur()
     # Olcum: canli sistemdeki kalite filtreleri resimlerde de aynen uygulansin
     cikti_klasoru = os.path.join(KLASOR, "degerlendirme")
     os.makedirs(cikti_klasoru, exist_ok=True)

@@ -32,11 +32,18 @@ class CanliYayin:
         self._zaman = 0.0
         self._kosul = threading.Condition()
         self._sunucu = None
+        self._izleyici = 0
+        self._son_anlik_istegi = 0.0
 
     # --- uretici taraf (plaka okuma dongusu) ---
+    def izleyici_sayisi(self) -> int:
+        return self._izleyici
+
     def gerekli_mi(self) -> bool:
-        """Kodlama maliyetinden kacinmak icin: son kareden bu yana yeterli zaman gecti mi."""
-        return time.time() - self._zaman >= self.aralik
+        """Kare uretilmeli mi: yalnizca izleyen varsa (ya da yakin zamanda tek kare istendiyse) ve
+        son kareden bu yana yeterli zaman gectiyse. Kimse izlemiyorken cizim/JPEG maliyeti sifir."""
+        izleniyor = self._izleyici > 0 or time.time() - self._son_anlik_istegi < 5.0
+        return izleniyor and time.time() - self._zaman >= self.aralik
 
     def guncelle(self, jpg: bytes):
         with self._kosul:
@@ -53,6 +60,10 @@ class CanliYayin:
 
             def do_GET(self):
                 if self.path.startswith("/anlik.jpg"):
+                    yayin._son_anlik_istegi = time.time()
+                    if time.time() - yayin._zaman > 1.0:  # bayat kare: ureticinin taze kare yapmasini bekle
+                        with yayin._kosul:
+                            yayin._kosul.wait_for(lambda: time.time() - yayin._zaman <= 1.0, timeout=1.5)
                     jpg = yayin._jpg
                     if jpg is None:
                         self.send_error(503, "henuz goruntu yok")
@@ -72,6 +83,8 @@ class CanliYayin:
                 self.send_header("Cache-Control", "no-store")
                 self.end_headers()
                 son = 0.0
+                with yayin._kosul:
+                    yayin._izleyici += 1
                 try:
                     while True:
                         with yayin._kosul:
@@ -84,6 +97,9 @@ class CanliYayin:
                         self.wfile.flush()
                 except (ConnectionError, OSError):
                     pass  # izleyici ayrildi
+                finally:
+                    with yayin._kosul:
+                        yayin._izleyici -= 1
 
         try:
             self._sunucu = TekSunucu(("127.0.0.1", self.port), Isleyici)
