@@ -1,0 +1,99 @@
+"""Plaka okuma ekranindaki goruntuyu (plaka kutulariyla) canli MJPEG yayini olarak sunar.
+
+  http://127.0.0.1:8081/canli.mjpg  -> surekli akan goruntu (<img src=...> ile izlenir)
+  http://127.0.0.1:8081/anlik.jpg   -> o anki tek kare
+
+Sadece bu bilgisayardan erisilir (127.0.0.1). Agdan izlemek icin yonetim paneli bu yayini kendi
+uzerinden (sifre ve guvenlik kurallariyla) aktarir.
+"""
+from __future__ import annotations
+
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+SINIR = b"--kare"
+
+
+class TekSunucu(ThreadingHTTPServer):
+    """Portu baska bir program kullaniyorsa ACILMAYAN sunucu.
+
+    HTTPServer varsayilan olarak SO_REUSEADDR acar; Windows'ta bu, ayni portu iki programin birden
+    dinlemesine izin verir (ornegin eski kopya kapanmadan yenisi acilirsa istekler ikiye bolunur).
+    """
+    allow_reuse_address = False
+    daemon_threads = True
+
+
+class CanliYayin:
+    def __init__(self, port: int = 8081, fps: float = 10.0):
+        self.port, self.aralik = port, 1.0 / fps
+        self._jpg: bytes | None = None
+        self._zaman = 0.0
+        self._kosul = threading.Condition()
+        self._sunucu = None
+
+    # --- uretici taraf (plaka okuma dongusu) ---
+    def gerekli_mi(self) -> bool:
+        """Kodlama maliyetinden kacinmak icin: son kareden bu yana yeterli zaman gecti mi."""
+        return time.time() - self._zaman >= self.aralik
+
+    def guncelle(self, jpg: bytes):
+        with self._kosul:
+            self._jpg, self._zaman = jpg, time.time()
+            self._kosul.notify_all()
+
+    # --- sunucu ---
+    def baslat(self) -> bool:
+        yayin = self
+
+        class Isleyici(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                if self.path.startswith("/anlik.jpg"):
+                    jpg = yayin._jpg
+                    if jpg is None:
+                        self.send_error(503, "henuz goruntu yok")
+                        return
+                    self.send_response(200)
+                    self.send_header("Content-Type", "image/jpeg")
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("Content-Length", str(len(jpg)))
+                    self.end_headers()
+                    self.wfile.write(jpg)
+                    return
+                if not self.path.startswith("/canli.mjpg"):
+                    self.send_error(404)
+                    return
+                self.send_response(200)
+                self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=kare")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                son = 0.0
+                try:
+                    while True:
+                        with yayin._kosul:
+                            yayin._kosul.wait_for(lambda: yayin._zaman > son, timeout=5)
+                            jpg, son = yayin._jpg, yayin._zaman
+                        if jpg is None:
+                            continue
+                        self.wfile.write(SINIR + b"\r\nContent-Type: image/jpeg\r\nContent-Length: "
+                                         + str(len(jpg)).encode() + b"\r\n\r\n" + jpg + b"\r\n")
+                        self.wfile.flush()
+                except (ConnectionError, OSError):
+                    pass  # izleyici ayrildi
+
+        try:
+            self._sunucu = TekSunucu(("127.0.0.1", self.port), Isleyici)
+        except OSError as e:
+            print(f"UYARI: canli yayin baslatilamadi (port {self.port}: {e}); panelde 3 sn'lik onizleme kullanilir.")
+            return False
+        threading.Thread(target=self._sunucu.serve_forever, daemon=True, name="canli-yayin").start()
+        return True
+
+    def durdur(self):
+        if self._sunucu:
+            self._sunucu.shutdown()
+            self._sunucu.server_close()
