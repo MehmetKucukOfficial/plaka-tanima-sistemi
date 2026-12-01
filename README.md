@@ -209,6 +209,23 @@ What changed: ONNX Runtime thread cap (oversubscription removed), motion/sensor-
 a periodic safety scan, drawing/JPEG encoding only when a viewer, window or preview needs it, and an
 optional lane ROI. The dashboard shows live service CPU, processed/incoming fps, latency and gate state.
 
+## Data retention
+
+Tiered storage, run automatically by the dashboard (1 min after start, then every 6 h) or manually
+(`python bakim.py`, dashboard *Bakımı şimdi çalıştır*):
+
+| Age | Location | Format |
+|---|---|---|
+| 0 – 30 days | `kayitlar/` | full-quality plate crops, `gecisler.csv`, daily service logs `kayitlar/gunluk/servis_YYYY-MM-DD.log` |
+| 30 – 365 days | `kayitlar/arsiv/` | monthly ZIPs: `gecisler_YYYY-MM.zip` (per-day CSV parts, deflated + crops downscaled to ≤ 240 px, JPEG q60 — **−83 %** measured) and `gunluk_YYYY-MM.zip` (deflated logs); downloadable from the dashboard |
+| > 365 days | — | deleted (personal-data retention limit) |
+
+`ARSIV_GUN`, `SAKLAMA_GUN`, `FOTO_GENISLIK`, `FOTO_KALITE`, `DISK_UYARI_GB` are configurable in `bakim.py`.
+Integrity: the pass log is rewritten under an inter-process file lock shared with the recognition service,
+ZIPs are written to a temp copy and swapped atomically, sources are deleted only after archiving, and CSV
+parts are content-addressed (re-running after a crash never duplicates; late rows for an archived day are
+appended as a new part, never dropped). The dashboard warns when free disk space drops below 5 GB.
+
 ## Accuracy evaluation
 
 ```powershell
@@ -226,7 +243,7 @@ hosted detector against the local one.
 
 ## Testing
 
-77 hardware-free tests (fake Modbus TCP server, fake recognition process, temporary file system — the real
+89 hardware-free tests (fake Modbus TCP server, fake recognition process, temporary file system — the real
 allow-list, credentials and relay are never touched):
 
 ```powershell
@@ -243,7 +260,8 @@ foreach ($t in Get-ChildItem tests\test_*.py) { .\.venv\Scripts\python.exe $t.Fu
 | `test_panel.py` | 15 | REST API, CSRF/origin checks, path traversal, auth, MJPEG relay, port exclusivity |
 | `test_okuma_yonetici.py` | 7 | supervision, restart back-off, auth-failure handling, credential masking, DPAPI |
 | `test_roboflow.py` | 5 | response parsing, header auth, key redaction (no network) |
-| `test_performans.py` | 12 | motion gate, vehicle sensor + fallback, viewer-aware MJPEG, metrics, ROI parsing |
+| `test_performans.py` | 13 | motion gate, vehicle sensor + fallback, viewer-aware MJPEG, metrics, ROI parsing |
+| `test_bakim.py` | 8 | tiered archiving, idempotency, crash recovery, late rows, retention, concurrent writers, archive download |
 
 ## Project structure
 
