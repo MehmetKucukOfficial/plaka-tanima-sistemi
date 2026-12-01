@@ -5,7 +5,7 @@
 Giriş noktasında IP kamera plakayı okur; plaka izinli listedeyse Modbus röle kartı üzerinden bariyer açılır.
 
 ```
-[OPAX-7003 IP Kamera] --RTSP--> [Bilgisayar: plaka_oku.py] --Modbus TCP--> [Waveshare Röle Kartı] --CH1--> Bariyer
+[OPAX-7003 IP Kamera] --RTSP--> [Bilgisayar: anpr_service.py] --Modbus TCP--> [Waveshare Röle Kartı] --CH1--> Bariyer
 ```
 
 ## Durum
@@ -40,17 +40,17 @@ python -m venv .venv
 
 | Dosya | Ne yapar |
 |---|---|
-| `plaka_oku.py` | Kameradan canlı ya da resimden plaka okur, Türk plaka formatına göre doğrular; araç başına tek kayıt: `kayitlar/<PLAKA>_<YYYY-AA-GG>_<SS-DD-ss>.jpg` (kırpılmış plaka) + `kayitlar/gecisler.csv` (plaka; tarih; saat; ülke; …) |
-| `takip.py` | Plaka takibi: kareler arası kutu eşleştirme, harf harf ağırlıklı oylama, tekrar kaydı önleme |
-| `tests/test_takip.py` | Takip mantığının kamerasız testleri (`.venv\Scripts\python.exe tests\test_takip.py`) |
-| `plaka_turu.py` | TR / yabancı plaka ayrımı: soldaki mavi şerit (renk analizi), modelin ülke tahmini, TR kuralları (il kodu 01–81, harf/rakam sayısı, Q/W/X yok) |
-| `tests/test_plaka_turu.py` | Plaka türü testleri |
-| `degerlendir.py` | Doğruluk skoru: etiketli resim klasöründe tespit oranı, tam doğruluk, karakter doğruluğu, süre; rapor `degerlendirme/` altına |
-| `roboflow_dedektor.py` | İsteğe bağlı bulut plaka bulucu (Roboflow `turkish-number-plates/1`). Varsayılan kapalı; canlı modda kullanılmaz. `--dedektor roboflow` ya da `ikisi` ile resim/klasör/ölçüm modlarında. Anahtar `ROBOFLOW_API_KEY` ortam değişkeninden, `Authorization: Bearer` başlığıyla |
+| `anpr_service.py` | Kameradan canlı ya da resimden plaka okur, Türk plaka formatına göre doğrular; araç başına tek kayıt: `kayitlar/<PLAKA>_<YYYY-AA-GG>_<SS-DD-ss>.jpg` (kırpılmış plaka) + `kayitlar/gecisler.csv` (plaka; tarih; saat; ülke; …) |
+| `tracker.py` | Plaka takibi: kareler arası kutu eşleştirme, harf harf ağırlıklı oylama, tekrar kaydı önleme |
+| `tests/test_tracker.py` | Takip mantığının kamerasız testleri (`.venv\Scripts\python.exe tests\test_tracker.py`) |
+| `plate_rules.py` | TR / yabancı plaka ayrımı: soldaki mavi şerit (renk analizi), modelin ülke tahmini, TR kuralları (il kodu 01–81, harf/rakam sayısı, Q/W/X yok) |
+| `tests/test_plate_rules.py` | Plaka türü testleri |
+| `evaluate.py` | Doğruluk skoru: etiketli resim klasöründe tespit oranı, tam doğruluk, karakter doğruluğu, süre; rapor `degerlendirme/` altına |
+| `roboflow_detector.py` | İsteğe bağlı bulut plaka bulucu (Roboflow `turkish-number-plates/1`). Varsayılan kapalı; canlı modda kullanılmaz. `--dedektor roboflow` ya da `ikisi` ile resim/klasör/ölçüm modlarında. Anahtar `ROBOFLOW_API_KEY` ortam değişkeninden, `Authorization: Bearer` başlığıyla |
 | `tests/test_roboflow.py` | Roboflow entegrasyonu testleri (ağ isteği yapmaz) |
-| `veri_hazirla.py` | Roboflow (YOLOv8 formatı) setini eğitim verisine çevirir: plakaları keser; harf harf etiketli setlerde plaka yazısını otomatik çıkarır (iki satırlı plaka dahil), sadece plaka kutulu setlerde ön etiketler → `egitim_verisi/<set>/` |
-| `etiketle.py` | Yarı otomatik etiketleme: fotoğrafları okuyup `etiketler.csv` taslağı yazar, düşük güvenlileri "KONTROL ET" diye başa alır |
-| `sentetik_veri.py` | Değerlendirme aracını denemek için etiketli sentetik plaka resimleri üretir (gerçek skor yerine geçmez) |
+| `prepare_dataset.py` | Roboflow (YOLOv8 formatı) setini eğitim verisine çevirir: plakaları keser; harf harf etiketli setlerde plaka yazısını otomatik çıkarır (iki satırlı plaka dahil), sadece plaka kutulu setlerde ön etiketler → `egitim_verisi/<set>/` |
+| `labeling.py` | Yarı otomatik etiketleme: fotoğrafları okuyup `etiketler.csv` taslağı yazar, düşük güvenlileri "KONTROL ET" diye başa alır |
+| `synthetic_data.py` | Değerlendirme aracını denemek için etiketli sentetik plaka resimleri üretir (gerçek skor yerine geçmez) |
 
 ## Doğruluk ölçümü
 
@@ -60,44 +60,44 @@ python -m venv .venv
 
 ```powershell
 # 1) Program her fotoğrafı okur, test_resimleri\etiketler.csv taslağı yazar (alt klasörler de taranır)
-.\.venv\Scripts\python.exe etiketle.py test_resimleri
+.\.venv\Scripts\python.exe labeling.py test_resimleri
 # 2) etiketler.csv'yi Excel'de açın: her plakayı fotoğrafla karşılaştırın, yanlışları düzeltin,
 #    'durum' hücresine OK yazın. Plakası okunamayan/olmayan fotoğrafta plaka hücresini boş bırakın.
 # 3) Skor
-.\.venv\Scripts\python.exe degerlendir.py test_resimleri --hatalari-kaydet
+.\.venv\Scripts\python.exe evaluate.py test_resimleri --hatalari-kaydet
 ```
 
 Doğrulanmamış (durum ≠ OK) satır varken skor anlamsızdır (program kendi tahminini kendisiyle
-karşılaştırır); `degerlendir.py` bu durumda uyarı verir. Yeni fotoğraf eklenip `etiketle.py` tekrar
+karşılaştırır); `evaluate.py` bu durumda uyarı verir. Yeni fotoğraf eklenip `labeling.py` tekrar
 çalıştırıldığında, doğrulanmış satırlar korunur.
-| `kamera_ayar.py` | Kamera görüntü ayarlarını ONVIF ile okur/değiştirir: `durum`, `plaka` (kısa deklanşör + WDR + gündüz modu, önce yedek alır), `geri`, `gunduz`/`gece`/`oto` |
-| `scripts/role_test.ps1` | Röle kartını Modbus TCP ile test eder (durum, aç, kapat, darbe) |
-| `scripts/ag_duzelt.ps1` | Ev ağı ile cihaz ağı aynı adres aralığındayken sadece kamera ve röle trafiğini kabloya yönlendirir |
+| `camera_config.py` | Kamera görüntü ayarlarını ONVIF ile okur/değiştirir: `durum`, `plaka` (kısa deklanşör + WDR + gündüz modu, önce yedek alır), `geri`, `gunduz`/`gece`/`oto` |
+| `scripts/relay_test.ps1` | Röle kartını Modbus TCP ile test eder (durum, aç, kapat, darbe) |
+| `scripts/fix_routes.ps1` | Ev ağı ile cihaz ağı aynı adres aralığındayken sadece kamera ve röle trafiğini kabloya yönlendirir |
 | `docs/feasibility-plan.tr.md` | Ayrıntılı sistem ve fizibilite planı |
 
 ## Kullanım
 
 ```powershell
 # Kameradan canlı (kullanıcı adı/şifre çalışırken sorulur)
-.\.venv\Scripts\python.exe plaka_oku.py
+.\.venv\Scripts\python.exe anpr_service.py
 
 # Tek resim ya da klasör
-.\.venv\Scripts\python.exe plaka_oku.py --resim ornek.jpg
-.\.venv\Scripts\python.exe plaka_oku.py --klasor test_resimleri
+.\.venv\Scripts\python.exe anpr_service.py --resim ornek.jpg
+.\.venv\Scripts\python.exe anpr_service.py --klasor test_resimleri
 
 # Röle kartı
-.\scripts\role_test.ps1 durum
-.\scripts\role_test.ps1 darbe 1 1000
+.\scripts\relay_test.ps1 durum
+.\scripts\relay_test.ps1 darbe 1 1000
 
 # Kamera ayarları (plaka için pozlama; geri almak için: geri)
-.\.venv\Scripts\python.exe kamera_ayar.py durum
-.\.venv\Scripts\python.exe kamera_ayar.py plaka
+.\.venv\Scripts\python.exe camera_config.py durum
+.\.venv\Scripts\python.exe camera_config.py plaka
 ```
 
 ## Yönetim paneli
 
 ```powershell
-.\.venv\Scripts\python.exe panel.py
+.\.venv\Scripts\python.exe dashboard.py
 ```
 
 Tarayıcıda **http://localhost:8080** açın:
@@ -113,14 +113,14 @@ Tarayıcıda **http://localhost:8080** açın:
   şifre yanlışsa yeniden denemez. Mesajlardaki kimlik bilgileri gizlenir.
 
 Güvenlik: panel varsayılan olarak yalnızca bu bilgisayardan açılır. Ağdaki diğer cihazlardan açmak için önce
-`PANEL_SIFRE` ortam değişkenini tanımlayıp `panel.py --ag` ile başlatın (şifresiz ağ erişimine izin verilmez).
+`PANEL_SIFRE` ortam değişkenini tanımlayıp `dashboard.py --ag` ile başlatın (şifresiz ağ erişimine izin verilmez).
 Değişiklik istekleri yalnızca panelin kendi sayfasından kabul edilir.
 
 | Dosya | Ne yapar |
 |---|---|
-| `panel.py` | Panel sunucusu (Python'un kendi web sunucusu, ek kütüphane yok) |
-| `panel/index.html` | Panel arayüzü |
-| `tests/test_panel.py` | Panel testleri (geçici klasör + sahte röle kartı; gerçek listeye ve karta dokunmaz) |
+| `dashboard.py` | Panel sunucusu (Python'un kendi web sunucusu, ek kütüphane yok) |
+| `static/index.html` | Panel arayüzü |
+| `tests/test_dashboard.py` | Panel testleri (geçici klasör + sahte röle kartı; gerçek listeye ve karta dokunmaz) |
 
 ## Bariyer kontrolü
 
@@ -136,15 +136,15 @@ plaka;ad;baslangic;bitis;not
 - Eşleşme tam olmalıdır (tek karakter farkı izin vermez). Tarihler isteğe bağlıdır (YYYY-AA-GG).
 - Aynı araç için bariyer bir kez açılır; araç kameradan çıktıktan sonra verilen "az okuma" kararları bariyeri açmaz.
 - Röle kartına ulaşılamazsa plaka okuma devam eder, kayda `HATA` yazılır. Programdan çıkışta röle kapatılır.
-- Test modu (röle tetiklenmez, sadece kayıt): `.\.venv\Scripts\python.exe plaka_oku.py --bariyer-kapali`
+- Test modu (röle tetiklenmez, sadece kayıt): `.\.venv\Scripts\python.exe anpr_service.py --bariyer-kapali`
 - Her geçişin bariyer sonucu `gecisler.csv`'nin `bariyer` sütununda: `ACILDI`, `IZINSIZ`, `IZINLI_ACILMADI`, `IZINLI_TEST`, `HATA`.
 
 | Dosya | Ne yapar |
 |---|---|
-| `role.py` | Waveshare röle kartı Modbus TCP kontrolü (darbe arka planda, süre sınırlı, her durumda kapanır) |
-| `izinli.py` | İzinli plaka listesi (tarih aralığı, çalışırken yeniden okuma) |
-| `bariyer.py` | Bariyer açma kararı |
-| `tests/test_bariyer.py` | Sahte Modbus röle kartıyla testler (gerçek karta dokunmaz) |
+| `relay.py` | Waveshare röle kartı Modbus TCP kontrolü (darbe arka planda, süre sınırlı, her durumda kapanır) |
+| `allowlist.py` | İzinli plaka listesi (tarih aralığı, çalışırken yeniden okuma) |
+| `gate.py` | Bariyer açma kararı |
+| `tests/test_gate.py` | Sahte Modbus röle kartıyla testler (gerçek karta dokunmaz) |
 
 ## Roboflow bulut plaka bulucu (isteğe bağlı)
 
@@ -153,9 +153,9 @@ plaka;ad;baslangic;bitis;not
 [Environment]::SetEnvironmentVariable('ROBOFLOW_API_KEY', '<anahtariniz>', 'User')
 
 # Yerel ve Roboflow bulucuyu aynı test setinde karşılaştırma
-.\.venv\Scripts\python.exe degerlendir.py test_resimleri --dedektor yerel
-.\.venv\Scripts\python.exe degerlendir.py test_resimleri --dedektor roboflow
-.\.venv\Scripts\python.exe degerlendir.py test_resimleri --dedektor ikisi
+.\.venv\Scripts\python.exe evaluate.py test_resimleri --dedektor yerel
+.\.venv\Scripts\python.exe evaluate.py test_resimleri --dedektor roboflow
+.\.venv\Scripts\python.exe evaluate.py test_resimleri --dedektor ikisi
 ```
 
 Roboflow modeli yalnızca plakanın yerini bulur; yazıyı yine yerel OCR okur. Görüntüler Roboflow

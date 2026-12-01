@@ -1,6 +1,6 @@
 """Kameranin goruntu ayarlarini ONVIF ile okur/degistirir (plaka okumaya uygun pozlama).
 
-Kullanim (.venv\\Scripts\\python.exe kamera_ayar.py <komut>):
+Kullanim (.venv\\Scripts\\python.exe camera_config.py <komut>):
   durum   -> mevcut ayarlari ve kameranin desteklediklerini gosterir
   plaka   -> plaka icin ayarlar: kisa deklansor (hareket bulanikligi azalir), WDR acik (parlama azalir),
              gunduz modu (isiklar kapali). Once mevcut ayarlar kamera_ayar_yedek.xml'e yedeklenir.
@@ -199,7 +199,7 @@ def main():
             print(f"  ! {ad}: kamera kabul etmedi ({msg[:120]})")
     print("Sonra:")
     ozet(kam.ayarlar(kaynak)[0])
-    print("Geri almak icin: .venv\\Scripts\\python.exe kamera_ayar.py geri")
+    print("Geri almak icin: .venv\\Scripts\\python.exe camera_config.py geri")
 
 
 if __name__ == "__main__":

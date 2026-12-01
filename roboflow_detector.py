@@ -2,8 +2,8 @@
 
 Bu model sadece plakanin YERINI bulur (nesne tespiti); yazisi yine yerel OCR modeliyle okunur.
 Yerel plaka bulucunun alternatifi olarak resim/klasor okuma ve dogruluk olcumunde kullanilir:
-    .venv\\Scripts\\python.exe plaka_oku.py --resim ornek.jpg --dedektor roboflow
-    .venv\\Scripts\\python.exe degerlendir.py test_resimleri --dedektor roboflow   (yerel ile karsilastirmak
+    .venv\\Scripts\\python.exe anpr_service.py --resim ornek.jpg --dedektor roboflow
+    .venv\\Scripts\\python.exe evaluate.py test_resimleri --dedektor roboflow   (yerel ile karsilastirmak
     icin ayni komutu --dedektor yerel ile de calistirin; ikisi = iki bulucunun birlesimi)
 
 DIKKAT:
@@ -84,7 +84,7 @@ if __name__ == "__main__":
     import sys
 
     if len(sys.argv) < 2:
-        print("Kullanim: .venv\\Scripts\\python.exe roboflow_dedektor.py <resim>")
+        print("Kullanim: .venv\\Scripts\\python.exe roboflow_detector.py <resim>")
         raise SystemExit(1)
     import numpy as np
 

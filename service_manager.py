@@ -22,8 +22,9 @@ _RTSP_KIMLIK = re.compile(r"(rtsps?://)[^/@\s]+@", re.I)
 
 
 class OkumaYoneticisi:
-    def __init__(self, komut=None, klasor=KLASOR):
-        self.komut = komut or [sys.executable, os.path.join(KLASOR, "plaka_oku.py"), "--alt-surec", "--pencere-yok"]
+    def __init__(self, komut=None, klasor=KLASOR, gunluk_klasoru=os.path.join(KLASOR, "kayitlar", "gunluk")):
+        self.gunluk_klasoru = gunluk_klasoru
+        self.komut = komut or [sys.executable, os.path.join(KLASOR, "anpr_service.py"), "--alt-surec", "--pencere-yok"]
         self.klasor = klasor
         self._kilit = threading.Lock()
         self._surec: subprocess.Popen | None = None
@@ -76,7 +77,17 @@ class OkumaYoneticisi:
 
     # --- ic ---
     def _satir(self, metin: str):
-        self.son_satirlar.append(f"[{time.strftime('%H:%M:%S')}] {metin}" if not metin.startswith("[") else metin)
+        metin = self._gizle(metin)  # ikinci savunma hatti: hangi yoldan gelirse gelsin kimlik bilgisi yazilmaz
+        satir = f"[{time.strftime('%H:%M:%S')}] {metin}" if not metin.startswith("[") else metin
+        self.son_satirlar.append(satir)
+        if self.gunluk_klasoru:  # gunluk dosya: kayitlar/gunluk/servis_YYYY-AA-GG.log (30 gun sonra arsivlenir)
+            try:
+                os.makedirs(self.gunluk_klasoru, exist_ok=True)
+                with open(os.path.join(self.gunluk_klasoru, f"servis_{time.strftime('%Y-%m-%d')}.log"), "a",
+                          encoding="utf-8") as f:
+                    f.write(satir + "\n")
+            except OSError:
+                pass  # gunluk yazilamazsa servis durmasin
 
     def _calistir(self):
         ortam = dict(os.environ, PLAKA_KAMERA_KULLANICI=self._kullanici, PLAKA_KAMERA_SIFRE=self._sifre,

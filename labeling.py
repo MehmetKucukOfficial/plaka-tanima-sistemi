@@ -2,14 +2,14 @@
 
 Akis:
   1) Fotograflari bir klasore koyun (alt klasorler de taranir; Roboflow'un train/valid/test yapisi olur).
-  2) .venv\\Scripts\\python.exe etiketle.py test_resimleri
+  2) .venv\\Scripts\\python.exe labeling.py test_resimleri
   3) test_resimleri\\etiketler.csv dosyasini Excel'de acin:
        - 'plaka' sutunu programin TAHMINIDIR. Her satiri fotografla karsilastirip yanlislari duzeltin.
        - 'durum' sutununda KONTROL ET yazanlara ozellikle bakin (dusuk guven ya da okunamadi).
        - Plakasi okunamayacak kadar kotu ya da plakasiz fotograflarda 'plaka' hucresini BOS birakin
          (degerlendirmeye katilmaz).
        - Duzelttiginiz satirin 'durum' hucresine OK yazin.
-  4) .venv\\Scripts\\python.exe degerlendir.py test_resimleri
+  4) .venv\\Scripts\\python.exe evaluate.py test_resimleri
 
 UYARI: Tahmini kontrol etmeden kabul etmek skoru yapay olarak yukseltir. Skorun anlamli olmasi icin
 her etiket fotografa bakilarak dogrulanmali.
@@ -56,9 +56,9 @@ def main():
         return
 
     logging.disable(logging.INFO)
-    import plaka_oku as p
-    from degerlendir import en_iyi_tahmin
-    from plaka_turu import tr_bicimle
+    import anpr_service as p
+    from evaluate import en_iyi_tahmin
+    from plate_rules import tr_bicimle
 
     print(f"{len(yeni)} yeni fotograf okunuyor...")
     alpr = p.alpr_olustur()
@@ -90,7 +90,7 @@ def main():
     print(f"\nTaslak yazildi: {csv_yolu}")
     print(f"  {len(yeni)} yeni fotograf, {kontrol} tanesi 'KONTROL ET' (listenin basinda).")
     print("  Excel'de acip her plakayi fotografla karsilastirin, yanlislari duzeltin; sonra:")
-    print(f"  .venv\\Scripts\\python.exe degerlendir.py {a.klasor}")
+    print(f"  .venv\\Scripts\\python.exe evaluate.py {a.klasor}")
 
 
 if __name__ == "__main__":

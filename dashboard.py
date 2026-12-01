@@ -1,6 +1,6 @@
 """Plaka tanima yonetim paneli (tarayicidan): izinli plakalar, son gecisler, bariyer, durum.
 
-Calistir:  .venv\\Scripts\\python.exe panel.py
+Calistir:  .venv\\Scripts\\python.exe dashboard.py
 Ac:        http://localhost:8080
 
 Guvenlik:
@@ -14,31 +14,36 @@ from __future__ import annotations
 
 import argparse
 import base64
+import shutil
 import csv
 import hmac
 import json
 import os
 import socket
+import threading
 import time
 import urllib.request
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler
 from urllib.parse import parse_qs, urlparse
 
-from canli_yayin import TekSunucu
-import kimlik
-from izinli import IzinliListe
-from okuma_yonetici import OkumaYoneticisi
-from plaka_turu import bicimle, temizle, tr_gecerli
-from role import RoleKarti
+from live_stream import TekSunucu
+import retention
+import credentials
+from file_lock import kilitli
+from allowlist import IzinliListe
+from service_manager import OkumaYoneticisi
+from plate_rules import bicimle, temizle, tr_gecerli
+from relay import RoleKarti
 
 KLASOR = os.path.dirname(os.path.abspath(__file__))
 KAYIT_KLASORU = os.path.join(KLASOR, "kayitlar")
 CSV_DOSYASI = os.path.join(KAYIT_KLASORU, "gecisler.csv")
 ONIZLEME = os.path.join(KLASOR, "onizleme", "son_kare.jpg")
-SAYFA = os.path.join(KLASOR, "panel", "index.html")
+SAYFA = os.path.join(KLASOR, "static", "index.html")
 IZINLI_DOSYASI = os.path.join(KLASOR, "izinli_plakalar.csv")
-CANLI_URL = "http://127.0.0.1:8081/canli.mjpg"  # plaka_oku.py'nin canli yayini
+BAKIM_ARALIGI_SN = 6 * 3600  # arsivleme/saklama bakimi (bkz. retention.py)
+CANLI_URL ="http://127.0.0.1:8081/canli.mjpg"  # anpr_service.py'nin canli yayini
 KAMERA_IP, ROLE_IP, BARIYER_KANAL, BARIYER_DARBE_MS = "192.168.1.211", "192.168.1.200", 1, 1000
 
 
@@ -46,7 +51,7 @@ class Panel:
     """Panelin durumu (testlerde sahte role/klasorle degistirilebilir)."""
 
     def __init__(self, liste=None, role=None, kayit_klasoru=KAYIT_KLASORU, onizleme=ONIZLEME, sifre="",
-                 canli_url=CANLI_URL, yonetici=None, kimlik_dosyasi=kimlik.DOSYA):
+                 canli_url=CANLI_URL, yonetici=None, kimlik_dosyasi=credentials.DOSYA):
         # 'is None' kontrolu sart: bos bir IzinliListe len()==0 oldugu icin 'or' ile yanlislikla
         # gercek dosyaya dusulur (testler gercek listeyi degistirmisti).
         self.liste = liste if liste is not None else IzinliListe(IZINLI_DOSYASI)
@@ -58,25 +63,27 @@ class Panel:
         self.canli_url = canli_url
         self.yonetici = yonetici if yonetici is not None else OkumaYoneticisi()
         self.kimlik_dosyasi = kimlik_dosyasi
+        self.son_bakim = None
+        self._bakim_kilidi = threading.Lock()
 
     def okuma_bilgisi(self):
         b = self.yonetici.bilgi()
-        b["kayitli_kimlik"] = kimlik.var_mi(self.kimlik_dosyasi)
+        b["kayitli_kimlik"] = credentials.var_mi(self.kimlik_dosyasi)
         if b["kayitli_kimlik"] and not b["kullanici"]:
-            kayitli = kimlik.yukle(self.kimlik_dosyasi)
+            kayitli = credentials.yukle(self.kimlik_dosyasi)
             b["kullanici"] = kayitli[0] if kayitli else ""
         return b
 
     def okumayi_baslat(self, kullanici="", sifre="", hatirla=False, bariyer_kapali=False):
         if not sifre:  # sifre girilmediyse kayitli olani kullan
-            kayitli = kimlik.yukle(self.kimlik_dosyasi)
+            kayitli = credentials.yukle(self.kimlik_dosyasi)
             if not kayitli:
                 raise ValueError("Kullanici adi ve sifre girin (kayitli sifre yok)")
             kullanici, sifre = kayitli
         elif not kullanici:
             raise ValueError("Kullanici adi bos olamaz")
         elif hatirla:
-            kimlik.kaydet(kullanici, sifre, self.kimlik_dosyasi)
+            credentials.kaydet(kullanici, sifre, self.kimlik_dosyasi)
         self.yonetici.baslat(kullanici, sifre, bariyer_kapali)
 
     # --- veri ---
@@ -97,23 +104,37 @@ class Panel:
                 break
         return sonuc
 
+    def bakim_calistir(self):
+        """Arsivleme + saklama suresi temizligi (ayni anda tek bakim)."""
+        with self._bakim_kilidi:
+            try:
+                r = retention.bakim(self.kayit_klasoru)
+                self.son_bakim = {k: v for k, v in r.items()}
+            except Exception as e:  # bakim hatasi paneli durdurmasin
+                self.son_bakim = {"zaman": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "hata": str(e)}
+            return self.son_bakim
+
+    def depolama(self):
+        return dict(retention.depolama_ozeti(self.kayit_klasoru), son_bakim=self.son_bakim)
+
     def manuel_gecis_yaz(self, sonuc: str):
         os.makedirs(self.kayit_klasoru, exist_ok=True)
         simdi = datetime.now()
         satir = {"plaka": "-", "tarih": f"{simdi:%Y-%m-%d}", "saat": f"{simdi:%H:%M:%S}", "bariyer": sonuc,
                  "olay": "manuel (panel)"}
-        yeni = not os.path.exists(self.csv)
-        if yeni:
-            baslik = ["plaka", "tarih", "saat", "ulke", "bariyer", "okuma_sayisi", "uyum_orani",
-                      "ortalama_guven", "olay", "dosya"]
-        else:
-            with open(self.csv, encoding="utf-8-sig") as f:
-                baslik = f.readline().strip().split(";")
-        with open(self.csv, "a", newline="", encoding="utf-8-sig") as f:
-            w = csv.DictWriter(f, fieldnames=baslik, delimiter=";", extrasaction="ignore")
+        with kilitli(self.csv):  # bakim/plaka okuma ayni dosyaya yazabilir
+            yeni = not os.path.exists(self.csv)
             if yeni:
-                w.writeheader()
-            w.writerow(satir)
+                baslik = ["plaka", "tarih", "saat", "ulke", "bariyer", "okuma_sayisi", "uyum_orani",
+                          "ortalama_guven", "olay", "dosya"]
+            else:
+                with open(self.csv, encoding="utf-8-sig") as f:
+                    baslik = f.readline().strip().split(";")
+            with open(self.csv, "a", newline="", encoding="utf-8-sig") as f:
+                w = csv.DictWriter(f, fieldnames=baslik, delimiter=";", extrasaction="ignore")
+                if yeni:
+                    w.writeheader()
+                w.writerow(satir)
 
     def durum(self):
         def port_acik(ip, port):
@@ -255,6 +276,23 @@ def isleyici_sinifi(panel: Panel):
                 return self._dosya(panel.onizleme, "image/jpeg")
             if u.path == "/canli.mjpg":
                 return self._canli_aktar()
+            if u.path == "/api/depolama":
+                return self._json(panel.depolama())
+            if u.path.startswith("/arsiv/"):
+                ad = u.path[len("/arsiv/"):]
+                if not retention._ARSIV_AD.match(ad):  # sadece gecisler_YYYY-AA.zip / gunluk_YYYY-AA.zip
+                    return self._json({"hata": "gecersiz dosya"}, 400)
+                yol = os.path.join(panel.kayit_klasoru, "arsiv", ad)
+                if not os.path.isfile(yol):
+                    return self._json({"hata": "bulunamadi"}, 404)
+                self.send_response(200)
+                self.send_header("Content-Type", "application/zip")
+                self.send_header("Content-Disposition", f'attachment; filename="{ad}"')
+                self.send_header("Content-Length", str(os.path.getsize(yol)))
+                self.end_headers()
+                with open(yol, "rb") as f:
+                    shutil.copyfileobj(f, self.wfile)
+                return
             if u.path.startswith("/kayit/"):
                 ad = os.path.basename(u.path[len("/kayit/"):])
                 if not ad.lower().endswith(".jpg") or ad != u.path[len("/kayit/"):]:
@@ -287,11 +325,13 @@ def isleyici_sinifi(panel: Panel):
                     except RuntimeError as e:
                         return self._json({"hata": str(e)}, 409)
                     return self._json({"tamam": True})
+                if u.path == "/api/bakim":
+                    return self._json(panel.bakim_calistir())
                 if u.path == "/api/okuma/durdur":
                     panel.yonetici.durdur()
                     return self._json({"tamam": True})
                 if u.path == "/api/okuma/kimlik_sil":
-                    kimlik.sil(panel.kimlik_dosyasi)
+                    credentials.sil(panel.kimlik_dosyasi)
                     return self._json({"tamam": True})
                 if u.path == "/api/bariyer/ac":
                     ok = panel.role.darbe(BARIYER_KANAL, BARIYER_DARBE_MS)
@@ -333,12 +373,25 @@ def main():
     print(f"Panel calisiyor: http://localhost:{a.port}   (kapatmak icin Ctrl+C)")
     if a.ag:
         print("  Agdan erisim acik; kullanici adi bos, sifre PANEL_SIFRE.")
-    if not a.otomatik_baslatma_yok and kimlik.var_mi():
+    if not a.otomatik_baslatma_yok and credentials.var_mi():
         try:
             panel.okumayi_baslat()  # kayitli sifreyle
             print("Kayitli kamera sifresiyle plaka okuma baslatildi.")
         except (ValueError, RuntimeError, OSError) as e:
             print(f"Plaka okuma otomatik baslatilamadi: {e}")
+
+    def bakim_dongusu():  # acilistan 1 dk sonra, sonra her BAKIM_ARALIGI_SN'de bir
+        time.sleep(60)
+        while True:
+            r = panel.bakim_calistir()
+            if r.get("hata"):
+                print(f"[{r['zaman']}] Bakim hatasi: {r['hata']}")
+            elif r.get("satir") or r.get("foto") or r.get("gunluk") or r.get("silinen_arsiv"):
+                print(f"[{r['zaman']}] Bakim: {r['satir']} gecis, {r['foto']} fotograf, {r['gunluk']} gunluk arsivlendi; "
+                      f"silinen arsiv: {len(r['silinen_arsiv'])}")
+            time.sleep(BAKIM_ARALIGI_SN)
+
+    threading.Thread(target=bakim_dongusu, daemon=True, name="bakim").start()
     try:
         sunucu.serve_forever()
     except KeyboardInterrupt:

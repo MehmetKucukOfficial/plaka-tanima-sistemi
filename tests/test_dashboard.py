@@ -1,5 +1,5 @@
 """Yonetim paneli testleri: gecici klasor + sahte role karti, gercek HTTP istekleri (gercek karta dokunmaz).
-Calistir: .venv\\Scripts\\python.exe tests\\test_panel.py
+Calistir: .venv\\Scripts\\python.exe tests\\test_dashboard.py
 """
 import os as _os
 import sys as _sys
@@ -14,10 +14,10 @@ import time
 import urllib.error
 import urllib.request
 
-import panel as P
-from izinli import IzinliListe
-from role import RoleKarti
-from tests.test_bariyer import sahte_kart
+import dashboard as P
+from allowlist import IzinliListe
+from relay import RoleKarti
+from tests.test_gate import sahte_kart
 
 
 def kur(sifre=""):
@@ -155,12 +155,12 @@ def test_ag_modu_sifresiz_acilmaz():
     import subprocess
     import sys
     ortam = {k: v for k, v in os.environ.items() if k != "PANEL_SIFRE"}
-    c = subprocess.run([sys.executable, _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "panel.py"), "--ag", "--port", "0"], capture_output=True, text=True, env=ortam, timeout=20)
+    c = subprocess.run([sys.executable, _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "dashboard.py"), "--ag", "--port", "0"], capture_output=True, text=True, env=ortam, timeout=20)
     assert c.returncode != 0 and "PANEL_SIFRE" in (c.stderr + c.stdout)
 
 
 def _yayin_kur():
-    from canli_yayin import CanliYayin
+    from live_stream import CanliYayin
     y = CanliYayin(port=0, fps=50)
     assert y.baslat()
     port = y._sunucu.server_address[1]
@@ -223,7 +223,7 @@ def test_panel_yayin_yoksa_503():
 
 
 def test_yayin_portu_doluysa_cokmez():
-    from canli_yayin import CanliYayin
+    from live_stream import CanliYayin
     y1 = CanliYayin(port=0)
     assert y1.baslat()
     y2 = CanliYayin(port=y1._sunucu.server_address[1])

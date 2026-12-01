@@ -1,6 +1,6 @@
 """Panelden plaka okuma yonetimi testleri: SAHTE okuma programi kullanir (kameraya/role'ye dokunmaz),
 sifre dosyasi gecici klasorde olusturulur (gercek kamera_kimlik.bin'e dokunmaz).
-Calistir: .venv\\Scripts\\python.exe tests\\test_okuma_yonetici.py
+Calistir: .venv\\Scripts\\python.exe tests\\test_service_manager.py
 """
 import os as _os
 import sys as _sys
@@ -12,8 +12,8 @@ import tempfile
 import textwrap
 import time
 
-import kimlik
-from okuma_yonetici import OkumaYoneticisi
+import credentials
+from service_manager import OkumaYoneticisi
 
 SAHTE = textwrap.dedent('''
     import os, sys, time
@@ -42,7 +42,8 @@ def kur(mod="normal"):
     with open(yol, "w", encoding="utf-8") as f:
         f.write(SAHTE)
     os.environ["SAHTE_MOD"] = mod
-    return OkumaYoneticisi(komut=[sys.executable, yol], klasor=d), d
+    # gunluk gecici klasore: testler gercek kayitlar/gunluk'e yazmasin
+    return OkumaYoneticisi(komut=[sys.executable, yol], klasor=d, gunluk_klasoru=os.path.join(d, "gunluk")), d
 
 
 def bekle(kosul, sure=8.0):
@@ -91,6 +92,19 @@ def test_mesajlarda_sifre_gizlenir_ve_401_anlasilir():
     assert y._gizle("baska yerde Gizli-123 gecti") == "baska yerde *** gecti"
 
 
+def test_servis_mesajlari_gunluk_dosyasina_yazilir_sifre_gizli():
+    y, d = kur()
+    y.baslat("admin", "Gizli-123")
+    assert bekle(lambda: y.durum == "calisiyor")
+    y._satir("rtsp://admin:Gizli-123@192.168.1.211 deneme")   # gizlenmemis metin dogrudan gelse bile
+    y._satir("sifre gecti: Gizli-123")
+    y.durdur()
+    gunluk = os.path.join(d, "gunluk", f"servis_{time.strftime('%Y-%m-%d')}.log")
+    icerik = open(gunluk, encoding="utf-8").read()
+    assert "Hazir. sahte okuma" in icerik and "***:***@192.168.1.211" in icerik
+    assert "Gizli-123" not in icerik, "sifre gunluk dosyasina yazilmamali"
+
+
 def test_ikinci_kez_baslatilamaz():
     y, _ = kur()
     y.baslat("admin", "Gizli-123")
@@ -110,14 +124,14 @@ def test_test_modu_aktarilir():
 
 
 def test_panel_api_sifre_kaydet_kullan_sil():
-    import panel as P
-    from tests.test_panel import iste, kur as panel_kur
+    import dashboard as P
+    from tests.test_dashboard import iste, kur as panel_kur
 
     taban, p, s, r = panel_kur()
     y, _ = kur()
     p.yonetici = y
-    p.kimlik_dosyasi = os.path.join(tempfile.mkdtemp(), "kimlik.bin")
-    gercek_once = os.path.getmtime(kimlik.DOSYA) if os.path.exists(kimlik.DOSYA) else None
+    p.kimlik_dosyasi = os.path.join(tempfile.mkdtemp(), "credentials.bin")
+    gercek_once = os.path.getmtime(credentials.DOSYA) if os.path.exists(credentials.DOSYA) else None
 
     kod, b = iste(taban, "/api/okuma")
     assert kod == 200 and b["durum"] == "durduruldu" and b["kayitli_kimlik"] is False
@@ -144,7 +158,7 @@ def test_panel_api_sifre_kaydet_kullan_sil():
     assert os.path.exists(p.kimlik_dosyasi)
     # sil
     assert iste(taban, "/api/okuma/kimlik_sil", {})[0] == 200 and not os.path.exists(p.kimlik_dosyasi)
-    gercek_sonra = os.path.getmtime(kimlik.DOSYA) if os.path.exists(kimlik.DOSYA) else None
+    gercek_sonra = os.path.getmtime(credentials.DOSYA) if os.path.exists(credentials.DOSYA) else None
     assert gercek_once == gercek_sonra, "gercek kamera_kimlik.bin'e dokunulmamali"
     s.shutdown(); r.shutdown()
 

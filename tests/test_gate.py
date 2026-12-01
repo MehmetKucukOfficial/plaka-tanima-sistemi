@@ -1,5 +1,5 @@
 """Role, izinli liste ve bariyer testleri (gercek karta dokunmaz: sahte Modbus sunucusu kullanir).
-Calistir: .venv\\Scripts\\python.exe tests\\test_bariyer.py
+Calistir: .venv\\Scripts\\python.exe tests\\test_gate.py
 """
 import os as _os
 import sys as _sys
@@ -13,9 +13,9 @@ import threading
 import time
 from datetime import datetime
 
-from bariyer import Bariyer
-from izinli import IzinliListe
-from role import RoleKarti
+from gate import Bariyer
+from allowlist import IzinliListe
+from relay import RoleKarti
 
 
 # --- Sahte Waveshare role karti (Modbus TCP) ---
@@ -71,15 +71,15 @@ def test_darbe_arka_planda_ve_kendiliginden_kapanir():
 
 def test_darbe_suresi_sinirli():
     sunucu, k = sahte_kart()
-    import role
-    eski = role.MAKS_DARBE_MS
-    role.MAKS_DARBE_MS = 300
+    import relay
+    eski = relay.MAKS_DARBE_MS
+    relay.MAKS_DARBE_MS = 300
     try:
         k.darbe(1, 60000)  # 1 dakika istense de 300 ms'de kapanmali
         time.sleep(0.6)
         assert sunucu.kart["roleler"][0] is False
     finally:
-        role.MAKS_DARBE_MS = eski
+        relay.MAKS_DARBE_MS = eski
     sunucu.shutdown()
 
 
@@ -155,8 +155,8 @@ def test_bariyer_kart_yoksa_hata_kaydi():
 
 
 def test_olay_isle_bariyeri_acip_kaydeder():
-    import plaka_oku as p
-    from takip import Iz
+    import anpr_service as p
+    from tracker import Iz
 
     sunucu, k = sahte_kart()
     liste, _ = _liste("plaka;ad;baslangic;bitis;not\n35BPT630;Mehmet;;;\n")

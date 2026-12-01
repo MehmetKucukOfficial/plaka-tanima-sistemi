@@ -1,12 +1,12 @@
 """Plaka okuma (takipli surum).
 
 Kullanim:
-  Kameradan canli:   .venv\\Scripts\\python.exe plaka_oku.py
-  Bir resimden:      .venv\\Scripts\\python.exe plaka_oku.py --resim ornek.jpg
-  Bir klasorden:     .venv\\Scripts\\python.exe plaka_oku.py --klasor test_resimleri
+  Kameradan canli:   .venv\\Scripts\\python.exe anpr_service.py
+  Bir resimden:      .venv\\Scripts\\python.exe anpr_service.py --resim ornek.jpg
+  Bir klasorden:     .venv\\Scripts\\python.exe anpr_service.py --klasor test_resimleri
 
 Canli modda kullanici adi ve sifre calisirken sorulur; koda yazilmaz.
-Her plaka kameranin onunde kaldigi surece takip edilir (takip.py); o surede gelen tum okumalar
+Her plaka kameranin onunde kaldigi surece takip edilir (tracker.py); o surede gelen tum okumalar
 harf harf oylanir ve arac basina TEK kayit yapilir:
   - kayitlar/<tarih>_<plaka>.jpg : plakanin en net okunan anindaki kirpilmis goruntusu
   - kayitlar/gecisler.csv        : zaman, plaka, okuma sayisi, uyum orani, guven, dosya
@@ -32,13 +32,14 @@ import cv2  # noqa: E402
 import numpy as np  # noqa: E402
 from fast_alpr import ALPR  # noqa: E402
 
-from bariyer import Bariyer  # noqa: E402
-from izinli import IzinliListe  # noqa: E402
-from plaka_turu import bicimle, gecerli, mavi_serit_orani, sinifla, tr_duzelt  # noqa: E402
-from role import RoleKarti  # noqa: E402
-from canli_yayin import CanliYayin  # noqa: E402
-from hareket import AracSensoru, HareketAlgilayici, IslemKapisi  # noqa: E402
-from takip import Takipci  # noqa: E402
+from gate import Bariyer  # noqa: E402
+from allowlist import IzinliListe  # noqa: E402
+from plate_rules import bicimle, gecerli, mavi_serit_orani, sinifla, tr_duzelt  # noqa: E402
+from relay import RoleKarti  # noqa: E402
+from live_stream import CanliYayin  # noqa: E402
+from file_lock import kilitli  # noqa: E402
+from motion_gate import AracSensoru, HareketAlgilayici, IslemKapisi  # noqa: E402
+from tracker import Takipci  # noqa: E402
 
 KAMERA_IP = "192.168.1.211"
 AKIS = "stream0"  # stream0 = ana akis (3 MP), stream1 = dusuk cozunurluk
@@ -73,7 +74,7 @@ MIN_PLAKA_GENISLIK = 60  # px: daha kucuk gorunen plaka okunmaz (harfler secilem
 # ayirt etmedi (hafif bulanik 180-460 dogru okundu, gercek copler 68-807); asil eleme guven esigiyle yapilir.
 MIN_NETLIK = 100.0
 
-# TR / yabanci plaka kurallari, mavi serit ve ulke tahmini: plaka_turu.py
+# TR / yabanci plaka kurallari, mavi serit ve ulke tahmini: plate_rules.py
 kompakt_duzelt = tr_duzelt  # geriye donuk uyumluluk (eski testler/simulasyon)
 
 
@@ -189,8 +190,8 @@ def plaka_kutulari(alpr: ALPR, kare, parca=None, ilgi=()):
     h, w = kare.shape[:2]
     adaylar = []
     if DEDEKTOR in ("roboflow", "ikisi"):
-        import roboflow_dedektor  # bulut: goruntu Roboflow'a gider (bkz. roboflow_dedektor.py)
-        adaylar += [(1.0, k) for k in roboflow_dedektor.plaka_kutulari(kare)]
+        import roboflow_detector  # bulut: goruntu Roboflow'a gider (bkz. roboflow_detector.py)
+        adaylar += [(1.0, k) for k in roboflow_detector.plaka_kutulari(kare)]
         if DEDEKTOR == "roboflow":
             return [k for _, k in adaylar]
 
@@ -352,6 +353,13 @@ _ESKI_AD = re.compile(r"^(\d{8})_(\d{6})_([A-Z0-9]+)\.jpg$")  # 20261125_160322_
 
 
 def kayitlari_yeni_duzene_cevir():
+    if not os.path.isdir(KAYIT_KLASORU):
+        return
+    with kilitli(CSV_DOSYASI):
+        _kayitlari_yeni_duzene_cevir()
+
+
+def _kayitlari_yeni_duzene_cevir():
     """Eski duzendeki kayitlari (tarih_plaka.jpg, eski CSV basliklari) plaka + tarih duzenine cevirir.
 
     Tekrar calistirilmasi zararsizdir: yeni duzendeki dosyalara dokunmaz.
@@ -409,6 +417,12 @@ def kayitlari_yeni_duzene_cevir():
 
 
 def csv_yaz(satir):
+    """Gecis satirini ekler. Bakim (arsivleme) ayni dosyayi yeniden yazabildigi icin dosya kilidi altinda."""
+    with kilitli(CSV_DOSYASI):
+        _csv_yaz_kilitsiz(satir)
+
+
+def _csv_yaz_kilitsiz(satir):
     if os.path.exists(CSV_DOSYASI):
         with open(CSV_DOSYASI, encoding="utf-8-sig") as f:
             baslik = f.readline().strip().split(";")
@@ -783,10 +797,10 @@ def main():
     if a.resim or a.klasor:
         DEDEKTOR = a.dedektor
         if DEDEKTOR != "yerel":
-            import roboflow_dedektor
+            import roboflow_detector
             try:
-                roboflow_dedektor._istemci_al()
-            except roboflow_dedektor.RoboflowHatasi as e:
+                roboflow_detector._istemci_al()
+            except roboflow_detector.RoboflowHatasi as e:
                 raise SystemExit(str(e))
     logging.disable(logging.INFO)  # kutuphanelerin bilgi mesajlarini gizle
     print("Modeller yukleniyor...")

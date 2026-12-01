@@ -1,5 +1,5 @@
 """Asama 1 (performans) testleri: islem kapisi, hareket, arac sensoru, canli yayin izleyici kontrolu,
-olcum ve ilgi alani. Kameraya/role'ye dokunmaz.  Calistir: .venv\\Scripts\\python.exe tests\\test_performans.py
+olcum ve ilgi alani. Kameraya/role'ye dokunmaz.  Calistir: .venv\\Scripts\\python.exe tests\\test_performance.py
 """
 import os as _os
 import sys as _sys
@@ -13,8 +13,8 @@ import urllib.request
 import cv2
 import numpy as np
 
-from canli_yayin import CanliYayin
-from hareket import AracSensoru, HareketAlgilayici, IslemKapisi
+from live_stream import CanliYayin
+from motion_gate import AracSensoru, HareketAlgilayici, IslemKapisi
 
 
 def _kare(x=None, parlaklik=100):
@@ -69,7 +69,7 @@ def test_kapisiz_mod_her_zaman_tarar():
 
 
 def test_arac_sensoru_hareketin_yerine_gecer():
-    from tests.test_bariyer import sahte_kart
+    from tests.test_gate import sahte_kart
     sunucu, role = sahte_kart()
     sunucu.kart["girisler"] = [False] * 8
     sensor = AracSensoru(role, giris=1, aralik=0.05)
@@ -131,7 +131,7 @@ def test_anlik_istek_kisa_sureli_uretim_ister():
 
 
 def test_olcum_degerleri():
-    import plaka_oku as p
+    import anpr_service as p
     o = p.Olcum(pencere_sn=1.0)
     for _ in range(20):
         o.kare()
@@ -142,7 +142,7 @@ def test_olcum_degerleri():
 
 
 def test_kamera_kare_hizi_ana_donguden_bagimsiz_olculur():
-    import plaka_oku as p
+    import anpr_service as p
     sayac = [0]
     o = p.Olcum(pencere_sn=1.0, kamera_sayaci=lambda: sayac[0])
     o._t0 -= 2.0          # 2 sn gecmis gibi
@@ -152,7 +152,7 @@ def test_kamera_kare_hizi_ana_donguden_bagimsiz_olculur():
 
 
 def test_ilgi_alani_ayari():
-    import plaka_oku as p
+    import anpr_service as p
     eski = _os.environ.pop("PLAKA_ILGI_ALANI", None)
     try:
         _os.environ["PLAKA_ILGI_ALANI"] = "0.25,0.5,0.75,1.0"

@@ -1,9 +1,9 @@
 """Etiketli sentetik plaka resimleri uretir (degerlendirme aracinin denemesi icin).
 
 UYARI: Yazi tipi gercek plaka yazi tipi degildir; buradan cikan skor gercek dunya dogrulugu DEGILDIR.
-Gercek skor icin gercek arac fotograflari kullanin (bkz. degerlendir.py).
+Gercek skor icin gercek arac fotograflari kullanin (bkz. evaluate.py).
 
-Kullanim: .venv\\Scripts\\python.exe sentetik_veri.py sentetik_test 60
+Kullanim: .venv\\Scripts\\python.exe synthetic_data.py sentetik_test 60
 """
 import os
 import random

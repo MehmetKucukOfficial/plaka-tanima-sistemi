@@ -82,7 +82,7 @@ and barrier outcome, manual gate override and service health.*
 ```mermaid
 flowchart LR
     CAM["IP camera<br/>OPAX-7003 · RTSP H.265"] -->|RTSP / TCP| CAP["Frame grabber<br/>latest-frame buffer,<br/>auto-reconnect"]
-    subgraph SVC["Recognition service · plaka_oku.py (headless)"]
+    subgraph SVC["Recognition service · anpr_service.py (headless)"]
         CAP --> DET["Plate detection<br/>YOLOv9 · tiled + ROI"]
         DET --> OCR["OCR ×2<br/>raw + enhanced"]
         OCR --> CLS["Plate rules<br/>TR / foreign"]
@@ -101,16 +101,16 @@ flowchart LR
 
 | Component | Module |
 |---|---|
-| Recognition service (capture, detection, OCR, events) | `plaka_oku.py` |
-| Multi-object tracker & voting | `takip.py` |
-| Plate rules, blue-band detection, TR/foreign classifier | `plaka_turu.py` |
-| Live MJPEG stream | `canli_yayin.py` |
-| Relay driver (Modbus TCP) | `role.py` |
-| Allow-list | `izinli.py` |
-| Gate decision policy | `bariyer.py` |
-| Web dashboard (API + static UI) | `panel.py`, `panel/index.html` |
-| Service supervisor | `okuma_yonetici.py` |
-| DPAPI credential store | `kimlik.py` |
+| Recognition service (capture, detection, OCR, events) | `anpr_service.py` |
+| Multi-object tracker & voting | `tracker.py` |
+| Plate rules, blue-band detection, TR/foreign classifier | `plate_rules.py` |
+| Live MJPEG stream | `live_stream.py` |
+| Relay driver (Modbus TCP) | `relay.py` |
+| Allow-list | `allowlist.py` |
+| Gate decision policy | `gate.py` |
+| Web dashboard (API + static UI) | `dashboard.py`, `static/index.html` |
+| Service supervisor | `service_manager.py` |
+| DPAPI credential store | `credentials.py` |
 
 > Identifiers and user-facing strings are in Turkish (the deployment language); documentation is in English.
 
@@ -126,7 +126,7 @@ Wiring: relay **CH1** → barrier dry-contact "open" input. Recommended for prod
 detector / photocell → **DI1**, plate distance 3–5 m, plate width ≥ 130 px in frame, IP65 enclosure, UPS.
 
 > If the office/home LAN uses the same `192.168.1.0/24` subnet as the devices, run
-> `scripts/ag_duzelt.ps1` (elevated) to pin host routes for the camera and relay to the Ethernet NIC.
+> `scripts/fix_routes.ps1` (elevated) to pin host routes for the camera and relay to the Ethernet NIC.
 
 ## Quick start
 
@@ -140,7 +140,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --no-deps opencv-python==4.12.0.88
 
 # Start the dashboard, then open http://localhost:8080
-.\.venv\Scripts\python.exe panel.py
+.\.venv\Scripts\python.exe dashboard.py
 ```
 
 In the dashboard enter the camera credentials, optionally tick *remember password*, and press
@@ -151,34 +151,34 @@ In the dashboard enter the camera credentials, optionally tick *remember passwor
 ### Dashboard
 
 ```powershell
-.\.venv\Scripts\python.exe panel.py                         # localhost only
-.\.venv\Scripts\python.exe panel.py --otomatik-baslatma-yok # don't auto-start with stored credentials
-$env:PANEL_SIFRE = "<password>"; .\.venv\Scripts\python.exe panel.py --ag   # LAN access (Basic auth required)
+.\.venv\Scripts\python.exe dashboard.py                         # localhost only
+.\.venv\Scripts\python.exe dashboard.py --otomatik-baslatma-yok # don't auto-start with stored credentials
+$env:PANEL_SIFRE = "<password>"; .\.venv\Scripts\python.exe dashboard.py --ag   # LAN access (Basic auth required)
 ```
 
 ### Recognition service (CLI)
 
 ```powershell
-.\.venv\Scripts\python.exe plaka_oku.py                     # interactive: prompts for credentials, opens a window
-.\.venv\Scripts\python.exe plaka_oku.py --bariyer-kapali    # dry run: never actuates the relay
-.\.venv\Scripts\python.exe plaka_oku.py --resim car.jpg     # single image
-.\.venv\Scripts\python.exe plaka_oku.py --klasor photos\    # batch
+.\.venv\Scripts\python.exe anpr_service.py                     # interactive: prompts for credentials, opens a window
+.\.venv\Scripts\python.exe anpr_service.py --bariyer-kapali    # dry run: never actuates the relay
+.\.venv\Scripts\python.exe anpr_service.py --resim car.jpg     # single image
+.\.venv\Scripts\python.exe anpr_service.py --klasor photos\    # batch
 ```
 
 ### Utilities
 
 ```powershell
-.\.venv\Scripts\python.exe kamera_ayar.py durum|plaka|geri  # ONVIF imaging: inspect / tune for ANPR / restore backup
-.\.venv\Scripts\python.exe role.py darbe 1 1000             # pulse relay CH1 for 1 s
-.\scripts\role_test.ps1 durum                               # relay smoke test without Python
+.\.venv\Scripts\python.exe camera_config.py durum|plaka|geri  # ONVIF imaging: inspect / tune for ANPR / restore backup
+.\.venv\Scripts\python.exe relay.py darbe 1 1000             # pulse relay CH1 for 1 s
+.\scripts\relay_test.ps1 durum                               # relay smoke test without Python
 ```
 
 ## Configuration
 
 | Setting | Location | Default | Notes |
 |---|---|---|---|
-| Camera IP / stream | `plaka_oku.py` `KAMERA_IP`, `AKIS` | `192.168.1.211`, `stream0` | |
-| Relay IP / channel / pulse | `plaka_oku.py` `ROLE_IP`, `BARIYER_KANAL`, `BARIYER_DARBE_MS` | `192.168.1.200`, `1`, `1000` | pulse capped at 5 s in `role.py` |
+| Camera IP / stream | `anpr_service.py` `KAMERA_IP`, `AKIS` | `192.168.1.211`, `stream0` | |
+| Relay IP / channel / pulse | `anpr_service.py` `ROLE_IP`, `BARIYER_KANAL`, `BARIYER_DARBE_MS` | `192.168.1.200`, `1`, `1000` | pulse capped at 5 s in `relay.py` |
 | Processing rate | `ISLEM_ARALIGI` | 0.08 s | ≈ 12 recognitions/s max; display is decoupled |
 | Processing gate | `HAREKET_KAPISI`, `HAREKET_BEKLEME_SN`, `BOS_TARAMA_ARALIGI` | on, 3 s, 2 s | recognition runs only on motion / tracked plates, plus a periodic safety scan |
 | Vehicle sensor | `ARAC_SENSORU_DI` | `None` | e.g. `1`: relay-board DI1 (loop detector) replaces motion detection |
@@ -187,7 +187,7 @@ $env:PANEL_SIFRE = "<password>"; .\.venv\Scripts\python.exe panel.py --ag   # LA
 | Tiling | `PARCA_IZGARA` | `2` | `0` disables tiled detection |
 | Min. plate width / sharpness | `MIN_PLAKA_GENISLIK`, `MIN_NETLIK` | 60 px, 100 | |
 | Fast-path threshold | `KESIN_OKUMA_GUVENI` | 0.97 | |
-| Tracker thresholds | `takip.py` | min. 3 reads, 0.70 agreement, 0.85 mean confidence | calibrated on field captures |
+| Tracker thresholds | `tracker.py` | min. 3 reads, 0.70 agreement, 0.85 mean confidence | calibrated on field captures |
 | Re-log debounce | `takip.TEKRAR_SN` | 30 s | measured from *last seen* |
 | Dashboard password (LAN) | env `PANEL_SIFRE` | — | required with `--ag` |
 | Roboflow API key | env `ROBOFLOW_API_KEY` | — | benchmarking only; sent as `Authorization: Bearer` |
@@ -209,24 +209,41 @@ What changed: ONNX Runtime thread cap (oversubscription removed), motion/sensor-
 a periodic safety scan, drawing/JPEG encoding only when a viewer, window or preview needs it, and an
 optional lane ROI. The dashboard shows live service CPU, processed/incoming fps, latency and gate state.
 
+## Data retention
+
+Tiered storage, run automatically by the dashboard (1 min after start, then every 6 h) or manually
+(`python retention.py`, dashboard *Bakımı şimdi çalıştır*):
+
+| Age | Location | Format |
+|---|---|---|
+| 0 – 30 days | `kayitlar/` | full-quality plate crops, `gecisler.csv`, daily service logs `kayitlar/gunluk/servis_YYYY-MM-DD.log` |
+| 30 – 365 days | `kayitlar/arsiv/` | monthly ZIPs: `gecisler_YYYY-MM.zip` (per-day CSV parts, deflated + crops downscaled to ≤ 240 px, JPEG q60 — **−83 %** measured) and `gunluk_YYYY-MM.zip` (deflated logs); downloadable from the dashboard |
+| > 365 days | — | deleted (personal-data retention limit) |
+
+`ARSIV_GUN`, `SAKLAMA_GUN`, `FOTO_GENISLIK`, `FOTO_KALITE`, `DISK_UYARI_GB` are configurable in `retention.py`.
+Integrity: the pass log is rewritten under an inter-process file lock shared with the recognition service,
+ZIPs are written to a temp copy and swapped atomically, sources are deleted only after archiving, and CSV
+parts are content-addressed (re-running after a crash never duplicates; late rows for an archived day are
+appended as a new part, never dropped). The dashboard warns when free disk space drops below 5 GB.
+
 ## Accuracy evaluation
 
 ```powershell
 # 1) pre-label: writes <dir>\etiketler.csv with the model's guesses (low-confidence rows first)
-.\.venv\Scripts\python.exe etiketle.py test_resimleri
+.\.venv\Scripts\python.exe labeling.py test_resimleri
 # 2) verify every row in Excel, set durum = OK (unverified rows trigger a warning: self-comparison inflates scores)
 # 3) score
-.\.venv\Scripts\python.exe degerlendir.py test_resimleri --hatalari-kaydet
+.\.venv\Scripts\python.exe evaluate.py test_resimleri --hatalari-kaydet
 ```
 
 Alternatively name files after the plate (`34ABC123.jpg`). Roboflow datasets (YOLOv8 export) can be
-converted with `veri_hazirla.py <dataset>`; plate text is reconstructed automatically from per-character
-annotations, and `degerlendir.py --kirpinti` scores OCR on crops. `--dedektor roboflow|ikisi` benchmarks the
+converted with `prepare_dataset.py <dataset>`; plate text is reconstructed automatically from per-character
+annotations, and `evaluate.py --kirpinti` scores OCR on crops. `--dedektor roboflow|ikisi` benchmarks the
 hosted detector against the local one.
 
 ## Testing
 
-77 hardware-free tests (fake Modbus TCP server, fake recognition process, temporary file system — the real
+89 hardware-free tests (fake Modbus TCP server, fake recognition process, temporary file system — the real
 allow-list, credentials and relay are never touched):
 
 ```powershell
@@ -237,34 +254,35 @@ foreach ($t in Get-ChildItem tests\test_*.py) { .\.venv\Scripts\python.exe $t.Fu
 
 | Suite | Tests | Covers |
 |---|---|---|
-| `test_takip.py` | 16 | tracking, voting, debounce, fast path, regression cases from field logs |
-| `test_plaka_turu.py` | 11 | TR rules, character correction, blue band, TR/foreign classification |
-| `test_bariyer.py` | 11 | Modbus framing, non-blocking pulse, pulse cap, allow-list, gate policy |
-| `test_panel.py` | 15 | REST API, CSRF/origin checks, path traversal, auth, MJPEG relay, port exclusivity |
-| `test_okuma_yonetici.py` | 7 | supervision, restart back-off, auth-failure handling, credential masking, DPAPI |
+| `test_tracker.py` | 16 | tracking, voting, debounce, fast path, regression cases from field logs |
+| `test_plate_rules.py` | 11 | TR rules, character correction, blue band, TR/foreign classification |
+| `test_gate.py` | 11 | Modbus framing, non-blocking pulse, pulse cap, allow-list, gate policy |
+| `test_dashboard.py` | 15 | REST API, CSRF/origin checks, path traversal, auth, MJPEG relay, port exclusivity |
+| `test_service_manager.py` | 7 | supervision, restart back-off, auth-failure handling, credential masking, DPAPI |
 | `test_roboflow.py` | 5 | response parsing, header auth, key redaction (no network) |
-| `test_performans.py` | 12 | motion gate, vehicle sensor + fallback, viewer-aware MJPEG, metrics, ROI parsing |
+| `test_performance.py` | 13 | motion gate, vehicle sensor + fallback, viewer-aware MJPEG, metrics, ROI parsing |
+| `test_retention.py` | 8 | tiered archiving, idempotency, crash recovery, late rows, retention, concurrent writers, archive download |
 
 ## Project structure
 
 ```
-├── plaka_oku.py          # recognition service (entry point / CLI)
-├── takip.py              # tracker + voting
-├── plaka_turu.py         # plate rules, TR/foreign classification
-├── canli_yayin.py        # MJPEG live stream
-├── role.py               # Modbus TCP relay driver
-├── izinli.py             # allow-list
-├── bariyer.py            # gate policy
-├── panel.py              # web dashboard (API)
-├── panel/index.html      # web dashboard (UI)
-├── okuma_yonetici.py     # service supervisor
-├── kimlik.py             # DPAPI credential store
-├── kamera_ayar.py        # ONVIF imaging tuning
-├── degerlendir.py        # accuracy evaluation
-├── etiketle.py           # semi-automatic labeling
-├── veri_hazirla.py       # Roboflow → OCR dataset
-├── roboflow_dedektor.py  # optional hosted detector
-├── sentetik_veri.py      # synthetic plates
+├── anpr_service.py          # recognition service (entry point / CLI)
+├── tracker.py              # tracker + voting
+├── plate_rules.py         # plate rules, TR/foreign classification
+├── live_stream.py        # MJPEG live stream
+├── relay.py               # Modbus TCP relay driver
+├── allowlist.py             # allow-list
+├── gate.py            # gate policy
+├── dashboard.py              # web dashboard (API)
+├── static/index.html      # web dashboard (UI)
+├── service_manager.py     # service supervisor
+├── credentials.py             # DPAPI credential store
+├── camera_config.py        # ONVIF imaging tuning
+├── evaluate.py        # accuracy evaluation
+├── labeling.py           # semi-automatic labeling
+├── prepare_dataset.py       # Roboflow → OCR dataset
+├── roboflow_detector.py  # optional hosted detector
+├── synthetic_data.py      # synthetic plates
 ├── scripts/              # PowerShell helpers (relay smoke test, route pinning)
 ├── tests/                # hardware-free test suites
 └── docs/                 # feasibility plan (TR), Turkish manual, images
@@ -290,15 +308,15 @@ Runtime data (git-ignored): `kayitlar/` (pass log + crops), `izinli_plakalar.csv
 |---|---|
 | Random `python.exe` crashes (`0xc0000374`) | Both `opencv-python` and `opencv-python-headless` installed — keep one (see Quick start). |
 | Camera not found at the label IP | Discovered via ONVIF WS-Discovery at `192.168.1.211`. |
-| Internet drops when the device cable is plugged in | Same subnet on Wi-Fi and Ethernet — run `scripts/ag_duzelt.ps1`. |
+| Internet drops when the device cable is plugged in | Same subnet on Wi-Fi and Ethernet — run `scripts/fix_routes.ps1`. |
 | Plates missed at distance | Plate < 60 px; move the camera closer (3–5 m) or narrow the field of view. |
-| Glare / motion blur | `kamera_ayar.py plaka` (shutter ≤ 1/1000 s, WDR, IR-cut day mode). |
+| Glare / motion blur | `camera_config.py plaka` (shutter ≤ 1/1000 s, WDR, IR-cut day mode). |
 | Dashboard: *"Kullanıcı adı veya şifre yanlış"* | Camera rejected the credentials (RTSP 401); the service is not retried. |
 
 ## Roadmap
 
 - [ ] Field accuracy benchmark on a verified, held-out set of real plates
-- [ ] OCR fine-tuning on Turkish plates (`fast-plate-ocr[train]`, data via `veri_hazirla.py`)
+- [ ] OCR fine-tuning on Turkish plates (`fast-plate-ocr[train]`, data via `prepare_dataset.py`)
 - [ ] Vehicle-presence gating from loop detector (DI1) and barrier state feedback (DI2)
 - [ ] Windows service / auto-start on boot, log rotation and retention policy
 - [ ] Varifocal ANPR camera + IR illuminator for night operation
