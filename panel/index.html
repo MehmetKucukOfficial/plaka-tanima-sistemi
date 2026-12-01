@@ -155,6 +155,18 @@
       <button class="ana buyuk" id="bariyer-ac">Bariyeri aç</button>
       <div class="alt-not">Elle açma da geçiş kaydına "manuel" olarak yazılır.</div>
     </section>
+
+    <section>
+      <h2>Veri ve arşiv</h2>
+      <div class="performans" id="depolama-ozet"></div>
+      <div class="alt-not" id="depolama-kural"></div>
+      <div class="alt-not" id="depolama-son"></div>
+      <div class="kaydirma" style="max-height:220px;margin-top:8px">
+        <table><thead><tr><th>Ay</th><th>İçerik</th><th>Boyut</th><th></th></tr></thead>
+          <tbody id="arsiv-tablo"></tbody></table>
+      </div>
+      <div class="dugme-satiri"><button type="button" id="bakim-calistir">Bakımı şimdi çalıştır</button></div>
+    </section>
   </div>
 
   <div>
@@ -434,6 +446,41 @@ $("#kimlik-sil").addEventListener("click", async () => {
   catch (e) { bildir(e.message, true); }
 });
 
+// --- Veri ve arsiv ---
+const boyut = (b) => b >= 1073741824 ? `${(b / 1073741824).toFixed(1)} GB` : b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.round(b / 1024)} KB`;
+const AY_ADI = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+async function depolamaYenile() {
+  let d; try { d = await api("/api/depolama"); } catch { return; }
+  const kutu = (baslik, deger, uyari = false) => el("div", { class: uyari ? "uyari" : "" }, el("b", {}, deger), baslik);
+  $("#depolama-ozet").replaceChildren(
+    kutu(`aktif kayıt (${d.foto_sayisi} foto)`, boyut(d.aktif_bayt)),
+    kutu("servis günlüğü", boyut(d.gunluk_bayt)),
+    kutu(`arşiv (${d.arsivler.length} dosya)`, boyut(d.arsiv_bayt)),
+    kutu(d.disk_uyari ? "disk boş — AZ!" : "disk boş", boyut(d.disk_bos_bayt), d.disk_uyari));
+  $("#depolama-kural").textContent = `Son ${d.arsiv_gun} gün tam kalite tutulur; daha eskisi aylık arşive (küçültülmüş fotoğraf, sıkıştırılmış kayıt) taşınır; ${d.saklama_gun} günden eski arşiv silinir.`;
+  const s = d.son_bakim;
+  $("#depolama-son").textContent = !s ? "Bakım panel açıldıktan 1 dk sonra ve 6 saatte bir kendiliğinden çalışır."
+    : s.hata ? `Son bakım (${s.zaman}) HATA: ${s.hata}`
+    : `Son bakım ${s.zaman}: ${s.satir} geçiş, ${s.foto} fotoğraf, ${s.gunluk} günlük arşivlendi` +
+      (s.foto_once ? ` (fotoğraflar %${Math.round(100 * (1 - s.foto_sonra / s.foto_once))} küçüldü)` : "") +
+      (s.silinen_arsiv?.length ? `; ${s.silinen_arsiv.length} eski arşiv silindi` : "") + ".";
+  const tb = $("#arsiv-tablo"); tb.replaceChildren();
+  if (!d.arsivler.length) { tb.append(el("tr", {}, el("td", { colspan: 4, class: "bos-liste" }, `Henüz arşiv yok (${d.arsiv_gun} günden eski kayıt oluşunca oluşur).`))); return; }
+  for (const a of d.arsivler) {
+    const [y, m] = a.ay.split("-");
+    tb.append(el("tr", {}, el("td", {}, `${AY_ADI[+m - 1]} ${y}`),
+      el("td", { class: "soluk" }, a.tur === "gecisler" ? "geçişler + fotoğraflar" : "servis günlükleri"),
+      el("td", { class: "soluk" }, boyut(a.boyut)),
+      el("td", {}, el("a", { href: "/arsiv/" + encodeURIComponent(a.ad), download: a.ad }, "İndir"))));
+  }
+}
+$("#bakim-calistir").addEventListener("click", async (ev) => {
+  ev.target.disabled = true;
+  try { const r = await api("/api/bakim", {}); bildir(r.hata ? `Bakım hatası: ${r.hata}` : `Bakım tamamlandı: ${r.satir} geçiş, ${r.foto} fotoğraf arşivlendi`, !!r.hata); depolamaYenile(); gecisYenile(); }
+  catch (e) { bildir(e.message, true); }
+  finally { ev.target.disabled = false; }
+});
+
 // --- Bariyer ---
 $("#bariyer-ac").addEventListener("click", async (ev) => {
   if (!confirm("Bariyer şimdi açılsın mı?")) return;
@@ -446,6 +493,8 @@ $("#bariyer-ac").addEventListener("click", async (ev) => {
 // --- Baslat ---
 durumYenile(); onizlemeYenile(); izinliYenile().catch((e) => bildir(e.message, true)); gecisYenile().catch((e) => bildir(e.message, true));
 okumaYenile();
+depolamaYenile();
+setInterval(depolamaYenile, 60000);
 setInterval(okumaYenile, 2000);
 setInterval(durumYenile, 5000);
 setInterval(onizlemeYenile, 3000);
