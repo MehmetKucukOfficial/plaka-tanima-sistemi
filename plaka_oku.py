@@ -37,6 +37,7 @@ from izinli import IzinliListe  # noqa: E402
 from plaka_turu import bicimle, gecerli, mavi_serit_orani, sinifla, tr_duzelt  # noqa: E402
 from role import RoleKarti  # noqa: E402
 from canli_yayin import CanliYayin  # noqa: E402
+from dosya_kilidi import kilitli  # noqa: E402
 from hareket import AracSensoru, HareketAlgilayici, IslemKapisi  # noqa: E402
 from takip import Takipci  # noqa: E402
 
@@ -352,6 +353,13 @@ _ESKI_AD = re.compile(r"^(\d{8})_(\d{6})_([A-Z0-9]+)\.jpg$")  # 20261125_160322_
 
 
 def kayitlari_yeni_duzene_cevir():
+    if not os.path.isdir(KAYIT_KLASORU):
+        return
+    with kilitli(CSV_DOSYASI):
+        _kayitlari_yeni_duzene_cevir()
+
+
+def _kayitlari_yeni_duzene_cevir():
     """Eski duzendeki kayitlari (tarih_plaka.jpg, eski CSV basliklari) plaka + tarih duzenine cevirir.
 
     Tekrar calistirilmasi zararsizdir: yeni duzendeki dosyalara dokunmaz.
@@ -409,6 +417,12 @@ def kayitlari_yeni_duzene_cevir():
 
 
 def csv_yaz(satir):
+    """Gecis satirini ekler. Bakim (arsivleme) ayni dosyayi yeniden yazabildigi icin dosya kilidi altinda."""
+    with kilitli(CSV_DOSYASI):
+        _csv_yaz_kilitsiz(satir)
+
+
+def _csv_yaz_kilitsiz(satir):
     if os.path.exists(CSV_DOSYASI):
         with open(CSV_DOSYASI, encoding="utf-8-sig") as f:
             baslik = f.readline().strip().split(";")
