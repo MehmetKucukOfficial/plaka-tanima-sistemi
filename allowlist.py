@@ -17,7 +17,7 @@ import csv
 import os
 from datetime import date, datetime
 
-from plaka_turu import temizle
+from plate_rules import temizle
 
 BASLIK = ["plaka", "ad", "baslangic", "bitis", "not"]
 

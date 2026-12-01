@@ -24,7 +24,7 @@ _RTSP_KIMLIK = re.compile(r"(rtsps?://)[^/@\s]+@", re.I)
 class OkumaYoneticisi:
     def __init__(self, komut=None, klasor=KLASOR, gunluk_klasoru=os.path.join(KLASOR, "kayitlar", "gunluk")):
         self.gunluk_klasoru = gunluk_klasoru
-        self.komut = komut or [sys.executable, os.path.join(KLASOR, "plaka_oku.py"), "--alt-surec", "--pencere-yok"]
+        self.komut = komut or [sys.executable, os.path.join(KLASOR, "anpr_service.py"), "--alt-surec", "--pencere-yok"]
         self.klasor = klasor
         self._kilit = threading.Lock()
         self._surec: subprocess.Popen | None = None

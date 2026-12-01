@@ -11,12 +11,12 @@ Iki durum desteklenir (data.yaml'daki sinif adlarina bakilarak otomatik secilir)
   B) Karakterler ayri ayri isaretli (0-9, A-Z siniflari): plaka yazisi karakter kutularinin
      soldan saga (iki satirli plakada ustten alta) siralanmasiyla OTOMATIK cikarilir (durum=OK).
 
-Cikti (fast-plate-ocr egitimine ve degerlendir.py --kirpinti moduna uygun):
+Cikti (fast-plate-ocr egitimine ve evaluate.py --kirpinti moduna uygun):
     egitim_verisi/<set>/plakalar/<bolum>_<ad>_<n>.jpg
     egitim_verisi/<set>/etiketler.csv   (dosya;plaka;durum;tahmin_guveni;ulke;bolum;kaynak)
 
 Kullanim:
-    .venv\\Scripts\\python.exe veri_hazirla.py veri\\roboflow\\turkish-number-plates
+    .venv\\Scripts\\python.exe prepare_dataset.py veri\\roboflow\\turkish-number-plates
 """
 import argparse
 import csv
@@ -27,7 +27,7 @@ import re
 import cv2
 import numpy as np
 
-from plaka_turu import temizle, tr_bicimle
+from plate_rules import temizle, tr_bicimle
 
 KLASOR = os.path.dirname(os.path.abspath(__file__))
 UZANTILAR = (".jpg", ".jpeg", ".png", ".bmp")
@@ -134,7 +134,7 @@ def main():
     alpr = None
     if mod == "plaka" and not a.on_etiket_yok:
         logging.disable(logging.INFO)
-        import plaka_oku as p
+        import anpr_service as p
         alpr = p.alpr_olustur()
 
     satirlar, sayac = [], {"resim": 0, "plaka": 0, "bos": 0}
@@ -198,7 +198,7 @@ def main():
     if kontrol:
         print(f"  {kontrol} satir dogrulama bekliyor (durum != OK). Excel'de acip plaka sutununu kesilmis resimle")
         print("  karsilastirin, duzeltin ve durum hucresine OK yazin.")
-    print(f"Skor (egitimden ONCEKI model): .venv\\Scripts\\python.exe degerlendir.py {cikti} --kirpinti")
+    print(f"Skor (egitimden ONCEKI model): .venv\\Scripts\\python.exe evaluate.py {cikti} --kirpinti")
 
 
 if __name__ == "__main__":

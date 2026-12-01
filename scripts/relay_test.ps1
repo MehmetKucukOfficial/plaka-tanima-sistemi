@@ -1,9 +1,9 @@
 # Waveshare Modbus POE ETH Relay (B) - basit Modbus TCP test araci
 # Kullanim:
-#   .\scripts\role_test.ps1 durum          -> role ve giris durumlarini okur
-#   .\scripts\role_test.ps1 ac 1           -> CH1 rolesini acar
-#   .\scripts\role_test.ps1 kapat 1        -> CH1 rolesini kapatir
-#   .\scripts\role_test.ps1 darbe 1 1000   -> CH1'i 1000 ms acip kapatir
+#   .\scripts\relay_test.ps1 durum          -> role ve giris durumlarini okur
+#   .\scripts\relay_test.ps1 ac 1           -> CH1 rolesini acar
+#   .\scripts\relay_test.ps1 kapat 1        -> CH1 rolesini kapatir
+#   .\scripts\relay_test.ps1 darbe 1 1000   -> CH1'i 1000 ms acip kapatir
 param(
     [string]$Komut = "durum",
     [int]$Kanal = 1,

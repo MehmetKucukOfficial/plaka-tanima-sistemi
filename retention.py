@@ -13,8 +13,8 @@ Guvenlik:
   - ZIP once gecici kopyaya yazilir, sonra atomik olarak yerine konur; dosyalar ancak arsive
     girdikten sonra silinir. Yarida kesilirse tekrar calistirmak guvenlidir (ayni girdi iki kez yazilmaz).
 
-Kullanim:  .venv\\Scripts\\python.exe bakim.py            (simdi calistir ve rapor yaz)
-           .venv\\Scripts\\python.exe bakim.py --durum    (sadece depolama ozeti)
+Kullanim:  .venv\\Scripts\\python.exe retention.py            (simdi calistir ve rapor yaz)
+           .venv\\Scripts\\python.exe retention.py --durum    (sadece depolama ozeti)
 """
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ from datetime import date, datetime, timedelta
 import cv2
 import numpy as np
 
-from dosya_kilidi import kilitli
+from file_lock import kilitli
 
 KLASOR = os.path.dirname(os.path.abspath(__file__))
 KAYIT_KLASORU = os.path.join(KLASOR, "kayitlar")

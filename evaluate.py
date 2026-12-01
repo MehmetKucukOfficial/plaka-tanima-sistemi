@@ -5,11 +5,11 @@ Etiketli bir resim klasorundeki her resmi okur, dogru plakayla karsilastirir ve 
 Etiketleme (ikisinden biri):
   1) Dosya adi = dogru plaka:   34ABC123.jpg, 34ABC123_2.jpg, 34 ABC 123 (gece).jpg
   2) Klasorde etiketler.csv:     dosya;plaka   (ornek satir: train/IMG_001.jpg;34ABC123)
-     Taslagini etiketle.py olusturur; varsa SADECE bu dosya kullanilir.
+     Taslagini labeling.py olusturur; varsa SADECE bu dosya kullanilir.
 
 Kullanim:
-  .venv\\Scripts\\python.exe degerlendir.py test_resimleri
-  .venv\\Scripts\\python.exe degerlendir.py test_resimleri --hatalari-kaydet
+  .venv\\Scripts\\python.exe evaluate.py test_resimleri
+  .venv\\Scripts\\python.exe evaluate.py test_resimleri --hatalari-kaydet
 
 Olculen skorlar:
   - Tespit orani      : resimlerin kacinda plaka bulundu
@@ -30,7 +30,7 @@ from datetime import datetime
 import cv2
 import numpy as np
 
-from plaka_turu import temizle, tr_bicimle, tr_gecerli, yabanci_gecerli
+from plate_rules import temizle, tr_bicimle, tr_gecerli, yabanci_gecerli
 
 KLASOR = os.path.dirname(os.path.abspath(__file__))
 UZANTILAR = (".jpg", ".jpeg", ".png", ".bmp")
@@ -81,7 +81,7 @@ def etiketleri_oku(klasor: str) -> dict:
 
 
 def dogrulanmamis_etiketler(klasor: str) -> int:
-    """etiketler.csv'de 'durum' sutunu OK olmayan (etiketle.py taslagi) satir sayisi."""
+    """etiketler.csv'de 'durum' sutunu OK olmayan (labeling.py taslagi) satir sayisi."""
     yol = os.path.join(klasor, "etiketler.csv")
     if not os.path.exists(yol):
         return 0
@@ -108,7 +108,7 @@ def main():
     ap.add_argument("--dedektor", choices=["yerel", "roboflow", "ikisi"], default="yerel",
                     help="Plaka bulucu: yerel | roboflow (bulut) | ikisi (birlesim)")
     ap.add_argument("--kirpinti", action="store_true",
-                    help="Resimler zaten kesilmis plaka (veri_hazirla.py ciktisi): plaka bulma atlanir, sadece okuma olculur")
+                    help="Resimler zaten kesilmis plaka (prepare_dataset.py ciktisi): plaka bulma atlanir, sadece okuma olculur")
     a = ap.parse_args()
 
     etiketler = etiketleri_oku(a.klasor)
@@ -123,13 +123,13 @@ def main():
         return
 
     logging.disable(logging.INFO)
-    import plaka_oku as p  # model yukleme burada (yardim mesaji hizli acilsin diye)
+    import anpr_service as p  # model yukleme burada (yardim mesaji hizli acilsin diye)
     p.DEDEKTOR = a.dedektor
     if a.dedektor != "yerel":
-        import roboflow_dedektor
+        import roboflow_detector
         try:
-            roboflow_dedektor._istemci_al()  # anahtar yoksa hemen, anlasilir bir mesajla dur
-        except roboflow_dedektor.RoboflowHatasi as e:
+            roboflow_detector._istemci_al()  # anahtar yoksa hemen, anlasilir bir mesajla dur
+        except roboflow_detector.RoboflowHatasi as e:
             raise SystemExit(str(e))
         print(f"Plaka bulucu: {a.dedektor} (goruntuler Roboflow bulutuna gonderilir)")
 

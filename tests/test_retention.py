@@ -1,5 +1,5 @@
 """Veri saklama / arsivleme testleri (gecici klasor; gercek kayitlara dokunmaz).
-Calistir: .venv\\Scripts\\python.exe tests\\test_bakim.py
+Calistir: .venv\\Scripts\\python.exe tests\\test_retention.py
 """
 import os as _os
 import sys as _sys
@@ -17,7 +17,7 @@ from datetime import date, timedelta
 import cv2
 import numpy as np
 
-import bakim
+import retention
 
 BUGUN = date(2026, 12, 1)
 BASLIK = ["plaka", "tarih", "saat", "ulke", "bariyer", "okuma_sayisi", "uyum_orani", "ortalama_guven", "olay", "dosya"]
@@ -68,7 +68,7 @@ def _csv_satirlari(kayit):
 
 def test_30_gunden_eski_kayitlar_aylik_arsive_tasinir():
     kayit = kur()
-    r = bakim.bakim(kayit, BUGUN)
+    r = retention.bakim(kayit, BUGUN)
     kalan = [s[0] for s in _csv_satirlari(kayit)]
     assert kalan == ["34ABC123", "-"], kalan  # son 30 gun + tarihi okunamayan satir kalir
     assert r["satir"] == 3 and r["foto"] == 4 and r["gunluk"] == 1, r
@@ -81,7 +81,7 @@ def test_30_gunden_eski_kayitlar_aylik_arsive_tasinir():
     with zipfile.ZipFile(os.path.join(kayit, "arsiv", f"gecisler_{eski:%Y-%m}.zip")) as z:
         foto = z.read(f"{eski.isoformat()}/06XY4567_{eski.isoformat()}_10-00-00.jpg")
         k = cv2.imdecode(np.frombuffer(foto, np.uint8), cv2.IMREAD_COLOR)
-        assert k is not None and k.shape[1] == bakim.FOTO_GENISLIK, "arsivdeki foto kucultulmus ve acilabilir olmali"
+        assert k is not None and k.shape[1] == retention.FOTO_GENISLIK, "arsivdeki foto kucultulmus ve acilabilir olmali"
     assert r["foto_sonra"] < r["foto_once"] * 0.5, r
     # eski fotolar silindi, yenisi duruyor; CSV'siz eski foto da arsivlendi
     jpgler = sorted(a for a in os.listdir(kayit) if a.endswith(".jpg"))
@@ -96,9 +96,9 @@ def test_30_gunden_eski_kayitlar_aylik_arsive_tasinir():
 
 def test_tekrar_calistirmak_guvenli():
     kayit = kur()
-    bakim.bakim(kayit, BUGUN)
+    retention.bakim(kayit, BUGUN)
     zipler = {a: os.path.getsize(os.path.join(kayit, "arsiv", a)) for a in os.listdir(os.path.join(kayit, "arsiv"))}
-    r = bakim.bakim(kayit, BUGUN)
+    r = retention.bakim(kayit, BUGUN)
     assert r["satir"] == 0 and r["foto"] == 0 and r["gunluk"] == 0, r
     assert zipler == {a: os.path.getsize(os.path.join(kayit, "arsiv", a)) for a in os.listdir(os.path.join(kayit, "arsiv"))}
 
@@ -109,11 +109,11 @@ def test_yarida_kesilen_bakim_tekrarda_tamamlanir_cift_kayit_olmaz():
     eski = BUGUN - timedelta(days=40)
     yedek_csv = os.path.join(kayit, "gecisler_yedek.csv")
     shutil.copyfile(os.path.join(kayit, "gecisler.csv"), yedek_csv)
-    bakim.bakim(kayit, BUGUN)
+    retention.bakim(kayit, BUGUN)
     # Cokme: ZIP yazilmis ama CSV eski haliyle kalmis olsun
     shutil.copyfile(yedek_csv, os.path.join(kayit, "gecisler.csv"))
     os.remove(yedek_csv)
-    bakim.bakim(kayit, BUGUN)
+    retention.bakim(kayit, BUGUN)
     _, parcalar = _zip_csvleri(os.path.join(kayit, "arsiv", f"gecisler_{eski:%Y-%m}.zip"), eski.isoformat())
     assert len(parcalar) == 1, parcalar  # ayni icerik ikinci kez yazilmadi
     assert "06XY4567" not in [s[0] for s in _csv_satirlari(kayit)]
@@ -124,10 +124,10 @@ def test_arsivlenmis_gune_sonradan_gelen_satir_kaybolmaz():
     # atlanir ama CSV'den silinirdi.
     kayit = kur()
     eski = BUGUN - timedelta(days=40)
-    bakim.bakim(kayit, BUGUN)
+    retention.bakim(kayit, BUGUN)
     with open(os.path.join(kayit, "gecisler.csv"), "a", encoding="utf-8-sig", newline="") as f:
         csv.writer(f, delimiter=";").writerow(["16BGT133", eski.isoformat(), "11:00:00", "", "IZINSIZ", "", "", "", "karar", ""])
-    bakim.bakim(kayit, BUGUN)
+    retention.bakim(kayit, BUGUN)
     icerik, parcalar = _zip_csvleri(os.path.join(kayit, "arsiv", f"gecisler_{eski:%Y-%m}.zip"), eski.isoformat())
     assert "16BGT133" in icerik and "06XY4567" in icerik and len(parcalar) == 2, (parcalar, icerik)
 
@@ -139,7 +139,7 @@ def test_saklama_suresi_dolan_arsiv_silinir():
     for ad in ("gecisler_2025-10.zip", "gunluk_2025-11.zip", "gecisler_2025-12.zip", "baska_dosya.zip"):
         with zipfile.ZipFile(os.path.join(arsiv, ad), "w") as z:
             z.writestr("x", "x")
-    r = bakim.bakim(kayit, BUGUN, saklama_gun=365)  # sinir: 2025-12-01
+    r = retention.bakim(kayit, BUGUN, saklama_gun=365)  # sinir: 2025-12-01
     kalan = sorted(os.listdir(arsiv))
     assert "gecisler_2025-10.zip" not in kalan and "gunluk_2025-11.zip" not in kalan, kalan
     assert "gecisler_2025-12.zip" in kalan and "baska_dosya.zip" in kalan, kalan  # ay icinde gun kalan / tanimsiz dokunulmaz
@@ -147,7 +147,7 @@ def test_saklama_suresi_dolan_arsiv_silinir():
 
 
 def test_arsivleme_sirasinda_yazilan_gecis_kaybolmaz():
-    import plaka_oku as p
+    import anpr_service as p
     kayit = kur()
     eski = (p.KAYIT_KLASORU, p.CSV_DOSYASI)
     p.KAYIT_KLASORU, p.CSV_DOSYASI = kayit, os.path.join(kayit, "gecisler.csv")
@@ -165,9 +165,9 @@ def test_arsivleme_sirasinda_yazilan_gecis_kaybolmaz():
         t = threading.Thread(target=yazar)
         t.start()
         while not dur.is_set():
-            bakim.bakim(kayit, BUGUN)  # ayni dosyayi tekrar tekrar yeniden yazar
+            retention.bakim(kayit, BUGUN)  # ayni dosyayi tekrar tekrar yeniden yazar
         t.join()
-        bakim.bakim(kayit, BUGUN)
+        retention.bakim(kayit, BUGUN)
         plakalar = [s[0] for s in _csv_satirlari(kayit)]
         assert len([x for x in plakalar if x.startswith("34T")]) == 150, len(plakalar)
         icerik, _ = _zip_csvleri(os.path.join(kayit, "arsiv", f"gecisler_{eski_gun:%Y-%m}.zip"), eski_gun.isoformat())
@@ -179,14 +179,14 @@ def test_arsivleme_sirasinda_yazilan_gecis_kaybolmaz():
 
 def test_depolama_ozeti():
     kayit = kur()
-    bakim.bakim(kayit, BUGUN)
-    o = bakim.depolama_ozeti(kayit)
+    retention.bakim(kayit, BUGUN)
+    o = retention.depolama_ozeti(kayit)
     assert o["foto_sayisi"] == 1 and o["arsiv_bayt"] > 0 and o["gunluk_bayt"] > 0 and o["disk_bos_bayt"] > 0
     assert {a["tur"] for a in o["arsivler"]} == {"gecisler", "gunluk"}
 
 
 def test_panel_depolama_ve_arsiv_indirme():
-    from tests.test_panel import iste, kur as panel_kur
+    from tests.test_dashboard import iste, kur as panel_kur
     taban, p, s, r = panel_kur()
     p.kayit_klasoru = kur()
     p.csv = os.path.join(p.kayit_klasoru, "gecisler.csv")

@@ -1,4 +1,4 @@
-"""plaka_turu.py testleri.  Calistir: .venv\\Scripts\\python.exe tests\\test_plaka_turu.py"""
+"""plate_rules.py testleri.  Calistir: .venv\\Scripts\\python.exe tests\\test_plate_rules.py"""
 import os as _os
 import sys as _sys
 
@@ -6,7 +6,7 @@ _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)
 import cv2
 import numpy as np
 
-from plaka_turu import mavi_serit_orani, sinifla, tr_bicimle, tr_duzelt, tr_gecerli
+from plate_rules import mavi_serit_orani, sinifla, tr_bicimle, tr_duzelt, tr_gecerli
 
 
 def test_tr_gecerli_bicimler():

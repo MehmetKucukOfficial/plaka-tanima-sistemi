@@ -139,4 +139,4 @@ if __name__ == "__main__":
         ms = int(sys.argv[3]) if len(sys.argv) > 3 else 1000
         print("darbe:", kart.darbe(kanal, ms, bekle=True), kart.son_hata or "")
     else:
-        print("Kullanim: python role.py durum | darbe [kanal] [ms]")
+        print("Kullanim: python relay.py durum | darbe [kanal] [ms]")

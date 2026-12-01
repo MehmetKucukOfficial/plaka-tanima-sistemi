@@ -1,4 +1,4 @@
-"""roboflow_dedektor.py testleri - ag istegi YAPMAZ (sahte istemci).  Calistir: .venv\\Scripts\\python.exe tests\\test_roboflow.py"""
+"""roboflow_detector.py testleri - ag istegi YAPMAZ (sahte istemci).  Calistir: .venv\\Scripts\\python.exe tests\\test_roboflow.py"""
 import os as _os
 import sys as _sys
 
@@ -7,7 +7,7 @@ import os
 
 import numpy as np
 
-import roboflow_dedektor as rd
+import roboflow_detector as rd
 
 ORNEK_YANIT = {
     "image": {"width": 1280, "height": 720},
@@ -70,7 +70,7 @@ def test_anahtar_basliga_konur_ve_hata_mesajinda_gizlenir():
 
 
 def test_plaka_oku_entegrasyonu_sahte_istemciyle():
-    import plaka_oku as p
+    import anpr_service as p
 
     class Sahte:
         def __init__(self):

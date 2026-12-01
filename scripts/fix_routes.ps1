@@ -1,9 +1,9 @@
 # Ag cakismasi duzeltmesi (yonetici olarak calistirilir)
 # - 192.168.1.x trafigi Wi-Fi (ev modemi) uzerinden gitsin
 # - Sadece kamera (.211) ve role karti (.200) Ethernet kablosundan gitsin
-# Geri almak icin: .\scripts\ag_duzelt.ps1 -GeriAl
+# Geri almak icin: .\scripts\fix_routes.ps1 -GeriAl
 param([switch]$GeriAl)
-$log = Join-Path $PSScriptRoot "ag_duzelt.log"
+$log = Join-Path $PSScriptRoot "fix_routes.log"
 $cihazlar = "192.168.1.200/32", "192.168.1.211/32"
 try {
     if ($GeriAl) {

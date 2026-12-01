@@ -1,12 +1,12 @@
-"""Takip mantiginin kamerasiz testleri.  Calistir: .venv\\Scripts\\python.exe tests\\test_takip.py"""
+"""Takip mantiginin kamerasiz testleri.  Calistir: .venv\\Scripts\\python.exe tests\\test_tracker.py"""
 import os as _os
 import sys as _sys
 
 _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))  # proje koku
 import re
 
-import takip
-from takip import Takipci
+import tracker
+from tracker import Takipci
 
 TR = re.compile(r"^(0[1-9]|[1-7][0-9]|8[01])[A-Z]{1,3}[0-9]{2,5}$")
 dogrula = lambda p: bool(TR.match(p))  # noqa: E731
@@ -89,7 +89,7 @@ def test_ayni_plaka_tekrar_kaydedilmez():
 
 def test_tekrar_suresi_dolunca_yeniden_kaydedilir():
     adimlar = [(i * 0.1, [("06EUB319", 0.9, KUTU)]) for i in range(4)]
-    s = takip.TEKRAR_SN + 5
+    s = tracker.TEKRAR_SN + 5
     adimlar += [(s + i * 0.1, [("06EUB319", 0.9, KUTU)]) for i in range(4)]
     assert calistir(adimlar) == [("karar", "06EUB319"), ("karar", "06EUB319")], calistir(adimlar)
 
