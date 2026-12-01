@@ -1,0 +1,187 @@
+"""Role, izinli liste ve bariyer testleri (gercek karta dokunmaz: sahte Modbus sunucusu kullanir).
+Calistir: .venv\\Scripts\\python.exe tests\\test_bariyer.py
+"""
+import os as _os
+import sys as _sys
+
+_sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))  # proje koku
+import os
+import socketserver
+import struct
+import tempfile
+import threading
+import time
+from datetime import datetime
+
+from bariyer import Bariyer
+from izinli import IzinliListe
+from role import RoleKarti
+
+
+# --- Sahte Waveshare role karti (Modbus TCP) ---
+class _Isleyici(socketserver.BaseRequestHandler):
+    def handle(self):
+        veri = self.request.recv(260)
+        tid, _, _, birim = struct.unpack(">HHHB", veri[:7])
+        fc = veri[7]
+        kart = self.server.kart
+        kart["istekler"].append(fc)
+        if fc == 5:
+            adres, deger = struct.unpack(">HH", veri[8:12])
+            kart["roleler"][adres] = deger == 0xFF00
+            kart["gecmis"].append((round(time.time(), 2), adres + 1, deger == 0xFF00))
+            pdu = veri[7:12]
+        elif fc in (1, 2):
+            bitler = kart["roleler"] if fc == 1 else kart["girisler"]
+            bayt = sum(1 << i for i, b in enumerate(bitler) if b)
+            pdu = bytes([fc, 1, bayt])
+        else:
+            pdu = bytes([fc | 0x80, 1])
+        self.request.sendall(struct.pack(">HHHB", tid, 0, len(pdu) + 1, birim) + pdu)
+
+
+def sahte_kart():
+    sunucu = socketserver.ThreadingTCPServer(("127.0.0.1", 0), _Isleyici)
+    sunucu.daemon_threads = True
+    sunucu.kart = {"roleler": [False] * 8, "girisler": [False, True] + [False] * 6, "istekler": [], "gecmis": []}
+    threading.Thread(target=sunucu.serve_forever, daemon=True).start()
+    return sunucu, RoleKarti("127.0.0.1", sunucu.server_address[1], zaman_asimi=1.0)
+
+
+def test_role_ac_kapat_oku():
+    sunucu, k = sahte_kart()
+    assert k.baglanti_var_mi()
+    assert k.ac(3) and sunucu.kart["roleler"][2] is True
+    assert k.roleler()[2] is True
+    assert k.kapat(3) and sunucu.kart["roleler"][2] is False
+    assert k.girisler()[1] is True       # DI2 acik
+    sunucu.shutdown()
+
+
+def test_darbe_arka_planda_ve_kendiliginden_kapanir():
+    sunucu, k = sahte_kart()
+    t0 = time.time()
+    assert k.darbe(1, 300)
+    assert time.time() - t0 < 0.2, "darbe programi bekletmemeli"
+    assert sunucu.kart["roleler"][0] is True
+    time.sleep(0.6)
+    assert sunucu.kart["roleler"][0] is False, "role kendiliginden kapanmali"
+    sunucu.shutdown()
+
+
+def test_darbe_suresi_sinirli():
+    sunucu, k = sahte_kart()
+    import role
+    eski = role.MAKS_DARBE_MS
+    role.MAKS_DARBE_MS = 300
+    try:
+        k.darbe(1, 60000)  # 1 dakika istense de 300 ms'de kapanmali
+        time.sleep(0.6)
+        assert sunucu.kart["roleler"][0] is False
+    finally:
+        role.MAKS_DARBE_MS = eski
+    sunucu.shutdown()
+
+
+def test_ulasilamayan_kart_programi_durdurmaz():
+    k = RoleKarti("127.0.0.1", 1, zaman_asimi=0.3)  # port 1: kapali
+    assert k.baglanti_var_mi() is False and k.son_hata
+    assert k.darbe(1, 100) is False
+
+
+def _liste(icerik):
+    d = tempfile.mkdtemp()
+    yol = os.path.join(d, "izinli.csv")
+    with open(yol, "w", encoding="utf-8-sig") as f:
+        f.write(icerik)
+    return IzinliListe(yol), yol
+
+
+def test_izinli_liste_eslesme_ve_tarih():
+    liste, _ = _liste("plaka;ad;baslangic;bitis;not\n34 ABC 123;Ahmet;;;\n06XY4567;Misafir;2026-12-01;2026-12-03;\n")
+    assert liste.kontrol("34ABC123") == (True, "Ahmet")
+    assert liste.kontrol("34 abc 123")[0] is True
+    assert liste.kontrol("34ABC124")[0] is False          # tek karakter farki IZIN VERMEZ
+    assert liste.kontrol("06XY4567", datetime(2026, 12, 2))[0] is True
+    assert liste.kontrol("06XY4567", datetime(2026, 11, 30))[0] is False
+    assert liste.kontrol("06XY4567", datetime(2026, 12, 4))[0] is False
+
+
+def test_izinli_liste_calisirken_guncellenir():
+    liste, yol = _liste("plaka;ad;baslangic;bitis;not\n")
+    assert liste.kontrol("35BPT630")[0] is False
+    time.sleep(0.05)
+    with open(yol, "a", encoding="utf-8") as f:
+        f.write("35BPT630;Test;;;\n")
+    os.utime(yol, (time.time() + 1, time.time() + 1))  # degisiklik zamani kesin farkli olsun
+    assert liste.kontrol("35BPT630")[0] is True
+
+
+def test_bos_liste_dosyasi_olusturulur():
+    d = tempfile.mkdtemp()
+    yol = os.path.join(d, "yok.csv")
+    liste = IzinliListe(yol)
+    assert os.path.exists(yol) and len(liste) == 0
+
+
+def test_bariyer_kurallari():
+    sunucu, k = sahte_kart()
+    liste, _ = _liste("plaka;ad;baslangic;bitis;not\n35BPT630;Mehmet;;;\n")
+    b = Bariyer(k, liste, kanal=1, darbe_ms=200)
+    assert b.karar("karar", 1, "34ABC123")[0] == "IZINSIZ"
+    assert b.karar("kapanis", 2, "35BPT630")[0] == "IZINLI_ACILMADI"   # arac gecmis: acma
+    assert b.karar("karar", 3, "35BPT630") == ("ACILDI", "Mehmet")
+    assert b.karar("duzeltme", 3, "35BPT630")[0] == "IZINLI_ACILMADI"  # ayni arac: ikinci kez acma
+    time.sleep(0.5)
+    acmalar = [g for g in sunucu.kart["gecmis"] if g[2]]
+    assert len(acmalar) == 1, sunucu.kart["gecmis"]
+    assert sunucu.kart["roleler"][0] is False
+    sunucu.shutdown()
+
+
+def test_bariyer_test_modu_roleye_dokunmaz():
+    sunucu, k = sahte_kart()
+    liste, _ = _liste("plaka;ad;baslangic;bitis;not\n35BPT630;Mehmet;;;\n")
+    b = Bariyer(k, liste, aktif=False)
+    assert b.karar("karar", 1, "35BPT630")[0] == "IZINLI_TEST"
+    assert 5 not in sunucu.kart["istekler"]
+    sunucu.shutdown()
+
+
+def test_bariyer_kart_yoksa_hata_kaydi():
+    liste, _ = _liste("plaka;ad;baslangic;bitis;not\n35BPT630;Mehmet;;;\n")
+    b = Bariyer(RoleKarti("127.0.0.1", 1, zaman_asimi=0.3), liste)
+    assert b.karar("karar", 1, "35BPT630")[0] == "HATA"
+
+
+def test_olay_isle_bariyeri_acip_kaydeder():
+    import plaka_oku as p
+    from takip import Iz
+
+    sunucu, k = sahte_kart()
+    liste, _ = _liste("plaka;ad;baslangic;bitis;not\n35BPT630;Mehmet;;;\n")
+    d = tempfile.mkdtemp()
+    p.KAYIT_KLASORU, p.CSV_DOSYASI = d, os.path.join(d, "gecisler.csv")
+    iz = Iz(7, (0, 0, 10, 10), 0, 0)
+    p.olay_isle("karar", iz, "35BPT630", (3, 1.0, 0.99), bariyer=Bariyer(k, liste, darbe_ms=150))
+    with open(p.CSV_DOSYASI, encoding="utf-8-sig") as f:
+        satirlar = f.read().splitlines()
+    assert satirlar[0].split(";")[4] == "bariyer" and satirlar[1].split(";")[4] == "ACILDI", satirlar
+    assert iz.bariyer == "ACILDI"
+    time.sleep(0.4)
+    assert sunucu.kart["roleler"][0] is False
+    sunucu.shutdown()
+
+
+if __name__ == "__main__":
+    testler = [(ad, f) for ad, f in globals().items() if ad.startswith("test_")]
+    hata = 0
+    for ad, f in testler:
+        try:
+            f()
+            print(f"GECTI  {ad}")
+        except AssertionError as e:
+            hata += 1
+            print(f"KALDI  {ad}: {e}")
+    print(f"\n{len(testler) - hata}/{len(testler)} test gecti")
+    raise SystemExit(1 if hata else 0)

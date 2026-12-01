@@ -1,0 +1,255 @@
+"""Yonetim paneli testleri: gecici klasor + sahte role karti, gercek HTTP istekleri (gercek karta dokunmaz).
+Calistir: .venv\\Scripts\\python.exe tests\\test_panel.py
+"""
+import os as _os
+import sys as _sys
+
+_sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))  # proje koku
+import base64
+import json
+import os
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.request
+
+import panel as P
+from izinli import IzinliListe
+from role import RoleKarti
+from tests.test_bariyer import sahte_kart
+
+
+def kur(sifre=""):
+    d = tempfile.mkdtemp()
+    kayit = os.path.join(d, "kayitlar")
+    os.makedirs(kayit)
+    with open(os.path.join(kayit, "gecisler.csv"), "w", encoding="utf-8-sig") as f:
+        f.write("plaka;tarih;saat;ulke;bariyer;okuma_sayisi;uyum_orani;ortalama_guven;olay;dosya\n"
+                "35 BPT 630;2026-12-01;10:00:00;Turkiye;IZINSIZ;3;1.00;0.99;karar;35BPT630_2026-12-01_10-00-00.jpg\n"
+                "34 GG 2259;2026-12-01;10:05:00;Turkiye;IZINSIZ;3;1.00;0.97;karar;\n")
+    with open(os.path.join(kayit, "35BPT630_2026-12-01_10-00-00.jpg"), "wb") as f:
+        f.write(b"\xff\xd8\xffsahte-jpg")
+    role_sunucu, role = sahte_kart()
+    p = P.Panel(IzinliListe(os.path.join(d, "izinli.csv")), role, kayit, os.path.join(d, "yok.jpg"), sifre)
+    sunucu = P.sunucu_kur(p, "127.0.0.1", 0)
+    threading.Thread(target=sunucu.serve_forever, daemon=True).start()
+    taban = f"http://127.0.0.1:{sunucu.server_address[1]}"
+    return taban, p, sunucu, role_sunucu
+
+
+def iste(taban, yol, govde=None, origin="self", yetki=None):
+    basliklar = {"Content-Type": "application/json"}
+    if origin == "self":
+        basliklar["Origin"] = taban
+    elif origin:
+        basliklar["Origin"] = origin
+    if yetki:
+        basliklar["Authorization"] = "Basic " + base64.b64encode(yetki.encode()).decode()
+    veri = json.dumps(govde).encode() if govde is not None else None
+    istek = urllib.request.Request(taban + yol, data=veri, headers=basliklar, method="POST" if veri is not None else "GET")
+    try:
+        with urllib.request.urlopen(istek, timeout=5) as c:
+            icerik = c.read()
+            return c.status, (json.loads(icerik) if c.headers.get_content_type() == "application/json" else icerik)
+    except urllib.error.HTTPError as e:
+        icerik = e.read()
+        try:
+            return e.code, json.loads(icerik)
+        except ValueError:
+            return e.code, icerik
+
+
+def test_sayfa_ve_durum():
+    taban, p, s, r = kur()
+    kod, html = iste(taban, "/")
+    assert kod == 200 and b"Plaka Tan" in html
+    kod, d = iste(taban, "/api/durum")
+    assert kod == 200 and d["role"] is True and d["okuma_programi"] is False and "kamera" in d
+    s.shutdown(); r.shutdown()
+
+
+def test_izinli_ekle_duzenle_sil():
+    taban, p, s, r = kur()
+    kod, c = iste(taban, "/api/izinli", {"plaka": "47 abz 813", "ad": "Mehmet", "baslangic": "", "bitis": "", "not": ""})
+    assert kod == 200 and c["plaka"] == "47ABZ813" and not c["uyari"], c
+    kod, liste = iste(taban, "/api/izinli")
+    assert [k["gorunen"] for k in liste] == ["47 ABZ 813"] and liste[0]["gecerli_mi"]
+    # duzenle: plakayi degistir (eski kayit kalmamali)
+    kod, c = iste(taban, "/api/izinli", {"plaka": "47ABZ814", "ad": "Mehmet", "eski_plaka": "47ABZ813"})
+    kod, liste = iste(taban, "/api/izinli")
+    assert [k["plaka"] for k in liste] == ["47ABZ814"], liste
+    assert p.liste.kontrol("47ABZ813")[0] is False and p.liste.kontrol("47ABZ814")[0] is True
+    kod, c = iste(taban, "/api/izinli/sil", {"plaka": "47 ABZ 814"})
+    assert kod == 200 and iste(taban, "/api/izinli")[1] == []
+    assert iste(taban, "/api/izinli/sil", {"plaka": "47ABZ814"})[0] == 404
+    s.shutdown(); r.shutdown()
+
+
+def test_izinli_hatali_girdi():
+    taban, p, s, r = kur()
+    assert iste(taban, "/api/izinli", {"plaka": "AB"})[0] == 400
+    assert iste(taban, "/api/izinli", {"plaka": "34ABC123", "bitis": "31.12.2026"})[0] == 400
+    assert iste(taban, "/api/izinli", {"plaka": "34ABC123", "baslangic": "2026-12-10", "bitis": "2026-12-01"})[0] == 400
+    kod, c = iste(taban, "/api/izinli", {"plaka": "B AB 1234"})
+    assert kod == 200 and c["uyari"], c  # yabanci plaka: kaydedilir, uyari verilir
+    s.shutdown(); r.shutdown()
+
+
+def test_baska_siteden_gelen_istek_reddedilir():
+    taban, p, s, r = kur()
+    assert iste(taban, "/api/izinli", {"plaka": "34ABC123"}, origin=None)[0] == 403
+    assert iste(taban, "/api/izinli", {"plaka": "34ABC123"}, origin="http://kotu-site.example")[0] == 403
+    assert iste(taban, "/api/bariyer/ac", {}, origin="http://kotu-site.example")[0] == 403
+    assert p.liste.hepsi() == [] and 5 not in r.kart["istekler"]
+    s.shutdown(); r.shutdown()
+
+
+def test_resim_erisimi_sinirli():
+    taban, p, s, r = kur()
+    assert iste(taban, "/kayit/35BPT630_2026-12-01_10-00-00.jpg")[0] == 200
+    for kotu in ("/kayit/../izinli.csv", "/kayit/..%5Cizinli.csv", "/kayit/gecisler.csv", "/kayit/yok.jpg"):
+        assert iste(taban, kotu)[0] in (400, 404), kotu
+    s.shutdown(); r.shutdown()
+
+
+def test_gecisler_arama_ve_listede_isareti():
+    taban, p, s, r = kur()
+    iste(taban, "/api/izinli", {"plaka": "35BPT630"})
+    kod, g = iste(taban, "/api/gecisler")
+    assert [x["plaka"] for x in g] == ["34 GG 2259", "35 BPT 630"]  # en yeni ustte
+    assert g[1]["izinli_listede"] is True and g[0]["izinli_listede"] is False
+    assert [x["plaka"] for x in iste(taban, "/api/gecisler?ara=35%20bpt")[1]] == ["35 BPT 630"]
+    s.shutdown(); r.shutdown()
+
+
+def test_bariyeri_elle_ac():
+    taban, p, s, r = kur()
+    kod, c = iste(taban, "/api/bariyer/ac", {})
+    assert kod == 200 and r.kart["roleler"][0] is True
+    time.sleep(1.3)
+    assert r.kart["roleler"][0] is False, "role kendiliginden kapanmali"
+    g = iste(taban, "/api/gecisler")[1]
+    assert g[0]["olay"] == "manuel (panel)" and g[0]["bariyer"] == "ACILDI", g[0]
+    s.shutdown(); r.shutdown()
+
+
+def test_bariyer_kart_yoksa_hata():
+    taban, p, s, r = kur()
+    p.role = RoleKarti("127.0.0.1", 1, zaman_asimi=0.3)
+    kod, c = iste(taban, "/api/bariyer/ac", {})
+    assert kod == 502 and "hata" in c
+    assert iste(taban, "/api/gecisler")[1][0]["bariyer"] == "HATA"
+    s.shutdown(); r.shutdown()
+
+
+def test_sifre_modu():
+    taban, p, s, r = kur(sifre="gizli123")
+    assert iste(taban, "/api/izinli")[0] == 401
+    assert iste(taban, "/api/izinli", yetki=":yanlis")[0] == 401
+    assert iste(taban, "/api/izinli", yetki=":gizli123")[0] == 200
+    s.shutdown(); r.shutdown()
+
+
+def test_ag_modu_sifresiz_acilmaz():
+    import subprocess
+    import sys
+    ortam = {k: v for k, v in os.environ.items() if k != "PANEL_SIFRE"}
+    c = subprocess.run([sys.executable, _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "panel.py"), "--ag", "--port", "0"], capture_output=True, text=True, env=ortam, timeout=20)
+    assert c.returncode != 0 and "PANEL_SIFRE" in (c.stderr + c.stdout)
+
+
+def _yayin_kur():
+    from canli_yayin import CanliYayin
+    y = CanliYayin(port=0, fps=50)
+    assert y.baslat()
+    port = y._sunucu.server_address[1]
+    dur = threading.Event()
+
+    def uret():
+        n = 0
+        while not dur.is_set():
+            n += 1
+            y.guncelle(b"\xff\xd8kare" + str(n).encode() + b"\xff\xd9")
+            time.sleep(0.03)
+
+    threading.Thread(target=uret, daemon=True).start()
+    return y, port, dur
+
+
+def _kare_say(url, sure=1.0):
+    import socket
+    from urllib.parse import urlparse
+    u = urlparse(url)
+    s = socket.create_connection((u.hostname, u.port), timeout=3)
+    s.sendall(f"GET {u.path} HTTP/1.1\r\nHost: {u.netloc}\r\n\r\n".encode())
+    veri, bitis = b"", time.time() + sure
+    s.settimeout(0.5)
+    while time.time() < bitis:
+        try:
+            parca = s.recv(65536)
+        except socket.timeout:
+            continue
+        if not parca:
+            break
+        veri += parca
+    s.close()
+    return veri
+
+
+def test_canli_yayin_kare_gonderir():
+    y, port, dur = _yayin_kur()
+    veri = _kare_say(f"http://127.0.0.1:{port}/canli.mjpg")
+    assert b"multipart/x-mixed-replace" in veri and veri.count(b"--kare") >= 5, veri[:200]
+    with urllib.request.urlopen(f"http://127.0.0.1:{port}/anlik.jpg", timeout=3) as c:
+        assert c.read().startswith(b"\xff\xd8")
+    dur.set(); y.durdur()
+
+
+def test_panel_canli_yayini_aktarir():
+    y, port, dur = _yayin_kur()
+    taban, p, s, r = kur()
+    p.canli_url = f"http://127.0.0.1:{port}/canli.mjpg"
+    veri = _kare_say(taban + "/canli.mjpg")
+    assert b" 200 " in veri.split(b"\r\n")[0] and veri.count(b"--kare") >= 5, veri[:200]
+    dur.set(); y.durdur(); s.shutdown(); r.shutdown()
+
+
+def test_panel_yayin_yoksa_503():
+    taban, p, s, r = kur()
+    p.canli_url = "http://127.0.0.1:1/canli.mjpg"
+    assert iste(taban, "/canli.mjpg")[0] == 503
+    s.shutdown(); r.shutdown()
+
+
+def test_yayin_portu_doluysa_cokmez():
+    from canli_yayin import CanliYayin
+    y1 = CanliYayin(port=0)
+    assert y1.baslat()
+    y2 = CanliYayin(port=y1._sunucu.server_address[1])
+    assert y2.baslat() is False  # uyari verir, program devam eder
+    y1.durdur()
+
+
+def test_gercek_liste_dosyasina_dokunulmaz():
+    oncesi = os.path.getmtime(P.IZINLI_DOSYASI) if os.path.exists(P.IZINLI_DOSYASI) else None
+    taban, p, s, r = kur()
+    assert os.path.abspath(p.liste.yol) != os.path.abspath(P.IZINLI_DOSYASI)
+    iste(taban, "/api/izinli", {"plaka": "99ZZ999"})
+    sonrasi = os.path.getmtime(P.IZINLI_DOSYASI) if os.path.exists(P.IZINLI_DOSYASI) else None
+    assert oncesi == sonrasi, "testler gercek izinli_plakalar.csv dosyasini degistirmemeli"
+    s.shutdown(); r.shutdown()
+
+
+if __name__ == "__main__":
+    testler = [(ad, f) for ad, f in globals().items() if ad.startswith("test_")]
+    hata = 0
+    for ad, f in testler:
+        try:
+            f()
+            print(f"GECTI  {ad}")
+        except AssertionError as e:
+            hata += 1
+            print(f"KALDI  {ad}: {e}")
+    print(f"\n{len(testler) - hata}/{len(testler)} test gecti")
+    raise SystemExit(1 if hata else 0)
