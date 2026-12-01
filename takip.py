@@ -16,7 +16,8 @@ IZ_OMRU = 1.5         # sn: bu kadar gorulmeyen iz kapanir (birkac kare kacirmay
 MIN_ESLESME_IOU = 0.2  # kutularin ortusme orani bu kadarsa ayni plaka sayilir
 MIN_OKUMA = 3          # karar icin gereken en az gecerli okuma
 MIN_UYUM = 0.7         # karar icin oylarin en az bu orani sonuca uymali
-MIN_ORT_GUVEN = 0.85   # karar icin sonuca uyan okumalarin ortalama OCR guveni (olcumde dogrular 0.94+, copler <0.82)
+HIZLI_KESIN_SAYISI = 2  # hizli karar icin ayni plakanin 'kesin' okundugu en az kare sayisi
+MIN_ORT_GUVEN = 0.85  # karar icin sonuca uyan okumalarin ortalama OCR guveni (olcumde dogrular 0.94+, copler <0.82)
 DUZELTME_OKUMA = 8     # karardan sonra sonucu degistirmek icin gereken okuma
 DUZELTME_UYUM = 0.75   # ... ve uyum orani
 KAPANIS_MIN_OKUMA = 2  # iz kararsiz kapanirsa, en az bu kadar okuma + MIN_UYUM varsa yine kaydet
@@ -63,6 +64,7 @@ class Iz:
     karar: str | None = None                        # kompakt (bosluksuz) plaka
     karar_bilgi: tuple | None = None                 # (adet, uyum, ort_guven)
     ulkeler: Counter = field(default_factory=Counter)  # ulke tahminleri (TR / yabanci plaka)
+    kesin_sayac: Counter = field(default_factory=Counter)  # plaka -> kac karede 'kesin' okundu
 
     def ekle(self, kompakt: str, guven: float, parca=None, ulke: str | None = None):
         self.okumalar.append((kompakt, guven))
@@ -171,6 +173,7 @@ class Takipci:
             if kompakt:
                 iz.ekle(kompakt, guven, parca, ulke)
                 if kesin:
+                    iz.kesin_sayac[kompakt] += 1
                     kesinler[id(iz)] = (kompakt, guven)
 
         for iz in self.izler:
@@ -182,8 +185,11 @@ class Takipci:
             plaka, adet, uyum, ort = sonuc
             kesin = kesinler.get(id(iz))
             if (iz.karar is None and kesin and self.dogrula(kesin[0])
+                    and iz.kesin_sayac[kesin[0]] >= HIZLI_KESIN_SAYISI
                     and (adet < MIN_OKUMA or plaka == kesin[0])):
-                # Hizli yol: net kare yakalandi; onceki okumalarin cogunlugu baska bir plaka demiyorsa hemen karar
+                # Hizli yol: ayni plaka HIZLI_KESIN_SAYISI karede kesin okundu; onceki okumalarin cogunlugu
+                # baska bir plaka demiyorsa hemen karar. (Tek kare yetmez: sahada kadraja tam girmemis plaka
+                # '06 EUB 31' diye iki okumada da %97+ guvenle kesik okunup kaydedilmisti.)
                 plaka, uyum, ort = kesin[0], max(uyum, 1.0 if adet == 1 else uyum), kesin[1]
                 iz.karar, iz.karar_bilgi = plaka, (adet, uyum, ort)
                 if self._kaydedilebilir(plaka, zaman):

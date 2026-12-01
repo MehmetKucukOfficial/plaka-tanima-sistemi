@@ -135,7 +135,7 @@ def main():
     if mod == "plaka" and not a.on_etiket_yok:
         logging.disable(logging.INFO)
         import plaka_oku as p
-        alpr = p.ALPR(detector_model="yolo-v9-t-512-license-plate-end2end", ocr_model="cct-s-v2-global-model")
+        alpr = p.alpr_olustur()
 
     satirlar, sayac = [], {"resim": 0, "plaka": 0, "bos": 0}
     for bolum in ("train", "valid", "test"):

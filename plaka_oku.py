@@ -14,6 +14,7 @@ Pencerede q = cikis.
 """
 import argparse
 import csv
+import json
 import getpass
 import logging
 import os
@@ -36,6 +37,7 @@ from izinli import IzinliListe  # noqa: E402
 from plaka_turu import bicimle, gecerli, mavi_serit_orani, sinifla, tr_duzelt  # noqa: E402
 from role import RoleKarti  # noqa: E402
 from canli_yayin import CanliYayin  # noqa: E402
+from hareket import AracSensoru, HareketAlgilayici, IslemKapisi  # noqa: E402
 from takip import Takipci  # noqa: E402
 
 KAMERA_IP = "192.168.1.211"
@@ -54,6 +56,13 @@ BARIYER_KANAL = 1
 BARIYER_DARBE_MS = 1000
 IZINLI_DOSYASI = os.path.join(KLASOR, "izinli_plakalar.csv")
 
+# Islem kapisi (Asama 1): plaka arama yalnizca hareket/arac varken
+HAREKET_KAPISI = True        # False: eskisi gibi surekli ara
+HAREKET_BEKLEME_SN = 3.0     # hareket bittikten sonra bu kadar daha ara
+BOS_TARAMA_ARALIGI = 2.0     # hareket yokken de bu aralikla bir tarama (duran arac kacmasin)
+ARAC_SENSORU_DI = None       # ornek: 1 -> role kartinin DI1'i (dongu dedektoru) hareket yerine kullanilir
+ILGI_ALANI = None            # ornek: (0.2, 0.4, 0.8, 1.0) -> kapi seridi (oran); None = tum kare
+MODEL_IS_PARCACIGI = 2  # ONNX is parcacigi (0 = tum cekirdekler). Olcum: 2 en verimli (bkz. alpr_olustur)
 ISLEM_ARALIGI = 0.08   # sn: en fazla ~12 kare/sn islenir (islemciyi bosuna yormaz)
 MIN_OKUMA_GUVENI = 0.6  # bu guvenin altindaki OCR okumalari oylamaya katilmaz (kutu yine takip edilir)
 KESIN_OKUMA_GUVENI = 0.97  # iki bagimsiz okuma bu guvenle ayni sonucu verirse tek karede karar verilir
@@ -142,6 +151,23 @@ def plaka_oku_parca(alpr: ALPR, parca):
     return ham, guven, kompakt, ulke_adi, kesin
 
 
+def alpr_olustur(is_parcacigi: int | None = None) -> ALPR:
+    """Plaka bulucu + OCR modellerini yukler.
+
+    ONNX Runtime varsayilan olarak tum cekirdekleri kullanir; olcumde bu hem daha YAVAS (bulucu 93 ms)
+    hem de ~9 cekirdek harciyordu (asiri abonelik). 2 is parcacigi: 61 ms, ~2 cekirdek.
+    """
+    import onnxruntime as ort
+
+    n = MODEL_IS_PARCACIGI if is_parcacigi is None else is_parcacigi
+    ayar = ort.SessionOptions()
+    if n:
+        ayar.intra_op_num_threads = n
+        ayar.inter_op_num_threads = 1
+    return ALPR(detector_model="yolo-v9-t-512-license-plate-end2end", ocr_model="cct-s-v2-global-model",
+                detector_sess_options=ayar, ocr_sess_options=ayar)
+
+
 def _iou(a, b):
     ix1, iy1, ix2, iy2 = max(a[0], b[0]), max(a[1], b[1]), min(a[2], b[2]), min(a[3], b[3])
     k = max(0, ix2 - ix1) * max(0, iy2 - iy1)
@@ -198,6 +224,33 @@ def plaka_kutulari(alpr: ALPR, kare, parca=None, ilgi=()):
     return secilen
 
 
+def _ilgi_alani_oku():
+    """PLAKA_ILGI_ALANI='x1,y1,x2,y2' (0-1 arasi oran) ortam degiskeni ya da ILGI_ALANI sabiti."""
+    deger = os.environ.get("PLAKA_ILGI_ALANI", "").strip()
+    if deger:
+        try:
+            x1, y1, x2, y2 = (float(v) for v in deger.split(","))
+            if 0 <= x1 < x2 <= 1 and 0 <= y1 < y2 <= 1:
+                return (x1, y1, x2, y2)
+        except ValueError:
+            pass
+        print(f"UYARI: PLAKA_ILGI_ALANI gecersiz ({deger}); tum kare taranir.")
+        return None
+    return ILGI_ALANI
+
+
+_ILGI_ALANI_ETKIN = None  # canli() basinda _ilgi_alani_oku() ile ayarlanir
+
+
+def ilgi_alani_piksel(sekil):
+    """Ilgi alanini (oran) piksel kutusuna cevirir; tanimli degilse None."""
+    alan = _ILGI_ALANI_ETKIN
+    if not alan:
+        return None
+    h, w = sekil[:2]
+    return (int(alan[0] * w), int(alan[1] * h), int(alan[2] * w), int(alan[3] * h))
+
+
 def tespit_et(alpr: ALPR, kare, parca=None, ilgi=()):
     """[(ham_metin, guven, kompakt|None, kutu, netlik, ulke, kesin)] dondurur.
 
@@ -205,7 +258,15 @@ def tespit_et(alpr: ALPR, kare, parca=None, ilgi=()):
     parca/ilgi: bkz. plaka_kutulari.
     """
     cikti = []
-    for kutu in plaka_kutulari(alpr, kare, parca, ilgi):
+    roi = ilgi_alani_piksel(kare.shape)
+    if roi:  # sadece kapi seridi taranir: kucuk alan = hizli ve daha az yanlis tespit
+        rx1, ry1, rx2, ry2 = roi
+        icerdeki = [(x1 - rx1, y1 - ry1, x2 - rx1, y2 - ry1) for x1, y1, x2, y2 in ilgi]
+        kutular = [(x1 + rx1, y1 + ry1, x2 + rx1, y2 + ry1)
+                   for x1, y1, x2, y2 in plaka_kutulari(alpr, kare[ry1:ry2, rx1:rx2], parca, icerdeki)]
+    else:
+        kutular = plaka_kutulari(alpr, kare, parca, ilgi)
+    for kutu in kutular:
         x1, y1, x2, y2 = kutu
         if x2 - x1 < 4 or y2 - y1 < 4:
             continue
@@ -227,6 +288,7 @@ class SonKare:
         self.cap = self._ac()
         self.kare = None
         self.zaman = 0.0
+        self.alinan = 0
         self.calisiyor = self.cap.isOpened()
         self.kilit = threading.Lock()
         threading.Thread(target=self._dongu, daemon=True).start()
@@ -267,6 +329,7 @@ class SonKare:
             hata = 0
             with self.kilit:
                 self.kare, self.zaman = kare, time.time()
+                self.alinan += 1  # kameranin gercek kare hizi icin (ana donguden bagimsiz)
 
     def al(self):
         with self.kilit:
@@ -388,7 +451,68 @@ def _yazi(img, metin, org, renk, boyut=0.7):
     cv2.putText(img, metin, org, cv2.FONT_HERSHEY_SIMPLEX, boyut, renk, 2)
 
 
-def ciz(kare, izler, tespitler, islem_ms, gecikme_ms, genislik=1280):
+class Olcum:
+    """Canli performans olcumu: gelen/islenen kare hizi, islem suresi, surecin islemci kullanimi."""
+
+    def __init__(self, pencere_sn: float = 5.0, kamera_sayaci=None):
+        self.pencere = pencere_sn
+        self._kareler, self._islemler = [], []
+        self._cpu0, self._t0 = time.process_time(), time.time()
+        self.cpu_yuzde = 0.0
+        self._kamera_sayaci = kamera_sayaci  # kameradan alinan toplam kare (goruntu alma is parcacigi)
+        self._kamera0 = kamera_sayaci() if kamera_sayaci else 0
+        self.kamera_fps = 0.0
+
+    def _kirp(self, liste, simdi):
+        while liste and simdi - liste[0][0] > self.pencere:
+            liste.pop(0)
+
+    def kare(self):
+        simdi = time.time()
+        self._kareler.append((simdi, 0))
+        self._kirp(self._kareler, simdi)
+
+    def islem(self, ms: float):
+        simdi = time.time()
+        self._islemler.append((simdi, ms))
+        self._kirp(self._islemler, simdi)
+
+    def degerler(self) -> dict:
+        simdi = time.time()
+        self._kirp(self._kareler, simdi)
+        self._kirp(self._islemler, simdi)
+        gecen = simdi - self._t0
+        if gecen >= 2.0:  # surecin islemci yuzdesi (tum cekirdeklere gore)
+            self.cpu_yuzde = (time.process_time() - self._cpu0) / gecen / (os.cpu_count() or 1) * 100
+            if self._kamera_sayaci:
+                simdiki = self._kamera_sayaci()
+                self.kamera_fps = (simdiki - self._kamera0) / gecen
+                self._kamera0 = simdiki
+            self._cpu0, self._t0 = time.process_time(), simdi
+        ms = [m for _, m in self._islemler]
+        return {"kamera_fps": round(self.kamera_fps, 1),  # kameranin gercek kare hizi
+                "gelen_fps": round(len(self._kareler) / self.pencere, 1),  # ana dongunun gordugu kare hizi
+                "islenen_fps": round(len(ms) / self.pencere, 1),
+                "ortalama_islem_ms": round(sum(ms) / len(ms)) if ms else 0,
+                "cpu_yuzde": round(self.cpu_yuzde, 1)}
+
+    def ozet(self) -> str:
+        d = self.degerler()
+        return f"islenen {d['islenen_fps']} / kamera {d['kamera_fps']} kare/sn, CPU %{d['cpu_yuzde']}"
+
+    def yaz(self, yol: str, sebep: str, izleyici: int, gecikme_ms: float):
+        d = dict(self.degerler(), durum=sebep, izleyici=izleyici, gecikme_ms=round(gecikme_ms),
+                 zaman=time.time())
+        try:
+            gecici = yol + ".yaziliyor"
+            with open(gecici, "w", encoding="utf-8") as f:
+                json.dump(d, f)
+            os.replace(gecici, yol)
+        except OSError:
+            pass
+
+
+def ciz(kare, izler, tespitler, islem_ms, gecikme_ms, genislik=1280, durum=""):
     """Kareyi ekran boyutuna kucultup uzerine izleri ve son tespitlerin kalite bilgisini cizer."""
     h, w = kare.shape[:2]
     o = min(1.0, genislik / w)
@@ -408,7 +532,12 @@ def ciz(kare, izler, tespitler, islem_ms, gecikme_ms, genislik=1280):
         iyi = gen >= MIN_PLAKA_GENISLIK and net >= MIN_NETLIK
         _yazi(img, f"{gen}px net:{net:.0f} %{guven*100:.0f}", (x1, y2 + 20),
               (0, 255, 0) if iyi else (0, 0, 255), 0.55)
+    roi = ilgi_alani_piksel(kare.shape)
+    if roi:
+        cv2.rectangle(img, (int(roi[0] * o), int(roi[1] * o)), (int(roi[2] * o), int(roi[3] * o)), (255, 200, 0), 1)
     _yazi(img, f"islem: {islem_ms:.0f} ms  gecikme: {gecikme_ms:.0f} ms", (15, 30), (0, 255, 255))
+    if durum:
+        _yazi(img, durum, (15, 56), (0, 255, 255), 0.55)
     return img
 
 
@@ -521,6 +650,17 @@ def canli(alpr: ALPR, pencere: bool = True):
     yayin = CanliYayin(CANLI_YAYIN_PORTU, CANLI_YAYIN_FPS)
     if yayin.baslat():
         print(f"Canli goruntu: http://127.0.0.1:{CANLI_YAYIN_PORTU}/canli.mjpg (yonetim panelinde gorunur)")
+    global _ILGI_ALANI_ETKIN
+    _ILGI_ALANI_ETKIN = _ilgi_alani_oku()
+    if _ILGI_ALANI_ETKIN:
+        print(f"Ilgi alani (kapi seridi): {_ILGI_ALANI_ETKIN} - sadece bu bolge taranir.")
+    sensor = None
+    if ARAC_SENSORU_DI and bariyer.role is not None:
+        sensor = AracSensoru(bariyer.role, ARAC_SENSORU_DI)
+        print(f"Arac sensoru: role karti DI{ARAC_SENSORU_DI} (hareket algilama yerine).")
+    kapi = IslemKapisi(HareketAlgilayici() if HAREKET_KAPISI else None, sensor,
+                       HAREKET_BEKLEME_SN, BOS_TARAMA_ARALIGI)
+    olcum = Olcum(kamera_sayaci=lambda: kamera.alinan)
     son_gosterilen, son_islem_zamani, son_onizleme, islem_ms = 0.0, 0.0, 0.0, 0.0
     parca_sirasi = 0  # canli modda her karede bir parca, sirayla
     tespitler = []
@@ -535,9 +675,17 @@ def canli(alpr: ALPR, pencere: bool = True):
                 continue
             son_gosterilen = zaman
             simdi = time.time()
+            olcum.kare()
 
-            # Plaka okuma belirli araliklarla yapilir; goruntu ise her yeni karede guncellenir (akici)
-            if simdi - son_islem_zamani >= ISLEM_ARALIGI:
+            # Plaka okuma belirli araliklarla ve yalnizca gerektiginde (hareket/arac/takip) yapilir;
+            # goruntu ise yalnizca izleyen varsa cizilir.
+            islem_zamani = simdi - son_islem_zamani >= ISLEM_ARALIGI
+            if islem_zamani:
+                roi = ilgi_alani_piksel(kare.shape)
+                bakilan = kare[roi[1]:roi[3], roi[0]:roi[2]] if roi else kare
+                # Takip edilen plaka varken kapi her zaman acik ("takip"): izler zamaninda kapanir ve kaydedilir
+                islem_zamani = kapi.islenmeli_mi(bakilan, simdi, bool(takipci.izler))
+            if islem_zamani:
                 son_islem_zamani = simdi
                 kare = kare.copy()
                 t0 = time.time()
@@ -551,17 +699,27 @@ def canli(alpr: ALPR, pencere: bool = True):
                     girdi.append((oy, guven, kutu, plaka_kirp(kare, kutu) if oy else None, ulke, kesin and bool(oy)))
                 for olay in takipci.guncelle(girdi, zaman):
                     olay_isle(*olay, bariyer=bariyer)
+                olcum.islem(islem_ms)
+            elif not takipci.izler:
+                tespitler = []  # eski kutular ekranda kalmasin
 
-            goster = ciz(kare, takipci.izler, tespitler, islem_ms, (time.time() - zaman) * 1000)
-            if pencere:
-                cv2.imshow(pencere_adi, goster)
-            if yayin.gerekli_mi():  # panel icin canli goruntu (~10 kare/sn)
-                ok, jpg = cv2.imencode(".jpg", goster, [cv2.IMWRITE_JPEG_QUALITY, 75])
-                if ok:
-                    yayin.guncelle(jpg.tobytes())
-            if simdi - son_onizleme >= ONIZLEME_ARALIGI:
-                son_onizleme = simdi
-                onizleme_kaydet(goster)
+            # Cizim (kucultme + kutular) pahalidir: yalnizca pencere, canli izleyici ya da onizleme icin
+            yayin_lazim = yayin.gerekli_mi()
+            onizleme_lazim = simdi - son_onizleme >= ONIZLEME_ARALIGI
+            if pencere or yayin_lazim or onizleme_lazim:
+                goster = ciz(kare, takipci.izler, tespitler, islem_ms, (time.time() - zaman) * 1000,
+                             durum=f"{kapi.sebep} | {olcum.ozet()}")
+                if pencere:
+                    cv2.imshow(pencere_adi, goster)
+                if yayin_lazim:  # panelde izleyen varken (~10 kare/sn)
+                    ok, jpg = cv2.imencode(".jpg", goster, [cv2.IMWRITE_JPEG_QUALITY, 75])
+                    if ok:
+                        yayin.guncelle(jpg.tobytes())
+                if onizleme_lazim:
+                    son_onizleme = simdi
+                    onizleme_kaydet(goster)
+                    olcum.yaz(os.path.join(ONIZLEME_KLASORU, "durum.json"), kapi.sebep, yayin.izleyici_sayisi(),
+                              (time.time() - zaman) * 1000)
             if cikis_istendi(1):
                 break
     except KeyboardInterrupt:
@@ -573,6 +731,8 @@ def canli(alpr: ALPR, pencere: bool = True):
         if bariyer.role is not None:
             bariyer.role.kapat(BARIYER_KANAL)  # cikista bariyer rolesi acik kalmasin
         yayin.durdur()
+        if sensor is not None:
+            sensor.durdur()
         kamera.kapat()
         if pencere:
             cv2.destroyAllWindows()
@@ -630,7 +790,7 @@ def main():
                 raise SystemExit(str(e))
     logging.disable(logging.INFO)  # kutuphanelerin bilgi mesajlarini gizle
     print("Modeller yukleniyor...")
-    alpr = ALPR(detector_model="yolo-v9-t-512-license-plate-end2end", ocr_model="cct-s-v2-global-model")
+    alpr = alpr_olustur()
     if a.klasor:
         for ad in sorted(os.listdir(a.klasor)):
             if ad.lower().endswith((".jpg", ".jpeg", ".png")) and "_sonuc" not in ad:

@@ -28,10 +28,24 @@ def calistir(adimlar, olay_zamani=False):
     return olaylar
 
 
-def test_kesin_okuma_ilk_karede_karar_verir():
-    # Net kare: ilk karede iki bagimsiz okuma uyustu -> 3 kare beklemeden hemen
-    adimlar = [(0.0, [("34ABC123", 0.99, KUTU, True)])] + [(0.1 + i * 0.1, [("34ABC123", 0.9, KUTU)]) for i in range(4)]
-    assert calistir(adimlar, True) == [("karar", "34ABC123", 0.0)], calistir(adimlar, True)
+def test_kesin_okuma_ikinci_karede_karar_verir():
+    # Net kareler: iki karede iki bagimsiz okuma uyustu -> 3 normal okuma beklemeden, ikinci karede karar
+    adimlar = [(0.0, [("34ABC123", 0.99, KUTU, True)]), (0.1, [("34ABC123", 0.99, KUTU, True)])]
+    adimlar += [(0.2 + i * 0.1, [("34ABC123", 0.9, KUTU)]) for i in range(4)]
+    assert calistir(adimlar, True) == [("karar", "34ABC123", 0.1)], calistir(adimlar, True)
+
+
+def test_tek_kesin_okuma_karar_icin_yetmez():
+    adimlar = [(0.0, [("34ABC123", 0.99, KUTU, True)])] + [(0.1 + i * 0.2, []) for i in range(10)]
+    assert calistir(adimlar) == [], calistir(adimlar)
+
+
+def test_kesik_plaka_hizli_karara_takilmaz():
+    # Sahadan regresyon (2026-12-01 17:21): plaka kadraja tam girmeden '06EUB31' iki okumada da %97+ guvenle
+    # 'kesin' okundu ve hemen kaydedildi; dogrusu 06EUB319 idi.
+    adimlar = [(0.0, [("06EUB31", 0.98, KUTU, True)])]
+    adimlar += [(0.1 + i * 0.1, [("06EUB319", 0.99, KUTU, True)]) for i in range(4)]
+    assert calistir(adimlar) == [("karar", "06EUB319")], calistir(adimlar)
 
 
 def test_kesin_okuma_cogunluga_ters_dusmez():

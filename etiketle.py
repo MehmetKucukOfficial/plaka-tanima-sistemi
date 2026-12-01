@@ -61,7 +61,7 @@ def main():
     from plaka_turu import tr_bicimle
 
     print(f"{len(yeni)} yeni fotograf okunuyor...")
-    alpr = p.ALPR(detector_model="yolo-v9-t-512-license-plate-end2end", ocr_model="cct-s-v2-global-model")
+    alpr = p.alpr_olustur()
     kontrol = 0
     for i, yol in enumerate(yeni, 1):
         kare = cv2.imdecode(np.fromfile(os.path.join(a.klasor, yol), dtype=np.uint8), cv2.IMREAD_COLOR)

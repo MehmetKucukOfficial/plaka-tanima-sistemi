@@ -124,7 +124,16 @@ class Panel:
                 return False
 
         yas = time.time() - os.path.getmtime(self.onizleme) if os.path.exists(self.onizleme) else None
+        performans = None
+        try:  # plaka okuma programinin canli olcumleri (her 3 sn'de yazilir)
+            with open(os.path.join(os.path.dirname(self.onizleme), "durum.json"), encoding="utf-8") as f:
+                p = json.load(f)
+            if time.time() - p.get("zaman", 0) < 10:
+                performans = p
+        except (OSError, ValueError):
+            pass
         return {
+            "performans": performans,
             "kamera": port_acik(KAMERA_IP, 554),
             "role": self.role.baglanti_var_mi(),
             "okuma_programi": yas is not None and yas < 10,

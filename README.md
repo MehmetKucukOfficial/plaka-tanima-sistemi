@@ -180,6 +180,10 @@ $env:PANEL_SIFRE = "<password>"; .\.venv\Scripts\python.exe panel.py --ag   # LA
 | Camera IP / stream | `plaka_oku.py` `KAMERA_IP`, `AKIS` | `192.168.1.211`, `stream0` | |
 | Relay IP / channel / pulse | `plaka_oku.py` `ROLE_IP`, `BARIYER_KANAL`, `BARIYER_DARBE_MS` | `192.168.1.200`, `1`, `1000` | pulse capped at 5 s in `role.py` |
 | Processing rate | `ISLEM_ARALIGI` | 0.08 s | ≈ 12 recognitions/s max; display is decoupled |
+| Processing gate | `HAREKET_KAPISI`, `HAREKET_BEKLEME_SN`, `BOS_TARAMA_ARALIGI` | on, 3 s, 2 s | recognition runs only on motion / tracked plates, plus a periodic safety scan |
+| Vehicle sensor | `ARAC_SENSORU_DI` | `None` | e.g. `1`: relay-board DI1 (loop detector) replaces motion detection |
+| Region of interest | `ILGI_ALANI` or env `PLAKA_ILGI_ALANI="x1,y1,x2,y2"` | full frame | normalised lane rectangle; only this area is scanned |
+| ONNX threads | `MODEL_IS_PARCACIGI` | 2 | default (all cores) was slower *and* burned ~9 cores |
 | Tiling | `PARCA_IZGARA` | `2` | `0` disables tiled detection |
 | Min. plate width / sharpness | `MIN_PLAKA_GENISLIK`, `MIN_NETLIK` | 60 px, 100 | |
 | Fast-path threshold | `KESIN_OKUMA_GUVENI` | 0.97 | |
@@ -191,6 +195,19 @@ $env:PANEL_SIFRE = "<password>"; .\.venv\Scripts\python.exe panel.py --ag   # LA
 Thresholds were calibrated on real captures: correct reads scored ≥ 0.94 mean OCR confidence while
 motion-blurred false reads scored ≤ 0.82; Laplacian sharpness did **not** separate them, so confidence
 is the primary gate.
+
+## Performance
+
+Measured on the bench (16-thread CPU, 3 MP H.265 stream at ~20 fps), recognition service only:
+
+| Scenario | Before | After |
+|---|---|---|
+| Idle scene, no vehicle | **37 %** of total CPU (~6 cores) | **0.7 %** |
+| Detector latency (single call) | 93 ms (ONNX default threads) | 61 ms (2 threads) |
+
+What changed: ONNX Runtime thread cap (oversubscription removed), motion/sensor-gated recognition with
+a periodic safety scan, drawing/JPEG encoding only when a viewer, window or preview needs it, and an
+optional lane ROI. The dashboard shows live service CPU, processed/incoming fps, latency and gate state.
 
 ## Accuracy evaluation
 
@@ -209,7 +226,7 @@ hosted detector against the local one.
 
 ## Testing
 
-65 hardware-free tests (fake Modbus TCP server, fake recognition process, temporary file system — the real
+77 hardware-free tests (fake Modbus TCP server, fake recognition process, temporary file system — the real
 allow-list, credentials and relay are never touched):
 
 ```powershell
@@ -226,6 +243,7 @@ foreach ($t in Get-ChildItem tests\test_*.py) { .\.venv\Scripts\python.exe $t.Fu
 | `test_panel.py` | 15 | REST API, CSRF/origin checks, path traversal, auth, MJPEG relay, port exclusivity |
 | `test_okuma_yonetici.py` | 7 | supervision, restart back-off, auth-failure handling, credential masking, DPAPI |
 | `test_roboflow.py` | 5 | response parsing, header auth, key redaction (no network) |
+| `test_performans.py` | 12 | motion gate, vehicle sensor + fallback, viewer-aware MJPEG, metrics, ROI parsing |
 
 ## Project structure
 
