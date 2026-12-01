@@ -148,6 +148,20 @@ In the dashboard enter the camera credentials, optionally tick *remember passwor
 
 ## Usage
 
+### One-click start / stop (Windows)
+
+`scripts/start_system.ps1` checks the camera and relay, starts the dashboard minimised (the recognition
+service auto-starts with the stored credentials), waits until recognition is running and opens the dashboard
+in the browser; if the system is already running it only opens the browser. `scripts/stop_system.ps1` stops
+recognition gracefully (open tracks logged, relay released) and closes the dashboard. Desktop shortcuts:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\start_system.ps1   # "Plaka Tanıma Başlat"
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\stop_system.ps1    # "Plaka Tanıma Durdur"
+```
+
+Cold start to a running system takes ~11 s on the bench.
+
 ### Dashboard
 
 ```powershell
