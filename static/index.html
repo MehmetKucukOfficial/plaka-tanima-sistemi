@@ -256,17 +256,17 @@ const plakaRozet = (metin) => el("span", { class: "plaka" + (metin === "-" ? " y
 const tarihGoster = (t) => t ? t.split("-").reverse().join(".") : "";
 
 // --- Durum ---
-function rozet(id, ad, iyi, ek = "") {
+// Renk ve yazi hep birlikte degisir: yesil = bagli/calisiyor, kirmizi = bagli degil/calismiyor
+function rozet(id, ad, iyi, evet = "bağlı", hayir = "bağlı değil") {
   const r = $(id); r.className = "rozet " + (iyi ? "iyi" : "kotu");
-  r.textContent = `${ad}: ${iyi ? "bağlı" : "yok"}${ek}`;
+  r.textContent = `${ad}: ${iyi ? evet : hayir}`;
 }
 async function durumYenile() {
   try {
     const d = await api("/api/durum");
     rozet("#d-kamera", "Kamera", d.kamera);
     rozet("#d-role", "Röle kartı", d.role);
-    const r = $("#d-okuma"); r.className = "rozet " + (d.okuma_programi ? "iyi" : "kotu");
-    r.textContent = "Plaka okuma: " + (d.okuma_programi ? "çalışıyor" : "çalışmıyor");
+    rozet("#d-okuma", "Plaka okuma", d.okuma_programi, "çalışıyor", "çalışmıyor");
     performansGoster(d.performans);
     // Kopuk canli yayini fark et: sayfa 'canli' sanirken sunucu hic izleyici gormuyorsa (ornegin plaka okuma
     // yeniden basladi ve eski MJPEG baglantisi dustu) iki kontrolde bir yeniden baglan.
@@ -281,7 +281,14 @@ async function durumYenile() {
     $("#onizleme-not").textContent = d.okuma_programi ? "Canlı görüntüye bağlanılıyor…"
       : yas == null ? "Plaka okuma programı çalışmıyor."
       : `Plaka okuma programı çalışmıyor. Bu son görüntü ${yas < 120 ? yas + " saniye" : yas < 7200 ? Math.round(yas / 60) + " dakika" : Math.round(yas / 3600) + " saat"} önce alındı.`;
-  } catch { ["#d-kamera", "#d-role", "#d-okuma"].forEach((s) => ($(s).className = "rozet kotu")); }
+  } catch {  // panel kapali: eski "bagli" yazisi ve canli goruntu kalmasin
+    rozet("#d-kamera", "Kamera", false); rozet("#d-role", "Röle kartı", false);
+    rozet("#d-okuma", "Plaka okuma", false, "çalışıyor", "çalışmıyor");
+    performansGoster(null);
+    if (canliAktif || canliDeneniyor) canliDurdur();
+    $("#onizleme").classList.add("eski");
+    $("#onizleme-not").textContent = "Panele ulaşılamıyor. Sistem kapalı olabilir.";
+  }
 }
 
 const KAPI_DURUM = { hareket: "hareket var", sensor: "araç sensörü", takip: "plaka takipte", periyodik: "kontrol taraması",
@@ -416,7 +423,10 @@ const OKUMA_DURUM = {
 let okumaFormDolduruldu = false;
 async function okumaYenile() {
   let o;
-  try { o = await api("/api/okuma"); } catch { return; }
+  try { o = await api("/api/okuma"); } catch {
+    const r = $("#okuma-rozet"); r.textContent = "Çalışmıyor"; r.className = "rozet kotu";
+    return;
+  }
   let [yazi, sinif] = OKUMA_DURUM[o.durum] || [o.durum, ""];
   if (o.durum === "baglanamadi" && o.sebep) yazi = o.sebep;
   const r = $("#okuma-rozet"); r.textContent = yazi; r.className = "rozet " + sinif;
