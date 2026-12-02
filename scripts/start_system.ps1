@@ -17,8 +17,10 @@ function PortAcik($ip, $port, $ms = 1500) {
     $c = New-Object Net.Sockets.TcpClient
     try { return $c.ConnectAsync($ip, $port).Wait($ms) } catch { return $false } finally { $c.Close() }
 }
-# /api/okuma hizli cevap verir (/api/durum kamera ve roleyi de yokladigi icin yavastir)
-function PanelCalisiyor { try { (Invoke-WebRequest "$api/api/okuma" -UseBasicParsing -TimeoutSec 3).StatusCode -eq 200 } catch { $false } }
+# Panelin her acilista yazdigi, yalnizca bu Windows kullanicisinin okuyabildigi anahtar (giris yerine gecer)
+function YerelBaslik { @{ "X-Yerel-Anahtar" = [string](Get-Content (Join-Path $proje "data\yerel_anahtar.txt") -ErrorAction SilentlyContinue) } }
+# /api/saglik giris istemez ve veri vermez
+function PanelCalisiyor { try { (Invoke-WebRequest "$api/api/saglik" -UseBasicParsing -TimeoutSec 3).StatusCode -eq 200 } catch { $false } }
 
 Yaz ""
 Yaz "  PLAKA TANIMA SISTEMI" "Cyan"
@@ -48,7 +50,7 @@ Yaz "  Plaka okuma : bekleniyor..."
 $durum = ""
 $bitis = (Get-Date).AddSeconds(45)
 while ((Get-Date) -lt $bitis) {
-    try { $durum = ((Invoke-WebRequest "$api/api/okuma" -UseBasicParsing -TimeoutSec 3).Content | ConvertFrom-Json).durum } catch {}
+    try { $durum = ((Invoke-WebRequest "$api/api/okuma" -Headers (YerelBaslik) -UseBasicParsing -TimeoutSec 3).Content | ConvertFrom-Json).durum } catch {}
     if ($durum -in @("calisiyor", "baglanamadi", "durduruldu")) { break }
     Start-Sleep -Milliseconds 500
 }

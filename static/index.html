@@ -113,6 +113,9 @@
     <span class="rozet" id="d-role">Röle kartı</span>
     <span class="rozet" id="d-okuma">Plaka okuma</span>
   </div>
+  <span class="soluk" id="ben"></span>
+  <button type="button" id="sifre-ac">Şifre değiştir</button>
+  <button type="button" id="cikis">Çıkış</button>
 </header>
 
 <main>
@@ -206,6 +209,16 @@
     </section>
   </div>
 </main>
+<dialog id="sifre-kutu" style="border:1px solid var(--cizgi);border-radius:10px;padding:18px;max-width:340px">
+  <form id="sifre-form">
+    <label>Şu anki şifre<input name="eski" type="password" autocomplete="current-password" required></label>
+    <label>Yeni şifre (en az 8 karakter)<input name="yeni" type="password" autocomplete="new-password" minlength="8" required></label>
+    <label>Yeni şifre tekrar<input name="yeni2" type="password" autocomplete="new-password" minlength="8" required></label>
+    <div class="alt-not">Diğer cihazlardaki oturumlar kapanır.</div>
+    <div class="alt-not" id="sifre-hata" style="color:var(--kirmizi)"></div>
+    <div class="dugme-satiri"><button class="ana">Değiştir</button><button type="button" id="sifre-vazgec">Vazgeç</button></div>
+  </form>
+</dialog>
 <div id="bildirim"></div>
 
 <script>
@@ -234,6 +247,7 @@ async function api(yol, govde) {
   const ayar = govde ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(govde) } : {};
   const c = await fetch(yol, ayar);
   const veri = await c.json().catch(() => ({}));
+  if (c.status === 401) location.reload();  // oturum bitti: giris sayfasi gelir
   if (!c.ok) throw new Error(veri.hata || `Sunucu hatası (${c.status})`);
   return veri;
 }
@@ -488,6 +502,23 @@ $("#bariyer-ac").addEventListener("click", async (ev) => {
   try { await api("/api/bariyer/ac", {}); bildir("Bariyer açıldı"); gecisYenile(); }
   catch (e) { bildir(e.message, true); }
   finally { setTimeout(() => (d.disabled = false), 1500); }
+});
+
+// --- Hesap ---
+api("/api/ben").then((b) => { $("#ben").textContent = b.ad || b.kullanici; }).catch(() => {});
+$("#cikis").addEventListener("click", async () => {
+  try { await api("/api/cikis", {}); location.reload(); } catch (e) { bildir(e.message, true); }
+});
+$("#sifre-ac").addEventListener("click", () => { $("#sifre-form").reset(); $("#sifre-hata").textContent = ""; $("#sifre-kutu").showModal(); });
+$("#sifre-vazgec").addEventListener("click", () => $("#sifre-kutu").close());
+$("#sifre-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const f = ev.target.elements;
+  if (f.yeni.value !== f.yeni2.value) { $("#sifre-hata").textContent = "Yeni şifreler aynı değil"; return; }
+  try {
+    await api("/api/sifre", { eski: f.eski.value, yeni: f.yeni.value });
+    $("#sifre-kutu").close(); bildir("Şifre değişti");
+  } catch (e) { $("#sifre-hata").textContent = e.message; }
 });
 
 // --- Baslat ---

@@ -36,6 +36,35 @@ SEMALAR = [
     );
     CREATE UNIQUE INDEX araclar_gecerli_plaka ON araclar(plaka) WHERE silinme IS NULL;
     """,
+    # 2: hesaplar, oturumlar, islem kaydi. Oturumun kendisi degil ozeti saklanir: dosya calinsa da oturum acilamaz.
+    """
+    CREATE TABLE kisiler (
+        id INTEGER PRIMARY KEY,
+        kullanici TEXT NOT NULL UNIQUE,
+        ad TEXT NOT NULL DEFAULT '',
+        rol TEXT NOT NULL CHECK (rol IN ('yonetici', 'gorevli', 'sakin')),
+        sifre TEXT NOT NULL,
+        daire_id INTEGER REFERENCES daireler(id),
+        aktif INTEGER NOT NULL DEFAULT 1,
+        eklenme TEXT NOT NULL
+    );
+    CREATE TABLE oturumlar (
+        ozet TEXT PRIMARY KEY,
+        kisi_id INTEGER NOT NULL REFERENCES kisiler(id) ON DELETE CASCADE,
+        bitis REAL NOT NULL
+    );
+    CREATE TABLE islemler (
+        id INTEGER PRIMARY KEY,
+        zaman TEXT NOT NULL,
+        kullanici TEXT NOT NULL,
+        rol TEXT NOT NULL,
+        ip TEXT NOT NULL,
+        islem TEXT NOT NULL,
+        ayrinti TEXT NOT NULL DEFAULT '',
+        sonuc TEXT NOT NULL
+    );
+    CREATE INDEX islemler_zaman ON islemler(zaman);
+    """,
 ]
 
 
@@ -44,14 +73,14 @@ def simdi() -> str:
 
 
 @contextmanager
-def baglan(yol: str, olustur: bool = False):
+def baglan(yol: str, olustur: bool = False, yaz: bool = False):
     """Tek islemlik baglanti: hata olursa geri alinir, her durumda kapatilir."""
     adres = Path(os.path.abspath(yol)).as_uri() + ("?mode=rwc" if olustur else "?mode=rw")
     b = sqlite3.connect(adres, uri=True, timeout=10, isolation_level=None)
     try:
         b.row_factory = sqlite3.Row
         b.execute("PRAGMA foreign_keys = ON")
-        b.execute("BEGIN IMMEDIATE" if olustur else "BEGIN")
+        b.execute("BEGIN IMMEDIATE" if olustur or yaz else "BEGIN")
         try:
             yield b
         except BaseException:
