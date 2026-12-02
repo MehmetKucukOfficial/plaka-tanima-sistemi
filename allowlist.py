@@ -10,6 +10,8 @@ Guvenlik:
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import sqlite3
 import time
 from datetime import date, datetime, timedelta
@@ -19,6 +21,31 @@ from plate_rules import temizle
 
 ALANLAR = ["plaka", "ad", "baslangic", "bitis", "not"]
 _OKUMA_HATALARI = (sqlite3.Error, OSError)
+
+
+def kayit_denetle(kayit: dict) -> dict:
+    k = {a: (kayit.get(a) or "").strip() for a in ALANLAR}
+    k["plaka"] = temizle(k["plaka"])
+    if not 4 <= len(k["plaka"]) <= 10:
+        raise ValueError("Plaka 4-10 harf/rakam olmali")
+    for alan in ("baslangic", "bitis"):
+        if k[alan]:
+            try:
+                date.fromisoformat(k[alan])
+            except ValueError:
+                raise ValueError(f"{alan} tarihi YYYY-AA-GG biciminde olmali") from None
+    if k["baslangic"] and k["bitis"] and k["baslangic"] > k["bitis"]:
+        raise ValueError("Bitis tarihi baslangictan once olamaz")
+    return k
+
+
+def liste_denetle(liste) -> list[dict]:
+    """Agdan gelen liste: tek bir bozuk kayit bile varsa hicbiri kabul edilmez (eldeki liste korunur)."""
+    if not isinstance(liste, list) or len(liste) > 10_000:
+        raise ValueError("gecersiz liste")
+    if not all(isinstance(k, dict) and all(isinstance(k.get(a, ""), str) for a in ALANLAR) for k in liste):
+        raise ValueError("gecersiz liste kaydi")
+    return [kayit_denetle(k) for k in liste]
 
 
 class IzinliListe:
@@ -62,18 +89,8 @@ class IzinliListe:
 
     def ekle_veya_guncelle(self, kayit: dict, eski_plaka: str | None = None) -> str:
         """Kaydi ekler/gunceller; plakanin kompakt halini dondurur. Hatali girdide ValueError."""
-        k = {a: (kayit.get(a) or "").strip() for a in ALANLAR}
-        plaka = temizle(k["plaka"])
-        if not 4 <= len(plaka) <= 10:
-            raise ValueError("Plaka 4-10 harf/rakam olmali")
-        for alan in ("baslangic", "bitis"):
-            if k[alan]:
-                try:
-                    date.fromisoformat(k[alan])
-                except ValueError:
-                    raise ValueError(f"{alan} tarihi YYYY-AA-GG biciminde olmali") from None
-        if k["baslangic"] and k["bitis"] and k["baslangic"] > k["bitis"]:
-            raise ValueError("Bitis tarihi baslangictan once olamaz")
+        k = kayit_denetle(kayit)
+        plaka = k["plaka"]
         eski = temizle(eski_plaka or "")
         an = database.simdi()
         with database.baglan(self.yol) as b:
@@ -85,6 +102,28 @@ class IzinliListe:
                       (plaka, k["ad"], k["baslangic"], k["bitis"], k["not"], an))
         self.yukle()
         return plaka
+
+    def ozet(self) -> str:
+        """Listenin parmak izi: iki taraftaki liste ayni mi?"""
+        kayitlar = sorted(self.hepsi(), key=lambda k: k["plaka"])
+        return hashlib.sha256(json.dumps(kayitlar, sort_keys=True).encode()).hexdigest()
+
+    def degistir(self, kayitlar: list[dict], bayrak: str = ""):
+        """Listeyi tek islemde verilenle esitler (ya hepsi ya hic). bayrak: ayni islemde yazilan meta anahtari."""
+        yeni = {k["plaka"]: k for k in kayitlar}
+        an = database.simdi()
+        with database.baglan(self.yol, yaz=True) as b:
+            for s in b.execute("SELECT plaka FROM araclar WHERE silinme IS NULL").fetchall():
+                if s[0] not in yeni:
+                    b.execute("UPDATE araclar SET silinme = ? WHERE plaka = ? AND silinme IS NULL", (an, s[0]))
+            for k in yeni.values():
+                b.execute("INSERT INTO araclar (plaka, ad, baslangic, bitis, notu, eklenme) VALUES (?,?,?,?,?,?) "
+                          "ON CONFLICT (plaka) WHERE silinme IS NULL DO UPDATE SET ad = excluded.ad, "
+                          "baslangic = excluded.baslangic, bitis = excluded.bitis, notu = excluded.notu",
+                          (k["plaka"], k["ad"], k["baslangic"], k["bitis"], k["not"], an))
+            if bayrak:
+                b.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)", (bayrak, an))
+        self.yukle()
 
     def sil(self, plaka: str) -> bool:
         with database.baglan(self.yol) as b:

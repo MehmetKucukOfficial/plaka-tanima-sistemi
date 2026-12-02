@@ -109,6 +109,7 @@
 <header>
   <h1>Plaka Tanıma Paneli</h1>
   <div class="durumlar">
+    <span class="rozet" id="d-kapi" hidden>Kapı</span>
     <span class="rozet" id="d-kamera">Kamera</span>
     <span class="rozet" id="d-role">Röle kartı</span>
     <span class="rozet" id="d-okuma">Plaka okuma</span>
@@ -309,6 +310,7 @@ function rozet(id, ad, iyi, evet = "bağlı", hayir = "bağlı değil") {
 async function durumYenile() {
   try {
     const d = await api("/api/durum");
+    $("#d-kapi").hidden = d.kapi === undefined; rozet("#d-kapi", "Kapı", d.kapi);
     rozet("#d-kamera", "Kamera", d.kamera);
     rozet("#d-role", "Röle kartı", d.role);
     rozet("#d-okuma", "Plaka okuma", d.okuma_programi, "çalışıyor", "çalışmıyor");

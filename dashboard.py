@@ -35,6 +35,7 @@ from urllib.parse import parse_qs, urlparse
 
 from live_stream import TekSunucu
 import auth
+import door_sync
 import mailer
 import retention
 import tls
@@ -80,6 +81,7 @@ class Panel:
         self.canli_url = canli_url
         self.yonetici = yonetici if yonetici is not None else OkumaYoneticisi()
         self.kimlik_dosyasi = kimlik_dosyasi
+        self.liste_bulutta = False  # buluta baglandiysa liste yalnizca buluttan degisir
         self.son_bakim = None
         self._bakim_kilidi = threading.Lock()
 
@@ -147,6 +149,9 @@ class Panel:
         tls.sadece_bu_kullanici(yol)  # icerik yazilmadan once
         with open(yol, "w", encoding="ascii") as f:
             f.write(self.yerel_anahtar)
+
+    def bariyeri_ac(self) -> bool:
+        return self.role.darbe(BARIYER_KANAL, BARIYER_DARBE_MS)
 
     def manuel_gecis_yaz(self, sonuc: str):
         os.makedirs(self.kayit_klasoru, exist_ok=True)
@@ -505,6 +510,8 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
                         raise ValueError("gecersiz istek")
                     panel.hesaplar.durum_degistir(self._kisi["id"], veri.get("hedef"), veri["aktif"])
                     return self._json({"tamam": True})
+                if panel.liste_bulutta and yol in ("/api/izinli", "/api/izinli/sil"):
+                    raise ValueError("İzin listesi artık bulut panelinden değiştirilir")
                 if yol == "/api/izinli":
                     plaka = panel.liste.ekle_veya_guncelle(veri, veri.get("eski_plaka"))
                     uyari = "" if tr_gecerli(plaka) else "Turk plaka bicimine uymuyor (yabanci plaka olarak kaydedildi)"
@@ -529,10 +536,10 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
                     credentials.sil(panel.kimlik_dosyasi)
                     return self._json({"tamam": True})
                 if yol == "/api/bariyer/ac":
-                    ok = panel.role.darbe(BARIYER_KANAL, BARIYER_DARBE_MS)
+                    ok = panel.bariyeri_ac()
                     panel.manuel_gecis_yaz("ACILDI" if ok else "HATA")
                     if not ok:
-                        return self._json({"hata": f"role karti cevap vermedi: {panel.role.son_hata}"}, 502)
+                        return self._json({"hata": f"Bariyer açılamadı: {panel.role.son_hata}"}, 502)
                     return self._json({"tamam": True})
             except auth.OnayBekliyor as e:
                 return self._json({"hata": str(e)}, 403)
@@ -614,6 +621,10 @@ def main():
                       f"silinen arsiv: {len(r['silinen_arsiv'])}")
             time.sleep(BAKIM_ARALIGI_SN)
 
+    esitleyici = door_sync.bagla(panel)
+    if esitleyici:
+        print(f"Bulut baglantisi: {esitleyici.adres}")
+        threading.Thread(target=esitleyici.dongu, daemon=True, name="bulut").start()
     threading.Thread(target=panel.postaci.dongu, daemon=True, name="eposta").start()
     threading.Thread(target=bakim_dongusu, daemon=True, name="bakim").start()
     try:

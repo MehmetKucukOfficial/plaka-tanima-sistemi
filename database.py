@@ -90,6 +90,10 @@ SEMALAR = [
         deneme INTEGER NOT NULL DEFAULT 0
     );
     """,
+    # 5: bulutun aldigini onayladigi gecis satirlari (bkz. door_sync.py)
+    """
+    CREATE TABLE buluta_giden (ozet TEXT PRIMARY KEY);
+    """,
 ]
 
 
