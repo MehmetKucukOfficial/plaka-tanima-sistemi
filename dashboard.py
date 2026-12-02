@@ -128,6 +128,7 @@ class Panel:
             try:
                 r = retention.bakim(self.kayit_klasoru)
                 self.liste.eski_silinenleri_temizle(retention.SAKLAMA_GUN)
+                self.hesaplar.eski_bekleyenleri_temizle()
                 self.islemler.eskileri_temizle(retention.SAKLAMA_GUN)
                 self.son_bakim = {k: v for k, v in r.items()}
             except Exception as e:  # bakim hatasi paneli durdurmasin
@@ -423,7 +424,7 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
                     return self._json({"hata": str(e)}, 400)
                 # Kayit islemden ONCE acilir: yazilamiyorsa islem de yapilmaz (bariyer dahil).
                 ayrinti = " -> ".join(str(veri[a]) for a in ("eski_plaka", "plaka", "hedef", "rol") if veri.get(a))
-                kim = str(veri.get("kullanici") or "").strip() if yol in ("/api/giris", "/api/ilk_kurulum") else None
+                kim = str(veri.get("kullanici") or "").strip() if yol in ("/api/giris", "/api/ilk_kurulum", "/api/kayit_ol") else None
                 no = self._kaydet(yol.removeprefix("/api/"), ayrinti, kullanici=kim)
                 self._post(yol, veri)
             except sqlite3.Error as e:
@@ -447,6 +448,9 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
                         return self._json({"hata": f"Kullanıcı adı ya da şifre yanlış. {ek}."}, 401)
                     self._cerez_yaz(sonuc[0], panel.hesaplar.SURE[sonuc[1]["rol"]])
                     return self._json({"tamam": True, "rol": sonuc[1]["rol"]})
+                if yol == "/api/kayit_ol":
+                    panel.hesaplar.kayit_ol(veri.get("kullanici"), veri.get("sifre"), veri.get("ad"), veri.get("daire"), ip)
+                    return self._json({"tamam": True})
                 if yol == "/api/ilk_kurulum":
                     if not self._bu_bilgisayar():
                         return self._json({"hata": "İlk hesap yalnızca bu bilgisayardan oluşturulur"}, 403)
@@ -470,6 +474,12 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
                     if veri.get("hedef") == self._kisi["kullanici"]:
                         raise ValueError("Kendi şifreniz için yukarıdaki 'Şifre değiştir' düğmesini kullanın")
                     panel.hesaplar.sifre_sifirla(str(veri.get("hedef")), veri.get("sifre"))
+                    return self._json({"tamam": True})
+                if yol == "/api/hesaplar/onayla":
+                    panel.hesaplar.onayla(veri.get("hedef"), veri.get("rol"))
+                    return self._json({"tamam": True})
+                if yol == "/api/hesaplar/reddet":
+                    panel.hesaplar.reddet(veri.get("hedef"))
                     return self._json({"tamam": True})
                 if yol == "/api/hesaplar/durum":
                     if not isinstance(veri.get("aktif"), bool):
@@ -505,6 +515,8 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
                     if not ok:
                         return self._json({"hata": f"role karti cevap vermedi: {panel.role.son_hata}"}, 502)
                     return self._json({"tamam": True})
+            except auth.OnayBekliyor as e:
+                return self._json({"hata": str(e)}, 403)
             except auth.CokDeneme as e:
                 return self._json({"hata": str(e)}, 429)
             except (ValueError, json.JSONDecodeError) as e:

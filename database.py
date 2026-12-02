@@ -65,6 +65,11 @@ SEMALAR = [
     );
     CREATE INDEX islemler_zaman ON islemler(zaman);
     """,
+    # 3: kayit ol ekrani. onay = 0: yonetici onayi bekliyor. daire_notu: kisinin kendi yazdigi, dogrulanmamis daire
+    """
+    ALTER TABLE kisiler ADD COLUMN onay INTEGER NOT NULL DEFAULT 1;
+    ALTER TABLE kisiler ADD COLUMN daire_notu TEXT NOT NULL DEFAULT '';
+    """,
 ]
 
 

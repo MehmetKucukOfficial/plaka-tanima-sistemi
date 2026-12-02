@@ -184,6 +184,57 @@ def test_yonetici_hesaplari_yonetir():
     kapat(s, r)
 
 
+def test_kayit_ol_ve_onay():
+    taban, p, s, r = kur()
+    k = {"kullanici": "ayse", "sifre": SIFRE, "ad": "Ayşe", "daire": "B-12", "rol": "yonetici", "onay": 1, "aktif": 1}
+    giris = {"kullanici": "ayse", "sifre": SIFRE}
+    for kotu in ({**k, "ad": " "}, {**k, "daire": None}, {**k, "sifre": "kisa"}, {**k, "kullanici": "yonetici"}, {**k, "kullanici": "a b"}):
+        assert iste(taban, "/api/kayit_ol", kotu, oturum=None)[0] == 400, kotu
+    assert iste(taban, "/api/kayit_ol", k, oturum=None)[0] == 200
+    b = [x for x in iste(taban, "/api/hesaplar")[1]["kisiler"] if x["kullanici"] == "ayse"][0]
+    assert (b["rol"], b["onay"], b["aktif"], b["daire_notu"]) == ("sakin", 0, 0, "B-12"), "kisi kendine rol/onay veremez"
+    kod, c = iste(taban, "/api/giris", giris, oturum=None)
+    assert kod == 403 and "onay" in c["hata"]
+    assert iste(taban, "/api/giris", {**giris, "sifre": "yanlis"}, oturum=None)[0] == 401
+    assert iste(taban, "/api/hesaplar/durum", {"hedef": "ayse", "aktif": True})[0] == 400, "onay atlanamaz"
+    p.hesaplar.sifre_sifirla("ayse", SIFRE)
+    assert iste(taban, "/api/giris", giris, oturum=None)[0] == 403
+    assert iste(taban, "/api/hesaplar/onayla", {"hedef": "ayse", "rol": "patron"})[0] == 400
+    assert iste(taban, "/api/hesaplar/onayla", {"hedef": "ayse", "rol": "sakin"})[0] == 200
+    assert iste(taban, "/api/giris", giris, oturum=None)[1]["rol"] == "sakin"
+    # onayli hesap reddedilip silinemez, yeniden onaylanip rolu yukseltilemez
+    assert iste(taban, "/api/hesaplar/reddet", {"hedef": "ayse"})[0] == 400
+    assert iste(taban, "/api/hesaplar/onayla", {"hedef": "ayse", "rol": "yonetici"})[0] == 400
+    assert iste(taban, "/api/kayit_ol", {**k, "kullanici": "veli"}, oturum=None)[0] == 200
+    assert iste(taban, "/api/hesaplar/reddet", {"hedef": "veli"})[0] == 200
+    assert iste(taban, "/api/giris", {**giris, "kullanici": "veli"}, oturum=None)[0] == 401
+    kodlar = [iste(taban, "/api/kayit_ol", {**k, "kullanici": f"kisi{i}"}, oturum=None)[0] for i in range(12)]
+    assert 429 in kodlar, kodlar
+    kapat(s, r)
+
+
+def test_yonetici_yokken_kayit_alinmaz():
+    taban, p, s, r = kur(girisli=False)
+    assert iste(taban, "/api/kayit_ol", {"kullanici": "ayse", "sifre": SIFRE, "ad": "A", "daire": "1"})[0] == 400
+    assert iste(taban, "/api/giris")[1]["kurulum"] is True
+    kapat(s, r)
+
+
+def test_eski_hesaplar_onayli_tasinir():
+    import database
+    yol = os.path.join(tempfile.mkdtemp(), "a.db")
+    tam = database.SEMALAR
+    try:
+        database.SEMALAR = tam[:2]
+        database.hazirla(yol)
+        with database.baglan(yol, yaz=True) as b:
+            b.execute("INSERT INTO kisiler (kullanici, rol, sifre, eklenme) VALUES ('eski', 'yonetici', ?, 'x')", (auth.sifre_ozeti(SIFRE),))
+    finally:
+        database.SEMALAR = tam
+    database.hazirla(yol)
+    assert auth.Hesaplar(yol).giris("eski", SIFRE, "z")
+
+
 def test_sifre_degisince_diger_oturumlar_kapanir():
     taban, p, s, r = kur()
     diger = p.hesaplar.giris("yonetici", SIFRE, "x")[0]

@@ -208,6 +208,15 @@
       </div>
     </section>
 
+    <section id="bekleyen-bolum" hidden>
+      <h2>Onay bekleyenler <span class="rozet bekle" id="bekleyen-sayi"></span></h2>
+      <div class="kaydirma">
+        <table><thead><tr><th>Ad</th><th>Yazdığı daire</th><th>Kullanıcı adı</th><th>Kayıt zamanı</th><th>Rol</th><th></th></tr></thead>
+          <tbody id="bekleyen-tablo"></tbody></table>
+      </div>
+      <div class="alt-not">Yalnızca tanıdığınız kişileri onaylayın. 30 gün onaylanmayan kayıt silinir.</div>
+    </section>
+
     <section>
       <h2>Hesaplar <span class="sayi" id="hesap-sayi"></span></h2>
       <form class="ekle" id="hesap-form" autocomplete="off">
@@ -554,17 +563,42 @@ const ISLEM_YAZI = { giris: "Giriş", cikis: "Çıkış", sifre: "Şifresini de�
   sifre_sifirla: "Şifre sıfırlama (kısayol)", izinli: "Plaka ekledi/düzenledi", "izinli/sil": "Plaka sildi",
   "bariyer/ac": "Bariyeri açtı", "okuma/baslat": "Plaka okumayı başlattı", "okuma/durdur": "Plaka okumayı durdurdu",
   "okuma/kimlik_sil": "Kamera şifresini sildi", bakim: "Bakım çalıştırdı", arsiv_indir: "Arşiv indirdi",
+  kayit_ol: "Kayıt oldu", "hesaplar/onayla": "Kaydı onayladı", "hesaplar/reddet": "Kaydı reddetti",
   hesaplar: "Hesap ekledi", "hesaplar/sifre": "Başkasına yeni şifre verdi", "hesaplar/durum": "Hesap açtı/kapattı" };
-const SONUC_YAZI = { tamam: "Tamam", basladi: "Yarım kaldı", "hata 401": "Yanlış giriş", "hata 429": "Çok deneme" };
+const SONUC_YAZI = { tamam: "Tamam", basladi: "Yarım kaldı", "hata 403": "İzin verilmedi", "hata 401": "Yanlış giriş", "hata 429": "Çok deneme" };
 let benim = "";
 async function hesapYenile() {
   const h = await api("/api/hesaplar");
-  $("#hesap-sayi").textContent = `(${h.kisiler.length})`; $("#hesap-dosya").textContent = h.dosya;
-  $("#hesap-tablo").replaceChildren(...h.kisiler.map((k) => el("tr", {},
+  const onayli = h.kisiler.filter((k) => k.onay), bekleyen = h.kisiler.filter((k) => !k.onay);
+  bekleyenGoster(bekleyen);
+  $("#hesap-sayi").textContent = `(${onayli.length})`; $("#hesap-dosya").textContent = h.dosya;
+  $("#hesap-tablo").replaceChildren(...onayli.map((k) => el("tr", {},
     el("td", {}, k.kullanici), el("td", {}, k.ad || "-"), el("td", {}, ROL_YAZI[k.rol] + (k.aktif ? "" : " (kapalı)")), el("td", {}, "gizli"),
     el("td", {}, k.kullanici === benim ? "siz" : el("div", { class: "dugme-satiri", style: "margin:0" },
       el("button", { type: "button", onclick: () => sifirlaAc(k.kullanici) }, "Yeni şifre"),
       el("button", { type: "button", class: k.aktif ? "tehlike" : "", onclick: () => hesapDurum(k) }, k.aktif ? "Kapat" : "Aç"))))));
+}
+let bekleyenSon = "";
+function bekleyenGoster(liste) {
+  const ozet = JSON.stringify(liste);
+  if (ozet === bekleyenSon) return;  // secilen rol yenilemede kaybolmasin
+  bekleyenSon = ozet;
+  $("#bekleyen-bolum").hidden = !liste.length; $("#bekleyen-sayi").textContent = liste.length;
+  $("#bekleyen-tablo").replaceChildren(...liste.map((k) => {
+    const rol = el("select", { style: "font:inherit;padding:5px", "aria-label": "Rol" },
+      ...["sakin", "gorevli", "yonetici"].map((r) => el("option", { value: r }, ROL_YAZI[r])));
+    return el("tr", {}, el("td", {}, k.ad), el("td", {}, k.daire_notu), el("td", {}, k.kullanici), el("td", {}, k.eklenme), el("td", {}, rol),
+      el("td", {}, el("div", { class: "dugme-satiri", style: "margin:0" },
+        el("button", { type: "button", class: "ana", onclick: () => onayla(k, rol.value) }, "Onayla"),
+        el("button", { type: "button", class: "tehlike", onclick: () => reddet(k) }, "Reddet"))));
+  }));
+}
+function onayla(k, rol) {
+  if (rol !== "sakin" && !confirm(`${k.ad} "${ROL_YAZI[rol]}" yetkisi alacak. Emin misiniz?`)) return;
+  hesapIslem("/api/hesaplar/onayla", { hedef: k.kullanici, rol }, "Hesap onaylandı");
+}
+function reddet(k) {
+  if (confirm(`${k.ad} (${k.kullanici}) kaydı reddedilip silinsin mi?`)) hesapIslem("/api/hesaplar/reddet", { hedef: k.kullanici }, "Kayıt reddedildi");
 }
 async function islemYenile() {
   const l = await api("/api/islemler");
@@ -601,7 +635,7 @@ $("#hesap-form").addEventListener("submit", async (ev) => {
 });
 api("/api/ben").then((b) => { benim = b.kullanici; $("#ben").textContent = b.ad || b.kullanici; return hesapYenile(); }).catch(() => {});
 islemYenile().catch(() => {});
-setInterval(() => islemYenile().catch(() => {}), 15000);
+setInterval(() => { islemYenile().catch(() => {}); hesapYenile().catch(() => {}); }, 15000);
 $("#cikis").addEventListener("click", async () => {
   try { await api("/api/cikis", {}); location.reload(); } catch (e) { bildir(e.message, true); }
 });

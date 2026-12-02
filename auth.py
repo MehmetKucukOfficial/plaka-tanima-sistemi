@@ -14,6 +14,7 @@ import sqlite3
 import sys
 import threading
 import time
+from datetime import datetime, timedelta
 
 import database
 
@@ -28,6 +29,7 @@ YETKILER = {
     ("GET", "/api/saglik"): {HERKES},
     ("GET", "/api/giris"): {HERKES},
     ("POST", "/api/giris"): {HERKES},
+    ("POST", "/api/kayit_ol"): {HERKES},  # hesap yonetici onaylayana kadar hicbir yere giremez
     ("POST", "/api/ilk_kurulum"): {HERKES},  # yalnizca bu bilgisayardan ve hic yonetici yokken
     ("GET", "/api/ben"): GIRISLI,
     ("POST", "/api/cikis"): GIRISLI,
@@ -53,6 +55,8 @@ YETKILER = {
     ("POST", "/api/hesaplar"): {YONETICI},
     ("POST", "/api/hesaplar/sifre"): {YONETICI},
     ("POST", "/api/hesaplar/durum"): {YONETICI},
+    ("POST", "/api/hesaplar/onayla"): {YONETICI},
+    ("POST", "/api/hesaplar/reddet"): {YONETICI},
 }
 
 
@@ -106,6 +110,10 @@ class CokDeneme(Exception):
         super().__init__(f"Çok fazla hatalı deneme. {max(1, round(saniye))} saniye sonra tekrar deneyin.")
 
 
+class OnayBekliyor(Exception):
+    """Sifre dogru ama yonetici henuz onaylamadi."""
+
+
 class DenemeSayaci:
     """Deneme, sifre kontrolunden ONCE sayilir (ayni anda gelen istekler siniri asamasin)."""
 
@@ -138,12 +146,14 @@ class DenemeSayaci:
 
 
 class Hesaplar:
+    EN_COK_BEKLEYEN = 100
     SURE = {YONETICI: 12 * 3600, GOREVLI: 12 * 3600, SAKIN: 30 * 86400}
 
     def __init__(self, yol: str):
         self.yol = yol
         self._kisi_sayaci = DenemeSayaci(5)  # ayni adresten ayni hesaba
         self._ip_sayaci = DenemeSayaci(20)   # ayni adresten tum hesaplara
+        self._kayit_sayaci = DenemeSayaci(10, bekleme=600)
 
     def yonetici_var_mi(self) -> bool:
         with database.baglan(self.yol) as b:
@@ -169,9 +179,13 @@ class Hesaplar:
         self._ip_sayaci.say(ip)
         self._kisi_sayaci.say((ip, k))
         with database.baglan(self.yol) as b:
-            s = b.execute("SELECT * FROM kisiler WHERE kullanici = ? AND aktif = 1", (k,)).fetchone()
+            s = b.execute("SELECT * FROM kisiler WHERE kullanici = ?", (k,)).fetchone()
         sifre = sifre if isinstance(sifre, str) and len(sifre) <= 128 else ""
         if not sifre_dogru_mu(sifre, s["sifre"] if s else _BOS_OZET) or not s:
+            return None
+        if not s["onay"]:  # yalnizca sifreyi bilen gorur
+            raise OnayBekliyor("Hesabınız yönetici onayı bekliyor. Onaylanınca girebilirsiniz.")
+        if not s["aktif"]:
             return None
         # IP sayaci sifirlanmaz: kendi hesabi olan biri, araya dogru giris koyup baskalarini sinirsiz deneyemesin
         self._kisi_sayaci.sifirla((ip, k))
@@ -191,14 +205,52 @@ class Hesaplar:
 
     def listele(self) -> list[dict]:
         with database.baglan(self.yol) as b:
-            return [dict(s) for s in b.execute("SELECT id, kullanici, ad, rol, aktif, eklenme FROM kisiler ORDER BY id")]
+            return [dict(s) for s in b.execute("SELECT id, kullanici, ad, rol, aktif, onay, daire_notu, eklenme FROM kisiler ORDER BY id")]
+
+    def kayit_ol(self, kullanici, sifre, ad, daire, ip: str):
+        """Onay bekleyen sakin hesabi acar; rolu yonetici onaylarken belirler."""
+        kullanici = _kullanici_denetle(kullanici)
+        _sifre_denetle(sifre)
+        ad = ad.strip()[:80] if isinstance(ad, str) else ""
+        daire = daire.strip()[:40] if isinstance(daire, str) else ""
+        if not ad or not daire:
+            raise ValueError("Ad ve daire yazın (yönetici sizi bunlarla tanır)")
+        self._kayit_sayaci.say(ip)
+        ozet = sifre_ozeti(sifre)
+        with database.baglan(self.yol, yaz=True) as b:
+            if not b.execute("SELECT 1 FROM kisiler WHERE rol = 'yonetici' AND onay = 1").fetchone():
+                raise ValueError("Sistemde henüz yönetici yok; kayıt alınamıyor")
+            if b.execute("SELECT 1 FROM kisiler WHERE kullanici = ?", (kullanici,)).fetchone():
+                raise ValueError("Bu kullanıcı adı alınmış, başka bir ad seçin")
+            if b.execute("SELECT COUNT(*) FROM kisiler WHERE onay = 0").fetchone()[0] >= self.EN_COK_BEKLEYEN:
+                raise ValueError("Çok fazla bekleyen kayıt var; yöneticinize haber verin")
+            b.execute("INSERT INTO kisiler (kullanici, ad, rol, sifre, aktif, onay, daire_notu, eklenme) VALUES (?,?,?,?,0,0,?,?)",
+                      (kullanici, ad, SAKIN, ozet, daire, database.simdi()))
+
+    def onayla(self, kullanici, rol):
+        if rol not in GIRISLI:
+            raise ValueError("Rol seçin")
+        with database.baglan(self.yol, yaz=True) as b:
+            if not b.execute("UPDATE kisiler SET onay = 1, aktif = 1, rol = ? WHERE kullanici = ? AND onay = 0",
+                             (rol, str(kullanici))).rowcount:
+                raise ValueError("Bekleyen böyle bir kayıt yok")
+
+    def reddet(self, kullanici):
+        with database.baglan(self.yol, yaz=True) as b:
+            if not b.execute("DELETE FROM kisiler WHERE kullanici = ? AND onay = 0", (str(kullanici),)).rowcount:
+                raise ValueError("Bekleyen böyle bir kayıt yok")
+
+    def eski_bekleyenleri_temizle(self, gun: int = 30) -> int:
+        sinir = (datetime.now() - timedelta(days=gun)).strftime("%Y-%m-%d %H:%M:%S")
+        with database.baglan(self.yol, yaz=True) as b:
+            return b.execute("DELETE FROM kisiler WHERE onay = 0 AND eklenme < ?", (sinir,)).rowcount
 
     def durum_degistir(self, yapan_id: int, kullanici, aktif: bool):
         """Hesabi kapatir/acar; kapatilanin butun oturumlari duser. Kisi kendini kapatamaz, boylece hep bir yonetici kalir."""
         with database.baglan(self.yol, yaz=True) as b:
             if not b.execute("SELECT 1 FROM kisiler WHERE id = ? AND aktif = 1", (yapan_id,)).fetchone():
                 raise ValueError("Hesabınız kapatılmış")  # iki yonetici ayni anda birbirini kapatamasin
-            s = b.execute("SELECT id FROM kisiler WHERE kullanici = ?", (str(kullanici),)).fetchone()
+            s = b.execute("SELECT id FROM kisiler WHERE kullanici = ? AND onay = 1", (str(kullanici),)).fetchone()
             if not s:
                 raise ValueError("Böyle bir kullanıcı yok")
             if s["id"] == yapan_id:
@@ -216,7 +268,7 @@ class Hesaplar:
             return None
         with database.baglan(self.yol) as b:
             s = b.execute("SELECT k.id, k.kullanici, k.ad, k.rol, k.daire_id FROM oturumlar o JOIN kisiler k ON k.id = o.kisi_id "
-                          "WHERE o.ozet = ? AND o.bitis > ? AND k.aktif = 1", (self._ozet(anahtar), time.time())).fetchone()
+                          "WHERE o.ozet = ? AND o.bitis > ? AND k.aktif = 1 AND k.onay = 1", (self._ozet(anahtar), time.time())).fetchone()
         return dict(s) if s else None
 
     def cikis(self, anahtar: str):
@@ -258,7 +310,7 @@ def sifirlama_ekrani(hesaplar: Hesaplar, kullanici: str = "", sor=input, gizli_s
     if not kullanici:
         print("Kayıtlı kullanıcılar:")
         for n, k in enumerate(kisiler, 1):
-            print(f"  {n}) {k['kullanici']}  ({k['ad'] or '-'}, {k['rol']}{'' if k['aktif'] else ', kapalı'})")
+            print(f"  {n}) {k['kullanici']}  ({k['ad'] or '-'}, {k['rol']}{'' if k['aktif'] else ', kapalı' if k['onay'] else ', onay bekliyor'})")
         secim = sor("Numara yazıp Enter'a basın: ").strip()
         if not secim.isdecimal() or not 1 <= int(secim) <= len(kisiler):
             raise ValueError("Listede böyle bir numara yok; hiçbir şey değişmedi.")

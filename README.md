@@ -275,7 +275,7 @@ foreach ($t in Get-ChildItem tests\test_*.py) { .\.venv\Scripts\python.exe $t.Fu
 | `test_tracker.py` | 16 | tracking, voting, debounce, fast path, regression cases from field logs |
 | `test_plate_rules.py` | 11 | TR rules, character correction, blue band, TR/foreign classification |
 | `test_gate.py` | 11 | Modbus framing, non-blocking pulse, pulse cap, allow-list, gate policy |
-| `test_auth.py` | 15 | every endpoint × every role, first-run setup, sessions, lock-out, audit log, HTTPS |
+| `test_auth.py` | 18 | every endpoint × every role, first-run setup, sessions, lock-out, audit log, HTTPS |
 | `test_dashboard.py` | 14 | REST API, CSRF/origin checks, path traversal, MJPEG relay, port exclusivity |
 | `test_service_manager.py` | 7 | supervision, restart back-off, auth-failure handling, credential masking, DPAPI |
 | `test_roboflow.py` | 5 | response parsing, header auth, key redaction (no network) |

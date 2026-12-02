@@ -16,6 +16,10 @@
   input { width: 100%; font: inherit; padding: 10px; margin-top: 4px; border: 1px solid #c4c9d3; border-radius: 7px; }
   button { width: 100%; font: inherit; font-weight: 600; padding: 12px; border: 0; border-radius: 7px; background: #1f5fbf; color: #fff; cursor: pointer; }
   button:disabled { opacity: .55; }
+  nav { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 18px; }
+  nav a { text-align: center; padding: 9px; border-radius: 7px; background: #eef0f4; color: #1d2330; text-decoration: none; font-weight: 600; font-size: 15px; }
+  nav a[aria-current] { background: #1f5fbf; color: #fff; }
+  #tamam { color: #1e8e4e; margin: 0 0 14px; }
   summary { color: #1f5fbf; cursor: pointer; font-size: 14px; }
   ul { margin: 8px 0 0; padding-left: 20px; font-size: 14px; color: #5c6475; }
   #hata { color: #c0392b; margin: 12px 0 0; min-height: 20px; }
@@ -23,10 +27,13 @@
 </head>
 <body>
 <main>
+  <nav id="sekmeler" hidden><a href="#giris">Giriş yap</a><a href="#kayit">Kayıt ol</a></nav>
   <h1 id="baslik">Plaka Tanıma</h1>
   <p id="aciklama">Devam etmek için giriş yapın.</p>
+  <p id="tamam" role="status" hidden></p>
   <form id="form">
-    <label id="ad-alani" hidden>Adınız<input name="ad" autocomplete="name"></label>
+    <label id="ad-alani" hidden>Adınız soyadınız<input name="ad" autocomplete="name" maxlength="80"></label>
+    <label id="daire-alani" hidden>Daire (örnek: B-12)<input name="daire" maxlength="40"></label>
     <label>Kullanıcı adı<input name="kullanici" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus></label>
     <label>Şifre<input name="sifre" type="password" autocomplete="current-password" required></label>
     <label id="tekrar-alani" hidden>Şifre tekrar<input name="tekrar" type="password" autocomplete="new-password"></label>
@@ -47,7 +54,25 @@
 </main>
 <script>
 const $ = (s) => document.querySelector(s);
-let kurulum = false;
+const EKRAN = {
+  giris: { baslik: "Giriş yap", aciklama: "Hesabınızla giriş yapın.", dugme: "Giriş yap", yol: "/api/giris" },
+  kayit: { baslik: "Kayıt ol", aciklama: "Kaydınızı yönetici onayladıktan sonra girebilirsiniz. Şifre en az 8 karakter olmalı.",
+           dugme: "Kayıt ol", yol: "/api/kayit_ol" },
+  kurulum: { baslik: "İlk yönetici hesabı", aciklama: "Bu hesap sistemi yönetir. Şifre en az 8 karakter olmalı.",
+             dugme: "Hesabı oluştur", yol: "/api/ilk_kurulum" },
+};
+let ekran = "giris", kurulum = false;
+function goster(ad) {
+  ekran = ad;
+  const e = EKRAN[ad], f = $("#form").elements, yeni = ad !== "giris";
+  $("#baslik").textContent = e.baslik; $("#aciklama").textContent = e.aciklama; $("#gonder").textContent = e.dugme;
+  $("#ad-alani").hidden = $("#tekrar-alani").hidden = !yeni; $("#daire-alani").hidden = ad !== "kayit";
+  f.ad.required = f.daire.required = ad === "kayit"; f.tekrar.required = yeni;
+  f.sifre.value = f.tekrar.value = ""; f.sifre.autocomplete = yeni ? "new-password" : "current-password";
+  $("#hata").textContent = ""; $("#yardim").hidden = yeni; $("#sekmeler").hidden = ad === "kurulum";
+  document.querySelectorAll("nav a").forEach((a) => a.getAttribute("href") === "#" + ad ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+}
+const adres = () => { if (!kurulum) { goster(location.hash === "#kayit" ? "kayit" : "giris"); $("#tamam").hidden = true; } };
 async function gonder(yol, govde) {
   const c = await fetch(yol, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(govde) });
   const v = await c.json().catch(() => ({}));
@@ -60,27 +85,26 @@ fetch("/api/giris").then((c) => c.json()).then((d) => {
     $("#baslik").textContent = "Merhaba " + (d.kisi.ad || d.kisi.kullanici);
     $("#aciklama").textContent = "Giriş yaptınız. Ekranınız henüz hazırlanıyor.";
     $("#form").hidden = true; $("#cikis").hidden = false;
-  } else if (d.kurulum) {
-    kurulum = true;
-    $("#baslik").textContent = "İlk yönetici hesabı";
-    $("#aciklama").textContent = "Bu hesap sistemi yönetir. Şifre en az 8 karakter olmalı.";
-    $("#ad-alani").hidden = $("#tekrar-alani").hidden = false;
-    $("#form").elements.sifre.autocomplete = "new-password";
-    $("#gonder").textContent = "Hesabı oluştur";
-  } else $("#yardim").hidden = false;
+  } else if (d.kurulum) { kurulum = true; goster("kurulum"); }
+  else { adres(); addEventListener("hashchange", adres); }
 }).catch(() => { $("#hata").textContent = "Panele ulaşılamadı"; });
 $("#form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const f = ev.target.elements;
   $("#hata").textContent = "";
-  if (kurulum && f.sifre.value !== f.tekrar.value) { $("#hata").textContent = "Şifreler aynı değil"; return; }
+  if (ekran !== "giris" && f.sifre.value !== f.tekrar.value) { $("#hata").textContent = "Şifreler aynı değil"; return; }
   $("#gonder").disabled = true;
   try {
     const g = { kullanici: f.kullanici.value, sifre: f.sifre.value };
-    if (kurulum) g.ad = f.ad.value;
-    await gonder(kurulum ? "/api/ilk_kurulum" : "/api/giris", g);
-    location.reload();
-  } catch (e) { $("#hata").textContent = e.message; $("#gonder").disabled = false; }
+    if (ekran !== "giris") g.ad = f.ad.value;
+    if (ekran === "kayit") g.daire = f.daire.value;
+    await gonder(EKRAN[ekran].yol, g);
+    if (ekran !== "kayit") { location.hash = ""; return location.reload(); }
+    ev.target.reset();
+    history.replaceState(null, "", "#giris"); adres();
+    $("#tamam").textContent = "Kaydınız alındı. Yönetici onaylayınca giriş yapabilirsiniz."; $("#tamam").hidden = false;
+  } catch (e) { $("#hata").textContent = e.message; }
+  $("#gonder").disabled = false;
 });
 $("#cikis").addEventListener("click", async () => {
   try { await gonder("/api/cikis", {}); location.reload(); } catch (e) { $("#hata").textContent = e.message; }
