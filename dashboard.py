@@ -440,7 +440,9 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
                 if yol == "/api/giris":
                     sonuc = panel.hesaplar.giris(veri.get("kullanici"), veri.get("sifre"), ip)
                     if not sonuc:
-                        return self._json({"hata": "Kullanıcı adı ya da şifre yanlış"}, 401)
+                        kalan = panel.hesaplar.kalan_hak(veri.get("kullanici"), ip)
+                        ek = f"Kalan hakkınız: {kalan}" if kalan > 0 else "1 dakika beklemeniz gerekiyor"
+                        return self._json({"hata": f"Kullanıcı adı ya da şifre yanlış. {ek}."}, 401)
                     self._cerez_yaz(sonuc[0], panel.hesaplar.SURE[sonuc[1]["rol"]])
                     return self._json({"tamam": True, "rol": sonuc[1]["rol"]})
                 if yol == "/api/ilk_kurulum":

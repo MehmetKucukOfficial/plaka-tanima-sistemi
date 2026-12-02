@@ -1,6 +1,6 @@
 """Hesaplar, oturumlar ve yetki tablosu.
 
-Unutulan sifre (yalnizca bu bilgisayarda):  .venv\\Scripts\\python.exe auth.py KULLANICI_ADI
+Unutulan sifre (yalnizca bu bilgisayarda): scripts/reset_password.ps1 ya da python auth.py [KULLANICI_ADI]
 """
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ import hmac
 import os
 import re
 import secrets
+import sqlite3
 import sys
 import threading
 import time
@@ -122,6 +123,11 @@ class DenemeSayaci:
             kayit[0] += 1
             kayit[1] = an
 
+    def kalan(self, anahtar) -> int:
+        with self._kilit:
+            kayit = self._d.get(anahtar)
+            return self.sinir - kayit[0] if kayit else self.sinir
+
     def sifirla(self, anahtar):
         with self._kilit:
             self._d.pop(anahtar, None)
@@ -172,6 +178,15 @@ class Hesaplar:
             b.execute("INSERT INTO oturumlar VALUES (?,?,?)", (self._ozet(anahtar), s["id"], time.time() + self.SURE[s["rol"]]))
         return anahtar, {a: s[a] for a in ("id", "kullanici", "ad", "rol", "daire_id")}
 
+    def kalan_hak(self, kullanici, ip: str) -> int:
+        """Beklemeden once kalan deneme. Hesap var olsa da olmasa da ayni sayar (ad tahminine yaramaz)."""
+        k = kullanici.strip().lower()[:64] if isinstance(kullanici, str) else ""
+        return min(self._kisi_sayaci.kalan((ip, k)), self._ip_sayaci.kalan(ip))
+
+    def listele(self) -> list[dict]:
+        with database.baglan(self.yol) as b:
+            return [dict(s) for s in b.execute("SELECT id, kullanici, ad, rol, aktif FROM kisiler ORDER BY id")]
+
     @staticmethod
     def _ozet(anahtar: str) -> str:
         return hashlib.sha256(anahtar.encode("utf-8", "replace")).hexdigest()
@@ -214,17 +229,37 @@ class Hesaplar:
         self._sifre_yaz(s[0], yeni)
 
 
-if __name__ == "__main__":
+def sifirlama_ekrani(hesaplar: Hesaplar, kullanici: str = "", sor=input, gizli_sor=getpass.getpass) -> str:
+    """Kullaniciyi listeden secip yeni sifre verir; secilen kullanici adini dondurur. Hatali secimde ValueError."""
     from audit import IslemKaydi
-    if len(sys.argv) != 2:
-        raise SystemExit("Kullanim: python auth.py KULLANICI_ADI")
+    kisiler = hesaplar.listele()
+    if not kisiler:
+        raise ValueError("Henüz hesap yok. Paneli açın; ilk hesap orada oluşturulur.")
+    if not kullanici:
+        print("Kayıtlı kullanıcılar:")
+        for n, k in enumerate(kisiler, 1):
+            print(f"  {n}) {k['kullanici']}  ({k['ad'] or '-'}, {k['rol']}{'' if k['aktif'] else ', kapalı'})")
+        secim = sor("Numara yazıp Enter'a basın: ").strip()
+        if not secim.isdecimal() or not 1 <= int(secim) <= len(kisiler):
+            raise ValueError("Listede böyle bir numara yok; hiçbir şey değişmedi.")
+        kullanici = kisiler[int(secim) - 1]["kullanici"]
+    sifre = gizli_sor(f"{kullanici} için yeni şifre (en az 8 karakter, yazarken görünmez): ")
+    _sifre_denetle(sifre)
+    if sifre != gizli_sor("Yeni şifre tekrar: "):
+        raise ValueError("Şifreler aynı değil; hiçbir şey değişmedi.")
+    kayit = IslemKaydi(hesaplar.yol)
+    no = kayit.basla(kullanici, YEREL, "127.0.0.1", "sifre_sifirla")  # kayit yazilamazsa sifre de degismez
+    hesaplar.sifre_sifirla(kullanici, sifre)
+    kayit.bitir(no, "tamam")
+    return kullanici
+
+
+if __name__ == "__main__":
     vt = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "anpr.db")
-    s1 = getpass.getpass("Yeni sifre (yazarken gorunmez): ")
-    if s1 != getpass.getpass("Yeni sifre tekrar: "):
-        raise SystemExit("Sifreler ayni degil.")
     try:
-        Hesaplar(vt).sifre_sifirla(sys.argv[1], s1)
-        IslemKaydi(vt).basla(sys.argv[1], YEREL, "127.0.0.1", "sifre_sifirla", sonuc="tamam")
-    except ValueError as e:
-        raise SystemExit(str(e))
-    print("Sifre degisti.")
+        ad = sifirlama_ekrani(Hesaplar(vt), sys.argv[1] if len(sys.argv) > 1 else "")
+    except (EOFError, KeyboardInterrupt):
+        raise SystemExit("Vazgeçildi; hiçbir şey değişmedi.")
+    except (ValueError, sqlite3.Error) as e:
+        raise SystemExit(f"HATA: {e}")
+    print(f"Şifre değişti. Panele '{ad}' adıyla girin (çok deneme yaptıysanız 1 dakika bekleyin).")

@@ -114,7 +114,7 @@ Tarayıcıda **http://localhost:8080** açın:
 
 Güvenlik: ilk açılışta http://localhost:8080 adresinde yönetici hesabı oluşturulur (yalnızca bu bilgisayardan).
 Giriş yapmayan hiçbir veriye ulaşamaz; her işlem kayda geçer. Ağdaki diğer cihazlara açmak için `dashboard.py --ag`
-(HTTPS, port 8443; tarayıcı ilk seferde sertifika uyarısı verir). Unutulan şifre: `python auth.py KULLANICI_ADI`.
+(HTTPS, port 8443; tarayıcı ilk seferde sertifika uyarısı verir). Unutulan şifre: `scripts/reset_password.ps1`.
 Değişiklik istekleri yalnızca panelin kendi sayfasından kabul edilir.
 
 | Dosya | Ne yapar |

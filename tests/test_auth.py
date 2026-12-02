@@ -128,6 +128,37 @@ def test_hatali_denemede_bekletir():
     kapat(s, r)
 
 
+def test_kalan_hak_hesap_varligini_belli_etmez():
+    taban, p, s, r = kur()
+    for kalan in ("Kalan hakkınız: 4", "Kalan hakkınız: 3"):
+        mesajlar = [iste(taban, "/api/giris", {"kullanici": k, "sifre": "x"}, oturum=None)[1]["hata"] for k in ("yonetici", "olmayan")]
+        assert mesajlar[0] == mesajlar[1] and kalan in mesajlar[0], mesajlar
+    kapat(s, r)
+
+
+def test_sifre_sifirlama_ekrani():
+    taban, p, s, r = kur()
+    g = kisi_ekle(p, "gorevli", auth.GOREVLI)
+
+    def dene(secim, *sifreler):
+        kalan = iter(sifreler)
+        return auth.sifirlama_ekrani(p.hesaplar, sor=lambda _: secim, gizli_sor=lambda _: next(kalan))
+
+    for kotu in (("0",), ("3",), ("",), ("x",), ("2", "kisa"), ("2", "Yeni-123456", "Farkli-12345")):
+        try:
+            dene(*kotu)
+            raise AssertionError(f"kabul edilmemeliydi: {kotu}")
+        except ValueError:
+            pass
+    assert iste(taban, "/api/ben", oturum=g)[0] == 200, "hatali girdi hicbir seyi degistirmemeli"
+    assert dene("2", "Yeni-123456", "Yeni-123456") == "gorevli"
+    assert iste(taban, "/api/ben", oturum=g)[0] == 401 and iste(taban, "/api/ben")[0] == 200
+    assert p.hesaplar.giris("gorevli", "Yeni-123456", "z")
+    k = p.islemler.listele()[0]
+    assert (k["kullanici"], k["islem"], k["sonuc"]) == ("gorevli", "sifre_sifirla", "tamam"), k
+    kapat(s, r)
+
+
 def test_sifre_degisince_diger_oturumlar_kapanir():
     taban, p, s, r = kur()
     diger = p.hesaplar.giris("yonetici", SIFRE, "x")[0]

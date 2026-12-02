@@ -168,7 +168,7 @@ Cold start to a running system takes ~11 s on the bench.
 .\.venv\Scripts\python.exe dashboard.py                         # localhost only
 .\.venv\Scripts\python.exe dashboard.py --otomatik-baslatma-yok # don't auto-start with stored credentials
 .\.venv\Scripts\python.exe dashboard.py --ag                    # also serve the LAN over HTTPS (:8443)
-.\.venv\Scripts\python.exe auth.py <username>                   # reset a forgotten password (on this PC)
+.\scripts\reset_password.ps1                                     # list accounts and reset a forgotten password (on this PC)
 ```
 
 On first launch, open http://localhost:8080 and create the administrator account (possible only from this PC).
@@ -275,7 +275,7 @@ foreach ($t in Get-ChildItem tests\test_*.py) { .\.venv\Scripts\python.exe $t.Fu
 | `test_tracker.py` | 16 | tracking, voting, debounce, fast path, regression cases from field logs |
 | `test_plate_rules.py` | 11 | TR rules, character correction, blue band, TR/foreign classification |
 | `test_gate.py` | 11 | Modbus framing, non-blocking pulse, pulse cap, allow-list, gate policy |
-| `test_auth.py` | 12 | every endpoint × every role, first-run setup, sessions, lock-out, audit log, HTTPS |
+| `test_auth.py` | 14 | every endpoint × every role, first-run setup, sessions, lock-out, audit log, HTTPS |
 | `test_dashboard.py` | 14 | REST API, CSRF/origin checks, path traversal, MJPEG relay, port exclusivity |
 | `test_service_manager.py` | 7 | supervision, restart back-off, auth-failure handling, credential masking, DPAPI |
 | `test_roboflow.py` | 5 | response parsing, header auth, key redaction (no network) |
