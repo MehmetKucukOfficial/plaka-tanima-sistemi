@@ -188,7 +188,7 @@ def test_kayit_ol_ve_onay():
     taban, p, s, r = kur()
     k = {"kullanici": "ayse", "sifre": SIFRE, "ad": "Ayşe", "daire": "B-12", "rol": "yonetici", "onay": 1, "aktif": 1}
     giris = {"kullanici": "ayse", "sifre": SIFRE}
-    for kotu in ({**k, "ad": " "}, {**k, "daire": None}, {**k, "sifre": "kisa"}, {**k, "kullanici": "yonetici"}, {**k, "kullanici": "a b"}):
+    for kotu in ({**k, "ad": " "}, {**k, "daire": None}, {**k, "sifre": SIFRE[:4]}, {**k, "kullanici": auth.YONETICI}, {**k, "kullanici": "a b"}):
         assert iste(taban, "/api/kayit_ol", kotu, oturum=None)[0] == 400, kotu
     assert iste(taban, "/api/kayit_ol", k, oturum=None)[0] == 200
     b = [x for x in iste(taban, "/api/hesaplar")[1]["kisiler"] if x["kullanici"] == "ayse"][0]
