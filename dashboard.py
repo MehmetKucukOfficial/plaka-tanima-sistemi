@@ -356,6 +356,8 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
                 return self._json({"kurulum": self._bu_bilgisayar() and not panel.hesaplar.yonetici_var_mi(), "kisi": kisi})
             if u.path == "/api/ben":
                 return self._json({a: self._kisi[a] for a in ("kullanici", "ad", "rol")})
+            if u.path == "/api/hesaplar":
+                return self._json({"dosya": os.path.abspath(panel.liste.yol), "kisiler": panel.hesaplar.listele()})
             if u.path == "/api/islemler":
                 return self._json(panel.islemler.listele(max(1, min(500, int((q.get("adet") or ["100"])[0])))))
             if u.path == "/api/izinli":
@@ -420,7 +422,7 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
                 except ValueError as e:
                     return self._json({"hata": str(e)}, 400)
                 # Kayit islemden ONCE acilir: yazilamiyorsa islem de yapilmaz (bariyer dahil).
-                ayrinti = " -> ".join(str(veri[a]) for a in ("eski_plaka", "plaka") if veri.get(a))
+                ayrinti = " -> ".join(str(veri[a]) for a in ("eski_plaka", "plaka", "hedef", "rol") if veri.get(a))
                 kim = str(veri.get("kullanici") or "").strip() if yol in ("/api/giris", "/api/ilk_kurulum") else None
                 no = self._kaydet(yol.removeprefix("/api/"), ayrinti, kullanici=kim)
                 self._post(yol, veri)
@@ -460,6 +462,19 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
                     return self._json({"tamam": True})
                 if yol == "/api/sifre":
                     panel.hesaplar.sifre_degistir(self._kisi, veri.get("eski"), veri.get("yeni"), self._anahtar, ip)
+                    return self._json({"tamam": True})
+                if yol == "/api/hesaplar":
+                    panel.hesaplar.ekle(veri.get("hedef"), veri.get("sifre"), str(veri.get("rol")), veri.get("ad") or "")
+                    return self._json({"tamam": True})
+                if yol == "/api/hesaplar/sifre":
+                    if veri.get("hedef") == self._kisi["kullanici"]:
+                        raise ValueError("Kendi şifreniz için yukarıdaki 'Şifre değiştir' düğmesini kullanın")
+                    panel.hesaplar.sifre_sifirla(str(veri.get("hedef")), veri.get("sifre"))
+                    return self._json({"tamam": True})
+                if yol == "/api/hesaplar/durum":
+                    if not isinstance(veri.get("aktif"), bool):
+                        raise ValueError("gecersiz istek")
+                    panel.hesaplar.durum_degistir(self._kisi["id"], veri.get("hedef"), veri["aktif"])
                     return self._json({"tamam": True})
                 if yol == "/api/izinli":
                     plaka = panel.liste.ekle_veya_guncelle(veri, veri.get("eski_plaka"))

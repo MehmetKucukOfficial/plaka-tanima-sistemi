@@ -207,8 +207,42 @@
         </table>
       </div>
     </section>
+
+    <section>
+      <h2>Hesaplar <span class="sayi" id="hesap-sayi"></span></h2>
+      <form class="ekle" id="hesap-form" autocomplete="off">
+        <label>Kullanıcı adı<input name="hedef" placeholder="ali.yilmaz" autocomplete="off" required></label>
+        <label>Ad<input name="ad" placeholder="Ali Yılmaz"></label>
+        <label>Rol<select name="rol" style="font:inherit;padding:7px">
+          <option value="gorevli">Görevli</option><option value="sakin">Sakin</option><option value="yonetici">Yönetici</option></select></label>
+        <label>İlk şifre (en az 8)<input name="sifre" type="password" minlength="8" autocomplete="new-password" required></label>
+        <div class="genis"><button class="ana" type="submit">Hesap ekle</button></div>
+      </form>
+      <div class="kaydirma" style="margin-top:14px">
+        <table><thead><tr><th>Kullanıcı adı</th><th>Ad</th><th>Rol</th><th>Şifre</th><th></th></tr></thead>
+          <tbody id="hesap-tablo"></tbody></table>
+      </div>
+      <div class="alt-not">Tutulduğu dosya: <code id="hesap-dosya" style="overflow-wrap:anywhere"></code></div>
+      <div class="alt-not">Şifreler geri okunamayan biçimde saklanır; yönetici dahil kimse göremez, yalnızca yenisini verebilir.</div>
+    </section>
+
+    <section>
+      <h2>İşlem kaydı <span class="sayi">son 100</span></h2>
+      <div class="kaydirma" style="max-height:340px;overflow:auto">
+        <table><thead><tr><th>Zaman</th><th>Kim</th><th>İşlem</th><th>Ayrıntı</th><th>Adres</th><th>Sonuç</th></tr></thead>
+          <tbody id="islem-tablo"></tbody></table>
+      </div>
+    </section>
   </div>
 </main>
+<dialog id="sifirla-kutu" style="border:1px solid var(--cizgi);border-radius:10px;padding:18px;max-width:340px">
+  <form id="sifirla-form" autocomplete="off">
+    <label><span id="sifirla-kim"></span><input name="sifre" type="password" minlength="8" autocomplete="new-password" required></label>
+    <div class="alt-not">Bu kişinin açık oturumları kapanır.</div>
+    <div class="alt-not" id="sifirla-hata" style="color:var(--kirmizi)"></div>
+    <div class="dugme-satiri"><button class="ana">Kaydet</button><button type="button" id="sifirla-vazgec">Vazgeç</button></div>
+  </form>
+</dialog>
 <dialog id="sifre-kutu" style="border:1px solid var(--cizgi);border-radius:10px;padding:18px;max-width:340px">
   <form id="sifre-form">
     <label>Şu anki şifre<input name="eski" type="password" autocomplete="current-password" required></label>
@@ -515,7 +549,59 @@ $("#bariyer-ac").addEventListener("click", async (ev) => {
 });
 
 // --- Hesap ---
-api("/api/ben").then((b) => { $("#ben").textContent = b.ad || b.kullanici; }).catch(() => {});
+const ROL_YAZI = { yonetici: "Yönetici", gorevli: "Görevli", sakin: "Sakin", yerel: "Bu bilgisayar" };
+const ISLEM_YAZI = { giris: "Giriş", cikis: "Çıkış", sifre: "Şifresini değiştirdi", ilk_kurulum: "İlk hesap kurulumu",
+  sifre_sifirla: "Şifre sıfırlama (kısayol)", izinli: "Plaka ekledi/düzenledi", "izinli/sil": "Plaka sildi",
+  "bariyer/ac": "Bariyeri açtı", "okuma/baslat": "Plaka okumayı başlattı", "okuma/durdur": "Plaka okumayı durdurdu",
+  "okuma/kimlik_sil": "Kamera şifresini sildi", bakim: "Bakım çalıştırdı", arsiv_indir: "Arşiv indirdi",
+  hesaplar: "Hesap ekledi", "hesaplar/sifre": "Başkasına yeni şifre verdi", "hesaplar/durum": "Hesap açtı/kapattı" };
+const SONUC_YAZI = { tamam: "Tamam", basladi: "Yarım kaldı", "hata 401": "Yanlış giriş", "hata 429": "Çok deneme" };
+let benim = "";
+async function hesapYenile() {
+  const h = await api("/api/hesaplar");
+  $("#hesap-sayi").textContent = `(${h.kisiler.length})`; $("#hesap-dosya").textContent = h.dosya;
+  $("#hesap-tablo").replaceChildren(...h.kisiler.map((k) => el("tr", {},
+    el("td", {}, k.kullanici), el("td", {}, k.ad || "-"), el("td", {}, ROL_YAZI[k.rol] + (k.aktif ? "" : " (kapalı)")), el("td", {}, "gizli"),
+    el("td", {}, k.kullanici === benim ? "siz" : el("div", { class: "dugme-satiri", style: "margin:0" },
+      el("button", { type: "button", onclick: () => sifirlaAc(k.kullanici) }, "Yeni şifre"),
+      el("button", { type: "button", class: k.aktif ? "tehlike" : "", onclick: () => hesapDurum(k) }, k.aktif ? "Kapat" : "Aç"))))));
+}
+async function islemYenile() {
+  const l = await api("/api/islemler");
+  $("#islem-tablo").replaceChildren(...l.map((i) => el("tr", {}, el("td", {}, i.zaman), el("td", {}, i.kullanici),
+    el("td", {}, ISLEM_YAZI[i.islem] || i.islem), el("td", {}, i.ayrinti || "-"), el("td", {}, i.ip),
+    el("td", { style: i.sonuc === "tamam" ? "" : "color:var(--kirmizi)" }, SONUC_YAZI[i.sonuc] || i.sonuc))));
+}
+async function hesapIslem(yol, govde, mesaj) {
+  try { await api(yol, govde); bildir(mesaj); return true; }
+  catch (e) { bildir(e.message, true); return false; }
+  finally { hesapYenile().catch(() => {}); islemYenile().catch(() => {}); }
+}
+function hesapDurum(k) {
+  if (k.aktif && !confirm(`${k.kullanici} hesabı kapatılsın mı? Bu kişi artık giremez.`)) return;
+  hesapIslem("/api/hesaplar/durum", { hedef: k.kullanici, aktif: !k.aktif }, k.aktif ? "Hesap kapatıldı" : "Hesap açıldı");
+}
+let sifirlanan = "";
+function sifirlaAc(kim) {
+  sifirlanan = kim; $("#sifirla-form").reset(); $("#sifirla-hata").textContent = "";
+  $("#sifirla-kim").textContent = `${kim} için yeni şifre (en az 8 karakter)`; $("#sifirla-kutu").showModal();
+}
+$("#sifirla-vazgec").addEventListener("click", () => $("#sifirla-kutu").close());
+$("#sifirla-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  try {
+    await api("/api/hesaplar/sifre", { hedef: sifirlanan, sifre: ev.target.elements.sifre.value });
+    $("#sifirla-kutu").close(); bildir("Yeni şifre verildi"); islemYenile().catch(() => {});
+  } catch (e) { $("#sifirla-hata").textContent = e.message; }
+});
+$("#hesap-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const f = ev.target, e = f.elements;
+  if (await hesapIslem("/api/hesaplar", { hedef: e.hedef.value, ad: e.ad.value, rol: e.rol.value, sifre: e.sifre.value }, "Hesap eklendi")) f.reset();
+});
+api("/api/ben").then((b) => { benim = b.kullanici; $("#ben").textContent = b.ad || b.kullanici; return hesapYenile(); }).catch(() => {});
+islemYenile().catch(() => {});
+setInterval(() => islemYenile().catch(() => {}), 15000);
 $("#cikis").addEventListener("click", async () => {
   try { await api("/api/cikis", {}); location.reload(); } catch (e) { bildir(e.message, true); }
 });

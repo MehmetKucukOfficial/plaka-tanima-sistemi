@@ -49,6 +49,10 @@ YETKILER = {
     ("POST", "/api/bakim"): {YONETICI},
     ("GET", "/arsiv/"): {YONETICI},
     ("GET", "/api/islemler"): {YONETICI},
+    ("GET", "/api/hesaplar"): {YONETICI},
+    ("POST", "/api/hesaplar"): {YONETICI},
+    ("POST", "/api/hesaplar/sifre"): {YONETICI},
+    ("POST", "/api/hesaplar/durum"): {YONETICI},
 }
 
 
@@ -148,6 +152,8 @@ class Hesaplar:
     def ekle(self, kullanici, sifre, rol: str, ad="", yalniz_ilk: bool = False) -> int:
         kullanici = _kullanici_denetle(kullanici)
         _sifre_denetle(sifre)
+        if rol not in GIRISLI:
+            raise ValueError("Rol seçin")
         ozet = sifre_ozeti(sifre)
         with database.baglan(self.yol, yaz=True) as b:
             if yalniz_ilk and b.execute("SELECT 1 FROM kisiler WHERE rol = 'yonetici'").fetchone():
@@ -185,7 +191,21 @@ class Hesaplar:
 
     def listele(self) -> list[dict]:
         with database.baglan(self.yol) as b:
-            return [dict(s) for s in b.execute("SELECT id, kullanici, ad, rol, aktif FROM kisiler ORDER BY id")]
+            return [dict(s) for s in b.execute("SELECT id, kullanici, ad, rol, aktif, eklenme FROM kisiler ORDER BY id")]
+
+    def durum_degistir(self, yapan_id: int, kullanici, aktif: bool):
+        """Hesabi kapatir/acar; kapatilanin butun oturumlari duser. Kisi kendini kapatamaz, boylece hep bir yonetici kalir."""
+        with database.baglan(self.yol, yaz=True) as b:
+            if not b.execute("SELECT 1 FROM kisiler WHERE id = ? AND aktif = 1", (yapan_id,)).fetchone():
+                raise ValueError("Hesabınız kapatılmış")  # iki yonetici ayni anda birbirini kapatamasin
+            s = b.execute("SELECT id FROM kisiler WHERE kullanici = ?", (str(kullanici),)).fetchone()
+            if not s:
+                raise ValueError("Böyle bir kullanıcı yok")
+            if s["id"] == yapan_id:
+                raise ValueError("Kendi hesabınızı kapatamazsınız")
+            b.execute("UPDATE kisiler SET aktif = ? WHERE id = ?", (1 if aktif else 0, s["id"]))
+            if not aktif:
+                b.execute("DELETE FROM oturumlar WHERE kisi_id = ?", (s["id"],))
 
     @staticmethod
     def _ozet(anahtar: str) -> str:

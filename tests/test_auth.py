@@ -159,6 +159,31 @@ def test_sifre_sifirlama_ekrani():
     kapat(s, r)
 
 
+def test_yonetici_hesaplari_yonetir():
+    taban, p, s, r = kur()
+    yeni = {"hedef": "kapici", "ad": "Ali", "rol": "gorevli", "sifre": "Kapici-123"}
+    assert iste(taban, "/api/hesaplar", yeni)[0] == 200 and iste(taban, "/api/hesaplar", yeni)[0] == 400
+    for kotu in ({**yeni, "hedef": "x1y", "rol": "patron"}, {**yeni, "hedef": "x1y", "sifre": "kisa"}, {**yeni, "hedef": "a b"}):
+        assert iste(taban, "/api/hesaplar", kotu)[0] == 400, kotu
+    h = iste(taban, "/api/hesaplar")[1]
+    assert [k["kullanici"] for k in h["kisiler"]] == ["yonetici", "kapici"] and h["dosya"].endswith("izinli.db")
+    assert "scrypt" not in json.dumps(h), "sifre ozeti disari verilmemeli"
+    g = p.hesaplar.giris("kapici", "Kapici-123", "a")[0]
+    assert iste(taban, "/api/hesaplar/sifre", {"hedef": "kapici", "sifre": "Yeni-12345"})[0] == 200
+    assert iste(taban, "/api/ben", oturum=g)[0] == 401
+    g = p.hesaplar.giris("kapici", "Yeni-12345", "a")[0]
+    assert iste(taban, "/api/hesaplar/durum", {"hedef": "kapici", "aktif": False})[0] == 200
+    assert iste(taban, "/api/ben", oturum=g)[0] == 401 and p.hesaplar.giris("kapici", "Yeni-12345", "a") is None
+    assert iste(taban, "/api/hesaplar/durum", {"hedef": "kapici", "aktif": True})[0] == 200
+    assert iste(taban, "/api/ben", oturum=g)[0] == 401 and p.hesaplar.giris("kapici", "Yeni-12345", "a")
+    for yol, govde in (("durum", {"hedef": "yonetici", "aktif": False}), ("sifre", {"hedef": "yonetici", "sifre": "Baska-12345"}),
+                       ("durum", {"hedef": "yok", "aktif": False}), ("durum", {"hedef": "kapici"}), ("sifre", {"hedef": "yok", "sifre": "Baska-12345"})):
+        assert iste(taban, "/api/hesaplar/" + yol, govde)[0] == 400, (yol, govde)
+    kayit = json.dumps(iste(taban, "/api/islemler")[1])
+    assert "kapici" in kayit and "Yeni-12345" not in kayit and "Kapici-123" not in kayit
+    kapat(s, r)
+
+
 def test_sifre_degisince_diger_oturumlar_kapanir():
     taban, p, s, r = kur()
     diger = p.hesaplar.giris("yonetici", SIFRE, "x")[0]
