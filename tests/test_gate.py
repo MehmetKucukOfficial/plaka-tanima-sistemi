@@ -94,7 +94,8 @@ def _liste(icerik):
     yol = os.path.join(d, "izinli.csv")
     with open(yol, "w", encoding="utf-8-sig") as f:
         f.write(icerik)
-    return IzinliListe(yol), yol
+    db = os.path.join(d, "izinli.db")
+    return IzinliListe(db, yol), db
 
 
 def test_izinli_liste_eslesme_ve_tarih():
@@ -110,16 +111,13 @@ def test_izinli_liste_eslesme_ve_tarih():
 def test_izinli_liste_calisirken_guncellenir():
     liste, yol = _liste("plaka;ad;baslangic;bitis;not\n")
     assert liste.kontrol("35BPT630")[0] is False
-    time.sleep(0.05)
-    with open(yol, "a", encoding="utf-8") as f:
-        f.write("35BPT630;Test;;;\n")
-    os.utime(yol, (time.time() + 1, time.time() + 1))  # degisiklik zamani kesin farkli olsun
+    IzinliListe(yol).ekle_veya_guncelle({"plaka": "35BPT630", "ad": "Test"})  # baska surec (panel) gibi
     assert liste.kontrol("35BPT630")[0] is True
 
 
 def test_bos_liste_dosyasi_olusturulur():
     d = tempfile.mkdtemp()
-    yol = os.path.join(d, "yok.csv")
+    yol = os.path.join(d, "yok.db")
     liste = IzinliListe(yol)
     assert os.path.exists(yol) and len(liste) == 0
 

@@ -124,7 +124,7 @@ Değişiklik istekleri yalnızca panelin kendi sayfasından kabul edilir.
 
 ## Bariyer kontrolü
 
-Okunan plaka `izinli_plakalar.csv` listesindeyse röle kartının CH1'ine 1 sn darbe verilir (bariyer açılır).
+Okunan plaka izinli listedeyse (veritabanı: `data/anpr.db`, panelden yönetilir; aşağıdaki CSV biçimi yalnızca ilk taşıma içindir) röle kartının CH1'ine 1 sn darbe verilir (bariyer açılır).
 
 ```
 plaka;ad;baslangic;bitis;not
@@ -132,7 +132,7 @@ plaka;ad;baslangic;bitis;not
 06XY4567;Misafir;2026-12-01;2026-12-03;sadece 3 gun
 ```
 
-- Liste Excel'de düzenlenebilir; program çalışırken yapılan değişiklik otomatik okunur.
+- Panelden yapılan değişiklik hemen geçerli olur. Eski CSV ilk açılışta taşınır ve `data/yedek/` altına alınır.
 - Eşleşme tam olmalıdır (tek karakter farkı izin vermez). Tarihler isteğe bağlıdır (YYYY-AA-GG).
 - Aynı araç için bariyer bir kez açılır; araç kameradan çıktıktan sonra verilen "az okuma" kararları bariyeri açmaz.
 - Röle kartına ulaşılamazsa plaka okuma devam eder, kayda `HATA` yazılır. Programdan çıkışta röle kapatılır.

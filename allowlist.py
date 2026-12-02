@@ -1,106 +1,103 @@
-"""Izinli plaka listesi (izinli_plakalar.csv) ve bariyer karari.
-
-izinli_plakalar.csv (Excel'de duzenlenebilir, ; ile ayrilmis):
-    plaka;ad;baslangic;bitis;not
-    34ABC123;Ahmet Yilmaz;;;personel
-    06XY4567;Misafir;2026-12-01;2026-12-03;sadece 3 gun
+"""Izinli plaka listesi (SQLite: data/anpr.db) ve izin kontrolu.
 
   - plaka: bosluklu ya da bosluksuz yazilabilir (34 ABC 123 = 34ABC123)
   - baslangic / bitis: istege bagli, YYYY-AA-GG. Bos = sinirsiz.
-  - Dosya program calisirken degistirilirse yeni hali otomatik okunur.
+  - Panelden yapilan degisiklik plaka okuma servisinde hemen gecerli olur.
 
-Guvenlik: eslesme TAM olmalidir (tek karakter farki bile izin vermez).
+Guvenlik:
+  - Eslesme TAM olmalidir (tek karakter farki bile izin vermez).
+  - Veritabani okunamazsa son okunan liste kullanilir; hic okunamadiysa KIMSEYE izin verilmez.
 """
 from __future__ import annotations
 
-import csv
-import os
-from datetime import date, datetime
+import sqlite3
+import time
+from datetime import date, datetime, timedelta
 
+import database
 from plate_rules import temizle
 
-BASLIK = ["plaka", "ad", "baslangic", "bitis", "not"]
+ALANLAR = ["plaka", "ad", "baslangic", "bitis", "not"]
+_OKUMA_HATALARI = (sqlite3.Error, OSError)
 
 
 class IzinliListe:
-    def __init__(self, yol: str):
+    def __init__(self, yol: str, csv_yolu: str | None = None):
         self.yol = yol
-        self._mtime = None
         self._kayitlar: dict[str, dict] = {}
-        if not os.path.exists(yol):
-            with open(yol, "w", newline="", encoding="utf-8-sig") as f:
-                csv.writer(f, delimiter=";").writerow(BASLIK)
+        self._son_uyari = 0.0
+        try:
+            tasinan = database.hazirla(yol, csv_yolu)
+            if tasinan:
+                print(f"Izinli liste veritabanina tasindi: {tasinan} plaka (eski dosya data/yedek klasorunde).")
+        except (*_OKUMA_HATALARI, ValueError) as e:  # servis cokmesin; liste bos kalirsa kapi acilmaz
+            self._uyar(f"izinli liste hazirlanamadi: {e}")
         self.yukle()
 
-    def yukle(self, zorla: bool = False):
+    def _uyar(self, metin: str):
+        if time.time() - self._son_uyari > 60:  # her karede ayni uyariyi yazma
+            self._son_uyari = time.time()
+            print(f"UYARI: {metin}")
+
+    def yukle(self) -> bool:
+        """Listeyi veritabanindan okur. Okunamazsa bellekteki son liste korunur."""
         try:
-            mtime = os.path.getmtime(self.yol)
-        except OSError:
-            return
-        if not zorla and mtime == self._mtime:
-            return
-        kayitlar = {}
-        try:
-            with open(self.yol, encoding="utf-8-sig") as f:
-                for s in csv.DictReader(f, delimiter=";"):
-                    p = temizle(s.get("plaka", ""))
-                    if p:
-                        kayitlar[p] = {k: (s.get(k) or "").strip() for k in BASLIK}
-        except (OSError, csv.Error) as e:
-            print(f"UYARI: izinli liste okunamadi ({e}); onceki liste kullaniliyor.")
-            return
-        self._kayitlar, self._mtime = kayitlar, mtime
+            with database.baglan(self.yol) as b:
+                satirlar = b.execute("SELECT plaka, ad, baslangic, bitis, notu FROM araclar "
+                                     "WHERE silinme IS NULL ORDER BY id").fetchall()
+        except _OKUMA_HATALARI as e:
+            self._uyar(f"izinli liste okunamadi ({e}); son okunan liste kullaniliyor ({len(self._kayitlar)} plaka).")
+            return False
+        self._kayitlar = {s["plaka"]: {"plaka": s["plaka"], "ad": s["ad"], "baslangic": s["baslangic"],
+                                       "bitis": s["bitis"], "not": s["notu"]} for s in satirlar}
+        return True
 
     def __len__(self):
         return len(self._kayitlar)
 
-    # --- Yonetim paneli icin okuma/yazma ---
     def hepsi(self) -> list[dict]:
-        """Listedeki kayitlar (dosyadaki sirayla)."""
+        """Gecerli kayitlar (eklenme sirasiyla)."""
         self.yukle()
-        return [dict(v, plaka=k) for k, v in self._kayitlar.items()]
-
-    def kaydet(self, kayitlar: list[dict]):
-        """Tum listeyi atomik olarak yazar (yari yazilmis dosya olusmaz).
-
-        Dosya Excel'de acik oldugu icin kilitliyse PermissionError firlar.
-        """
-        gecici = self.yol + ".yaziliyor"
-        with open(gecici, "w", newline="", encoding="utf-8-sig") as f:
-            w = csv.DictWriter(f, fieldnames=BASLIK, delimiter=";", extrasaction="ignore")
-            w.writeheader()
-            for k in kayitlar:
-                w.writerow({b: (k.get(b) or "").strip() for b in BASLIK})
-        os.replace(gecici, self.yol)
-        self.yukle(zorla=True)
+        return [dict(v) for v in self._kayitlar.values()]
 
     def ekle_veya_guncelle(self, kayit: dict, eski_plaka: str | None = None) -> str:
-        """Kaydi ekler/gunceller; plakanin kompakt halini dondurur. Hatalarda ValueError."""
-        plaka = temizle(kayit.get("plaka", ""))
+        """Kaydi ekler/gunceller; plakanin kompakt halini dondurur. Hatali girdide ValueError."""
+        k = {a: (kayit.get(a) or "").strip() for a in ALANLAR}
+        plaka = temizle(k["plaka"])
         if not 4 <= len(plaka) <= 10:
             raise ValueError("Plaka 4-10 harf/rakam olmali")
         for alan in ("baslangic", "bitis"):
-            deger = (kayit.get(alan) or "").strip()
-            if deger:
+            if k[alan]:
                 try:
-                    date.fromisoformat(deger)
+                    date.fromisoformat(k[alan])
                 except ValueError:
                     raise ValueError(f"{alan} tarihi YYYY-AA-GG biciminde olmali") from None
-        if kayit.get("baslangic") and kayit.get("bitis") and kayit["baslangic"] > kayit["bitis"]:
+        if k["baslangic"] and k["bitis"] and k["baslangic"] > k["bitis"]:
             raise ValueError("Bitis tarihi baslangictan once olamaz")
-        kayitlar = [k for k in self.hepsi() if k["plaka"] not in {plaka, temizle(eski_plaka or "")}]
-        kayitlar.append(dict(kayit, plaka=plaka))
-        self.kaydet(kayitlar)
+        eski = temizle(eski_plaka or "")
+        an = database.simdi()
+        with database.baglan(self.yol) as b:
+            if eski and eski != plaka:  # plaka degisti: eski kayit kapanir, gecmisi karismaz
+                b.execute("UPDATE araclar SET silinme = ? WHERE plaka = ? AND silinme IS NULL", (an, eski))
+            b.execute("INSERT INTO araclar (plaka, ad, baslangic, bitis, notu, eklenme) VALUES (?,?,?,?,?,?) "
+                      "ON CONFLICT (plaka) WHERE silinme IS NULL DO UPDATE SET ad = excluded.ad, "
+                      "baslangic = excluded.baslangic, bitis = excluded.bitis, notu = excluded.notu",
+                      (plaka, k["ad"], k["baslangic"], k["bitis"], k["not"], an))
+        self.yukle()
         return plaka
 
     def sil(self, plaka: str) -> bool:
-        plaka = temizle(plaka)
-        kayitlar = self.hepsi()
-        kalan = [k for k in kayitlar if k["plaka"] != plaka]
-        if len(kalan) == len(kayitlar):
-            return False
-        self.kaydet(kalan)
-        return True
+        with database.baglan(self.yol) as b:
+            n = b.execute("UPDATE araclar SET silinme = ? WHERE plaka = ? AND silinme IS NULL",
+                          (database.simdi(), temizle(plaka))).rowcount
+        self.yukle()
+        return n > 0
+
+    def eski_silinenleri_temizle(self, gun: int = 365) -> int:
+        """Silinmis kayitlari saklama suresi dolunca tamamen siler (KVKK)."""
+        sinir = (datetime.now() - timedelta(days=gun)).strftime("%Y-%m-%d %H:%M:%S")
+        with database.baglan(self.yol) as b:
+            return b.execute("DELETE FROM araclar WHERE silinme IS NOT NULL AND silinme < ?", (sinir,)).rowcount
 
     def kontrol(self, plaka: str, an: datetime | None = None):
         """(izinli_mi, aciklama) dondurur."""
