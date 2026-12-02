@@ -34,11 +34,16 @@
   <form id="form">
     <label id="ad-alani" hidden>Adınız soyadınız<input name="ad" autocomplete="name" maxlength="80"></label>
     <label id="daire-alani" hidden>Daire (örnek: B-12)<input name="daire" maxlength="40"></label>
+    <label id="eposta-alani" hidden>E-posta (isteğe bağlı)<input name="eposta" type="email" autocomplete="email" maxlength="120"></label>
+    <p id="kvkk" hidden>E-postanız yalnızca hesap bildirimleri ve şifre yenileme için kullanılır. Bildirimler Google (Gmail) ile gönderilir. Kaydınız silinirse adresiniz de silinir.</p>
     <label>Kullanıcı adı<input name="kullanici" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus></label>
-    <label>Şifre<input name="sifre" type="password" autocomplete="current-password" required></label>
+    <label id="kod-alani" hidden>E-postadaki 8 haneli kod<input name="kod" inputmode="numeric" autocomplete="one-time-code" maxlength="12"></label>
+    <label id="sifre-alani"><span id="sifre-yazi">Şifre</span><input name="sifre" type="password" autocomplete="current-password" required></label>
     <label id="tekrar-alani" hidden>Şifre tekrar<input name="tekrar" type="password" autocomplete="new-password"></label>
     <button id="gonder">Giriş yap</button>
   </form>
+  <p id="unuttum" style="margin-top:14px" hidden><a href="#unuttum">Şifremi unuttum</a></p>
+  <p id="geri" style="margin-top:14px" hidden><a href="#giris">Giriş ekranına dön</a></p>
   <button id="cikis" type="button" hidden>Çıkış</button>
   <p id="hata" role="alert"></p>
   <details id="yardim" hidden>
@@ -58,27 +63,37 @@ const EKRAN = {
   giris: { baslik: "Giriş yap", aciklama: "Hesabınızla giriş yapın.", dugme: "Giriş yap", yol: "/api/giris" },
   kayit: { baslik: "Kayıt ol", aciklama: "Kaydınızı yönetici onayladıktan sonra girebilirsiniz. Şifre en az 8 karakter olmalı.",
            dugme: "Kayıt ol", yol: "/api/kayit_ol" },
+  unuttum: { baslik: "Şifremi unuttum", aciklama: "Kullanıcı adınızı yazın. Hesabınızda e-posta varsa 15 dakika geçerli bir kod gider. Yönetici hesabı buradan yenilenmez.",
+             dugme: "Kod gönder", yol: "/api/sifre_unuttum" },
+  yenile: { baslik: "Yeni şifre", aciklama: "E-postanıza gelen kodu ve yeni şifrenizi yazın. Şifre en az 8 karakter olmalı.",
+            dugme: "Şifreyi değiştir", yol: "/api/sifre_yenile" },
   kurulum: { baslik: "İlk yönetici hesabı", aciklama: "Bu hesap sistemi yönetir. Şifre en az 8 karakter olmalı.",
              dugme: "Hesabı oluştur", yol: "/api/ilk_kurulum" },
 };
-let ekran = "giris", kurulum = false;
+let ekran = "giris", kurulum = false, eposta = false;
 function goster(ad) {
   ekran = ad;
-  const e = EKRAN[ad], f = $("#form").elements, yeni = ad !== "giris";
+  const e = EKRAN[ad], f = $("#form").elements, yeni = ["kayit", "kurulum", "yenile"].includes(ad);
   $("#baslik").textContent = e.baslik; $("#aciklama").textContent = e.aciklama; $("#gonder").textContent = e.dugme;
-  $("#ad-alani").hidden = $("#tekrar-alani").hidden = !yeni; $("#daire-alani").hidden = ad !== "kayit";
+  $("#ad-alani").hidden = !["kayit", "kurulum"].includes(ad); $("#tekrar-alani").hidden = !yeni;
+  $("#eposta-alani").hidden = $("#ad-alani").hidden; $("#kvkk").hidden = ad !== "kayit";
+  $("#kod-alani").hidden = ad !== "yenile"; f.kod.required = ad === "yenile"; f.kod.value = "";
+  $("#sifre-alani").hidden = ad === "unuttum"; f.sifre.required = ad !== "unuttum"; $("#sifre-yazi").textContent = ad === "yenile" ? "Yeni şifre" : "Şifre";
+  $("#unuttum").hidden = ad !== "giris" || !eposta; $("#geri").hidden = !["unuttum", "yenile"].includes(ad);
+  $("#daire-alani").hidden = ad !== "kayit";
   f.ad.required = f.daire.required = ad === "kayit"; f.tekrar.required = yeni;
   f.sifre.value = f.tekrar.value = ""; f.sifre.autocomplete = yeni ? "new-password" : "current-password";
-  $("#hata").textContent = ""; $("#yardim").hidden = yeni; $("#sekmeler").hidden = ad === "kurulum";
+  $("#hata").textContent = ""; $("#yardim").hidden = ad !== "giris"; $("#sekmeler").hidden = ad === "kurulum";
   document.querySelectorAll("nav a").forEach((a) => a.getAttribute("href") === "#" + ad ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
 }
-const adres = () => { if (!kurulum) { goster(location.hash === "#kayit" ? "kayit" : "giris"); $("#tamam").hidden = true; } };
+const adres = () => { if (!kurulum) { const a = location.hash.slice(1); goster(a === "kayit" || (a === "unuttum" && eposta) ? a : "giris"); $("#tamam").hidden = true; } };
 async function gonder(yol, govde) {
   const c = await fetch(yol, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(govde) });
   const v = await c.json().catch(() => ({}));
   if (!c.ok) throw new Error(v.hata || `Sunucu hatası (${c.status})`);
 }
 fetch("/api/giris").then((c) => c.json()).then((d) => {
+  eposta = d.eposta;
   if (d.hata) throw new Error(d.hata);
   if (d.kisi && d.kisi.rol === "yonetici") return location.reload();
   if (d.kisi) {
@@ -92,13 +107,26 @@ $("#form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const f = ev.target.elements;
   $("#hata").textContent = "";
-  if (ekran !== "giris" && f.sifre.value !== f.tekrar.value) { $("#hata").textContent = "Şifreler aynı değil"; return; }
+  if (!$("#tekrar-alani").hidden && f.sifre.value !== f.tekrar.value) { $("#hata").textContent = "Şifreler aynı değil"; return; }
   $("#gonder").disabled = true;
   try {
     const g = { kullanici: f.kullanici.value, sifre: f.sifre.value };
-    if (ekran !== "giris") g.ad = f.ad.value;
+    if (ekran === "kayit" || ekran === "kurulum") { g.ad = f.ad.value; g.eposta = f.eposta.value; }
+    if (ekran === "yenile") g.kod = f.kod.value;
+    if (ekran === "unuttum") delete g.sifre;
     if (ekran === "kayit") g.daire = f.daire.value;
     await gonder(EKRAN[ekran].yol, g);
+    if (ekran === "unuttum") {
+      goster("yenile");
+      $("#tamam").textContent = "Bu hesap uygunsa ve e-postası kayıtlıysa kod gönderildi. Gelmezse gereksiz (spam) klasörüne bakın."; $("#tamam").hidden = false;
+      $("#gonder").disabled = false;
+      return;
+    }
+    if (ekran === "yenile") {
+      history.replaceState(null, "", "#giris"); adres();
+      $("#tamam").textContent = "Şifreniz değişti. Yeni şifrenizle girin."; $("#tamam").hidden = false; $("#gonder").disabled = false;
+      return;
+    }
     if (ekran !== "kayit") { location.hash = ""; return location.reload(); }
     ev.target.reset();
     history.replaceState(null, "", "#giris"); adres();

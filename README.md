@@ -168,6 +168,7 @@ Cold start to a running system takes ~11 s on the bench.
 .\.venv\Scripts\python.exe dashboard.py                         # localhost only
 .\.venv\Scripts\python.exe dashboard.py --otomatik-baslatma-yok # don't auto-start with stored credentials
 .\.venv\Scripts\python.exe dashboard.py --ag                    # also serve the LAN over HTTPS (:8443)
+.\scripts\setup_email.ps1                                        # e-mail notifications: enter the sender Gmail and app password (on this PC)
 .\scripts\reset_password.ps1                                     # list accounts and reset a forgotten password (on this PC)
 ```
 

@@ -35,6 +35,7 @@ def kur(girisli=True):
         f.write(b"\xff\xd8\xffsahte-jpg")
     role_sunucu, role = sahte_kart()
     p = P.Panel(IzinliListe(os.path.join(d, "izinli.db")), role, kayit, os.path.join(d, "yok.jpg"))
+    p.postaci.kimlik_dosyasi = os.path.join(d, "eposta-yok.bin")  # gercek e-posta hesabi testte kullanilmasin
     sunucu = P.sunucu_kur(p, "127.0.0.1", 0)
     threading.Thread(target=sunucu.serve_forever, daemon=True).start()
     taban = f"http://127.0.0.1:{sunucu.server_address[1]}"

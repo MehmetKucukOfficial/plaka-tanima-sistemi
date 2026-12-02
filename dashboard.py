@@ -35,6 +35,7 @@ from urllib.parse import parse_qs, urlparse
 
 from live_stream import TekSunucu
 import auth
+import mailer
 import retention
 import tls
 import credentials
@@ -72,7 +73,8 @@ class Panel:
         self.kayit_klasoru = kayit_klasoru
         self.csv = os.path.join(kayit_klasoru, "gecisler.csv")
         self.onizleme = onizleme
-        self.hesaplar = auth.Hesaplar(self.liste.yol)
+        self.postaci = mailer.Postaci(self.liste.yol)
+        self.hesaplar = auth.Hesaplar(self.liste.yol, lambda: self.postaci.kurulu_mu())
         self.islemler = IslemKaydi(self.liste.yol)
         self.yerel_anahtar = secrets.token_urlsafe(32)
         self.canli_url = canli_url
@@ -354,11 +356,13 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
                 return self._json({"tamam": True})
             if u.path == "/api/giris":  # giris sayfasi hangi formu gosterecek
                 kisi = {a: self._kisi[a] for a in ("kullanici", "ad", "rol")} if self._kisi else None
-                return self._json({"kurulum": self._bu_bilgisayar() and not panel.hesaplar.yonetici_var_mi(), "kisi": kisi})
+                return self._json({"kurulum": self._bu_bilgisayar() and not panel.hesaplar.yonetici_var_mi(), "kisi": kisi,
+                                   "eposta": panel.postaci.kurulu_mu()})
             if u.path == "/api/ben":
                 return self._json({a: self._kisi[a] for a in ("kullanici", "ad", "rol")})
             if u.path == "/api/hesaplar":
-                return self._json({"dosya": os.path.abspath(panel.liste.yol), "kisiler": panel.hesaplar.listele()})
+                return self._json({"dosya": os.path.abspath(panel.liste.yol), "kisiler": panel.hesaplar.listele(),
+                                   "eposta": panel.postaci.bilgi()})
             if u.path == "/api/islemler":
                 return self._json(panel.islemler.listele(max(1, min(500, int((q.get("adet") or ["100"])[0])))))
             if u.path == "/api/izinli":
@@ -424,7 +428,8 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
                     return self._json({"hata": str(e)}, 400)
                 # Kayit islemden ONCE acilir: yazilamiyorsa islem de yapilmaz (bariyer dahil).
                 ayrinti = " -> ".join(str(veri[a]) for a in ("eski_plaka", "plaka", "hedef", "rol") if veri.get(a))
-                kim = str(veri.get("kullanici") or "").strip() if yol in ("/api/giris", "/api/ilk_kurulum", "/api/kayit_ol") else None
+                adsiz = ("/api/giris", "/api/ilk_kurulum", "/api/kayit_ol", "/api/sifre_unuttum", "/api/sifre_yenile")
+                kim = str(veri.get("kullanici") or "").strip() if yol in adsiz else None
                 no = self._kaydet(yol.removeprefix("/api/"), ayrinti, kullanici=kim)
                 self._post(yol, veri)
             except sqlite3.Error as e:
@@ -444,19 +449,29 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
                     sonuc = panel.hesaplar.giris(veri.get("kullanici"), veri.get("sifre"), ip)
                     if not sonuc:
                         kalan = panel.hesaplar.kalan_hak(veri.get("kullanici"), ip)
+                        if kalan <= 0:
+                            panel.hesaplar.kilit_uyarisi(veri.get("kullanici"), ip)
                         ek = f"Kalan hakkınız: {kalan}" if kalan > 0 else "1 dakika beklemeniz gerekiyor"
                         return self._json({"hata": f"Kullanıcı adı ya da şifre yanlış. {ek}."}, 401)
                     self._cerez_yaz(sonuc[0], panel.hesaplar.SURE[sonuc[1]["rol"]])
                     return self._json({"tamam": True, "rol": sonuc[1]["rol"]})
                 if yol == "/api/kayit_ol":
-                    panel.hesaplar.kayit_ol(veri.get("kullanici"), veri.get("sifre"), veri.get("ad"), veri.get("daire"), ip)
+                    panel.hesaplar.kayit_ol(veri.get("kullanici"), veri.get("sifre"), veri.get("ad"), veri.get("daire"), ip,
+                                            veri.get("eposta"))
+                    return self._json({"tamam": True})
+                if yol == "/api/sifre_unuttum":
+                    panel.hesaplar.kod_gonder(veri.get("kullanici"), ip)
+                    return self._json({"tamam": True})
+                if yol == "/api/sifre_yenile":
+                    panel.hesaplar.kodla_yenile(veri.get("kullanici"), veri.get("kod"), veri.get("sifre"), ip)
                     return self._json({"tamam": True})
                 if yol == "/api/ilk_kurulum":
                     if not self._bu_bilgisayar():
                         return self._json({"hata": "İlk hesap yalnızca bu bilgisayardan oluşturulur"}, 403)
                     if panel.hesaplar.yonetici_var_mi():
                         return self._json({"hata": "Yönetici hesabı zaten var"}, 409)
-                    panel.hesaplar.ekle(veri.get("kullanici"), veri.get("sifre"), auth.YONETICI, veri.get("ad") or "", True)
+                    panel.hesaplar.ekle(veri.get("kullanici"), veri.get("sifre"), auth.YONETICI, veri.get("ad") or "", True,
+                                        veri.get("eposta"))
                     anahtar, kisi = panel.hesaplar.giris(veri["kullanici"], veri["sifre"], ip)
                     self._cerez_yaz(anahtar, panel.hesaplar.SURE[kisi["rol"]])
                     return self._json({"tamam": True})
@@ -468,7 +483,8 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
                     panel.hesaplar.sifre_degistir(self._kisi, veri.get("eski"), veri.get("yeni"), self._anahtar, ip)
                     return self._json({"tamam": True})
                 if yol == "/api/hesaplar":
-                    panel.hesaplar.ekle(veri.get("hedef"), veri.get("sifre"), str(veri.get("rol")), veri.get("ad") or "")
+                    panel.hesaplar.ekle(veri.get("hedef"), veri.get("sifre"), str(veri.get("rol")), veri.get("ad") or "",
+                                        eposta=veri.get("eposta"))
                     return self._json({"tamam": True})
                 if yol == "/api/hesaplar/sifre":
                     if veri.get("hedef") == self._kisi["kullanici"]:
@@ -480,6 +496,9 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
                     return self._json({"tamam": True})
                 if yol == "/api/hesaplar/reddet":
                     panel.hesaplar.reddet(veri.get("hedef"))
+                    return self._json({"tamam": True})
+                if yol == "/api/hesaplar/eposta":
+                    panel.hesaplar.eposta_degistir(veri.get("hedef"), veri.get("eposta"))
                     return self._json({"tamam": True})
                 if yol == "/api/hesaplar/durum":
                     if not isinstance(veri.get("aktif"), bool):
@@ -595,6 +614,7 @@ def main():
                       f"silinen arsiv: {len(r['silinen_arsiv'])}")
             time.sleep(BAKIM_ARALIGI_SN)
 
+    threading.Thread(target=panel.postaci.dongu, daemon=True, name="eposta").start()
     threading.Thread(target=bakim_dongusu, daemon=True, name="bakim").start()
     try:
         sunucu.serve_forever()

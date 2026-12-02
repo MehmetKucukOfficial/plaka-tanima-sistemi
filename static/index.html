@@ -211,7 +211,7 @@
     <section id="bekleyen-bolum" hidden>
       <h2>Onay bekleyenler <span class="rozet bekle" id="bekleyen-sayi"></span></h2>
       <div class="kaydirma">
-        <table><thead><tr><th>Ad</th><th>Yazdığı daire</th><th>Kullanıcı adı</th><th>Kayıt zamanı</th><th>Rol</th><th></th></tr></thead>
+        <table><thead><tr><th>Ad</th><th>Yazdığı daire</th><th>Kullanıcı adı</th><th>E-posta</th><th>Kayıt zamanı</th><th>Rol</th><th></th></tr></thead>
           <tbody id="bekleyen-tablo"></tbody></table>
       </div>
       <div class="alt-not">Yalnızca tanıdığınız kişileri onaylayın. 30 gün onaylanmayan kayıt silinir.</div>
@@ -224,14 +224,16 @@
         <label>Ad<input name="ad" placeholder="Ali Yılmaz"></label>
         <label>Rol<select name="rol" style="font:inherit;padding:7px">
           <option value="gorevli">Görevli</option><option value="sakin">Sakin</option><option value="yonetici">Yönetici</option></select></label>
+        <label>E-posta (isteğe bağlı)<input name="eposta" type="email" autocomplete="off"></label>
         <label>İlk şifre (en az 8)<input name="sifre" type="password" minlength="8" autocomplete="new-password" required></label>
         <div class="genis"><button class="ana" type="submit">Hesap ekle</button></div>
       </form>
       <div class="kaydirma" style="margin-top:14px">
-        <table><thead><tr><th>Kullanıcı adı</th><th>Ad</th><th>Rol</th><th>Şifre</th><th></th></tr></thead>
+        <table><thead><tr><th>Kullanıcı adı</th><th>Ad</th><th>Rol</th><th>E-posta</th><th>Şifre</th><th></th></tr></thead>
           <tbody id="hesap-tablo"></tbody></table>
       </div>
       <div class="alt-not">Tutulduğu dosya: <code id="hesap-dosya" style="overflow-wrap:anywhere"></code></div>
+      <div class="alt-not" id="eposta-durum"></div>
       <div class="alt-not">Şifreler geri okunamayan biçimde saklanır; yönetici dahil kimse göremez, yalnızca yenisini verebilir.</div>
     </section>
 
@@ -564,7 +566,8 @@ const ISLEM_YAZI = { giris: "Giriş", cikis: "Çıkış", sifre: "Şifresini de�
   "bariyer/ac": "Bariyeri açtı", "okuma/baslat": "Plaka okumayı başlattı", "okuma/durdur": "Plaka okumayı durdurdu",
   "okuma/kimlik_sil": "Kamera şifresini sildi", bakim: "Bakım çalıştırdı", arsiv_indir: "Arşiv indirdi",
   kayit_ol: "Kayıt oldu", "hesaplar/onayla": "Kaydı onayladı", "hesaplar/reddet": "Kaydı reddetti",
-  hesaplar: "Hesap ekledi", "hesaplar/sifre": "Başkasına yeni şifre verdi", "hesaplar/durum": "Hesap açtı/kapattı" };
+  hesaplar: "Hesap ekledi", "hesaplar/sifre": "Başkasına yeni şifre verdi", "hesaplar/durum": "Hesap açtı/kapattı",
+  "hesaplar/eposta": "E-posta değiştirdi", sifre_unuttum: "Şifre kodu istedi", sifre_yenile: "Kodla şifre yeniledi" };
 const SONUC_YAZI = { tamam: "Tamam", basladi: "Yarım kaldı", "hata 403": "İzin verilmedi", "hata 401": "Yanlış giriş", "hata 429": "Çok deneme" };
 let benim = "";
 async function hesapYenile() {
@@ -573,10 +576,14 @@ async function hesapYenile() {
   bekleyenGoster(bekleyen);
   $("#hesap-sayi").textContent = `(${onayli.length})`; $("#hesap-dosya").textContent = h.dosya;
   $("#hesap-tablo").replaceChildren(...onayli.map((k) => el("tr", {},
-    el("td", {}, k.kullanici), el("td", {}, k.ad || "-"), el("td", {}, ROL_YAZI[k.rol] + (k.aktif ? "" : " (kapalı)")), el("td", {}, "gizli"),
-    el("td", {}, k.kullanici === benim ? "siz" : el("div", { class: "dugme-satiri", style: "margin:0" },
+    el("td", {}, k.kullanici), el("td", {}, k.ad || "-"), el("td", {}, ROL_YAZI[k.rol] + (k.aktif ? "" : " (kapalı)")), el("td", {}, k.eposta || "-"), el("td", {}, "gizli"),
+    el("td", {}, el("div", { class: "dugme-satiri", style: "margin:0" },
+      el("button", { type: "button", onclick: () => epostaDegistir(k) }, "E-posta"), ...(k.kullanici === benim ? ["(siz)"] : [
       el("button", { type: "button", onclick: () => sifirlaAc(k.kullanici) }, "Yeni şifre"),
-      el("button", { type: "button", class: k.aktif ? "tehlike" : "", onclick: () => hesapDurum(k) }, k.aktif ? "Kapat" : "Aç"))))));
+      el("button", { type: "button", class: k.aktif ? "tehlike" : "", onclick: () => hesapDurum(k) }, k.aktif ? "Kapat" : "Aç")]))))));
+  const e = h.eposta, d = $("#eposta-durum");
+  d.textContent = !e.kurulu ? "E-posta bildirimi: kurulu değil." : `E-posta bildirimi: ${e.hata ? "çalışmıyor – " + e.hata : "açık"}. Bekleyen: ${e.bekleyen}`;
+  d.style.color = !e.kurulu || e.hata ? "var(--kirmizi)" : "var(--yesil)";
 }
 let bekleyenSon = "";
 function bekleyenGoster(liste) {
@@ -587,7 +594,7 @@ function bekleyenGoster(liste) {
   $("#bekleyen-tablo").replaceChildren(...liste.map((k) => {
     const rol = el("select", { style: "font:inherit;padding:5px", "aria-label": "Rol" },
       ...["sakin", "gorevli", "yonetici"].map((r) => el("option", { value: r }, ROL_YAZI[r])));
-    return el("tr", {}, el("td", {}, k.ad), el("td", {}, k.daire_notu), el("td", {}, k.kullanici), el("td", {}, k.eklenme), el("td", {}, rol),
+    return el("tr", {}, el("td", {}, k.ad), el("td", {}, k.daire_notu), el("td", {}, k.kullanici), el("td", {}, k.eposta || "-"), el("td", {}, k.eklenme), el("td", {}, rol),
       el("td", {}, el("div", { class: "dugme-satiri", style: "margin:0" },
         el("button", { type: "button", class: "ana", onclick: () => onayla(k, rol.value) }, "Onayla"),
         el("button", { type: "button", class: "tehlike", onclick: () => reddet(k) }, "Reddet"))));
@@ -615,6 +622,10 @@ function hesapDurum(k) {
   if (k.aktif && !confirm(`${k.kullanici} hesabı kapatılsın mı? Bu kişi artık giremez.`)) return;
   hesapIslem("/api/hesaplar/durum", { hedef: k.kullanici, aktif: !k.aktif }, k.aktif ? "Hesap kapatıldı" : "Hesap açıldı");
 }
+function epostaDegistir(k) {
+  const eposta = prompt(`${k.kullanici} için e-posta (silmek için boş bırakın)`, k.eposta);
+  if (eposta !== null) hesapIslem("/api/hesaplar/eposta", { hedef: k.kullanici, eposta }, "E-posta kaydedildi");
+}
 let sifirlanan = "";
 function sifirlaAc(kim) {
   sifirlanan = kim; $("#sifirla-form").reset(); $("#sifirla-hata").textContent = "";
@@ -631,7 +642,7 @@ $("#sifirla-form").addEventListener("submit", async (ev) => {
 $("#hesap-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const f = ev.target, e = f.elements;
-  if (await hesapIslem("/api/hesaplar", { hedef: e.hedef.value, ad: e.ad.value, rol: e.rol.value, sifre: e.sifre.value }, "Hesap eklendi")) f.reset();
+  if (await hesapIslem("/api/hesaplar", { hedef: e.hedef.value, ad: e.ad.value, rol: e.rol.value, eposta: e.eposta.value, sifre: e.sifre.value }, "Hesap eklendi")) f.reset();
 });
 api("/api/ben").then((b) => { benim = b.kullanici; $("#ben").textContent = b.ad || b.kullanici; return hesapYenile(); }).catch(() => {});
 islemYenile().catch(() => {});

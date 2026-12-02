@@ -92,7 +92,7 @@ def test_girissiz_yalnizca_giris_sayfasi():
 
 def test_ilk_kurulum_giris_cikis():
     taban, p, s, r = kur(girisli=False)
-    assert iste(taban, "/api/giris")[1] == {"kurulum": True, "kisi": None}
+    assert iste(taban, "/api/giris")[1] == {"kurulum": True, "kisi": None, "eposta": False}
     assert iste(taban, "/api/ilk_kurulum", {"kullanici": "mehmet", "sifre": "kisa"})[0] == 400
     # baska bir alan adi 127.0.0.1'e yonlendirilmis olsa bile kurulum yapilamaz
     assert ham(taban, "/api/ilk_kurulum", {"kullanici": "kotu", "sifre": SIFRE},
@@ -334,6 +334,170 @@ def test_https():
     assert ham(adres, "/api/okuma", None, {"X-Yerel-Anahtar": p.yerel_anahtar}, ctx)[0] == 401
     assert ham(adres, "/api/ilk_kurulum", {"kullanici": "baska", "sifre": SIFRE}, None, ctx)[0] == 403
     ag.shutdown(); kapat(s, r)
+
+
+def posta_kur(p):
+    """Sahte e-posta sunucusu: gidenler listeye yazilir."""
+    giden = []
+    p.postaci.kurulu_mu = lambda: True
+    P.credentials.kaydet("site@example.com", "sahte", p.postaci.kimlik_dosyasi)
+    p.postaci.gonderici = lambda kimlik, kime, konu, metin: giden.append((kime, konu, metin))
+    return giden
+
+
+def test_eposta_kayit_bildirimleri():
+    taban, p, s, r = kur()
+    giden = posta_kur(p)
+    assert iste(taban, "/api/hesaplar/eposta", {"hedef": "yonetici", "eposta": "Y@example.com"})[0] == 200
+    k = {"kullanici": "ayse", "sifre": SIFRE, "ad": "http://kotu.example", "daire": "1", "eposta": "ayse@example.com"}
+    for kotu in ("a@b", "a@b.c\nBcc: x@y.z", "a@b.c,d@e.f", "x" * 130 + "@a.b"):
+        assert iste(taban, "/api/kayit_ol", {**k, "eposta": kotu}, oturum=None)[0] == 400, kotu
+    for ad in ("ayse", "veli"):
+        assert iste(taban, "/api/kayit_ol", {**k, "kullanici": ad, "eposta": ad + "@example.com"}, oturum=None)[0] == 200
+    assert iste(taban, "/api/hesaplar/onayla", {"hedef": "ayse", "rol": "sakin"})[0] == 200
+    assert iste(taban, "/api/hesaplar/reddet", {"hedef": "veli"})[0] == 200
+    assert p.postaci.gonder_bekleyenleri() == 4 and p.postaci.gonder_bekleyenleri() == 0
+    assert [g[0] for g in giden] == ["y@example.com", "y@example.com", "ayse@example.com", "veli@example.com"]
+    assert "onaylandı" in giden[2][1] and "reddedildi" in giden[3][1]
+    assert not any("kotu" in g[2] or SIFRE in g[2] for g in giden)
+    kapat(s, r)
+
+
+def test_eposta_kurulu_degilken():
+    taban, p, s, r = kur()
+    assert iste(taban, "/api/giris", oturum=None)[1]["eposta"] is False
+    assert iste(taban, "/api/sifre_unuttum", {"kullanici": "yonetici"}, oturum=None)[0] == 400
+    k = {"kullanici": "ayse", "sifre": SIFRE, "ad": "A", "daire": "1", "eposta": "a@example.com"}
+    assert iste(taban, "/api/kayit_ol", k, oturum=None)[0] == 200
+    assert iste(taban, "/api/hesaplar/onayla", {"hedef": "ayse", "rol": "sakin"})[0] == 200
+    assert p.postaci.bilgi()["bekleyen"] == 0
+    kapat(s, r)
+
+
+def test_kodla_sifre_yenileme():
+    taban, p, s, r = kur()
+    giden = posta_kur(p)
+    p.hesaplar.ekle("ayse", SIFRE, auth.SAKIN, eposta="a@example.com")
+    p.hesaplar.eposta_degistir("yonetici", "y@example.com")
+    p.hesaplar.ekle("postasiz", SIFRE, auth.SAKIN)
+    oturum = p.hesaplar.giris("ayse", SIFRE, "x")[0]
+    cevaplar = {str(iste(taban, "/api/sifre_unuttum", {"kullanici": k}, oturum=None)) for k in ("ayse", "yonetici", "postasiz", "hicyok")}
+    assert len(cevaplar) == 1, "cevap hesabin varligini belli ediyor"
+    p.postaci.gonder_bekleyenleri()
+    assert [g[0] for g in giden] == ["a@example.com"], "yonetici sifresi e-postayla yenilenmez"
+    kod = re.search(r"\d{8}", giden[0][2])[0]
+    yeni = {"kullanici": "ayse", "kod": kod, "sifre": "Yepyeni-999"}
+    assert iste(taban, "/api/sifre_yenile", {**yeni, "sifre": "kisa"}, oturum=None)[0] == 400
+    assert iste(taban, "/api/sifre_yenile", {**yeni, "kod": "x"}, oturum=None)[0] == 400
+    assert iste(taban, "/api/sifre_yenile", {**yeni, "kullanici": "yonetici"}, oturum=None)[0] == 400
+    assert iste(taban, "/api/sifre_yenile", yeni, oturum=None)[0] == 200
+    assert p.hesaplar.oturum(oturum) is None and p.hesaplar.giris("ayse", "Yepyeni-999", "x") and not p.hesaplar.giris("ayse", SIFRE, "x")
+    assert iste(taban, "/api/sifre_yenile", yeni, oturum=None)[0] == 400, "kod ikinci kez kullanildi"
+    p.postaci.gonder_bekleyenleri()
+    assert "değişti" in giden[-1][1]
+    kapat(s, r)
+
+
+def test_kod_deneme_siniri_ve_suresi():
+    taban, p, s, r = kur()
+    giden = posta_kur(p)
+    p.hesaplar.ekle("ayse", SIFRE, auth.SAKIN, eposta="a@example.com")
+
+    def kod_al():
+        p.hesaplar.kod_gonder("ayse", "ip")
+        p.postaci.gonder_bekleyenleri()
+        return re.search(r"\d{8}", giden[-1][2])[0]
+
+    def dene(kod, ip):
+        try:
+            p.hesaplar.kodla_yenile("ayse", kod, "Yepyeni-999", ip)
+            return True
+        except ValueError:
+            return False
+    kod = kod_al()
+    assert not any(dene("yanlis", f"ip{i}") for i in range(5)) and not dene(kod, "ip9"), "5 yanlistan sonra dogru kod da gecmez"
+    kod = kod_al()
+    with sqlite3.connect(p.liste.yol) as b:
+        b.execute("UPDATE sifre_kodlari SET bitis = 1")
+    assert not dene(kod, "ip10")
+    kod = kod_al()
+    p.hesaplar.eposta_degistir("ayse", "yeni@example.com")
+    assert not dene(kod, "ip11"), "eski adrese giden kod gecmemeli"
+    kod = kod_al()
+    p.hesaplar.durum_degistir(1, "ayse", False)
+    assert not dene(kod, "ip12"), "kapali hesap yenilenemez"
+    kod_al_hata = 0
+    for i in range(3):
+        try:
+            p.hesaplar.kod_gonder("ayse", f"baska{i}")
+        except auth.CokDeneme:
+            kod_al_hata += 1
+    assert kod_al_hata == 2, "hesap basina 5 kod"
+    kapat(s, r)
+
+
+def test_yanlis_sifre_uyarisi_saatte_bir():
+    taban, p, s, r = kur()
+    giden = posta_kur(p)
+    p.hesaplar.ekle("ayse", SIFRE, auth.SAKIN, eposta="a@example.com")
+    p.hesaplar.eposta_degistir("yonetici", "y@example.com")
+    for i in range(4):
+        iste(taban, "/api/giris", {"kullanici": "ayse", "sifre": "x"}, oturum=None)
+    p.postaci.gonder_bekleyenleri()
+    assert not giden, "her yanlista e-posta gitmemeli"
+    iste(taban, "/api/giris", {"kullanici": "ayse", "sifre": "x"}, oturum=None)
+    p.hesaplar.kilit_uyarisi("ayse", "ip")
+    p.hesaplar.kilit_uyarisi("hicyok", "ip")
+    p.postaci.gonder_bekleyenleri()
+    assert sorted(g[0] for g in giden) == ["a@example.com", "y@example.com"]
+    kapat(s, r)
+
+
+def test_internet_kesilince_kuyrukta_bekler():
+    import smtplib
+    taban, p, s, r = kur()
+    giden = posta_kur(p)
+    calisan = p.postaci.gonderici
+
+    def ekle(kime):
+        with P.mailer.database.baglan(p.liste.yol, yaz=True) as b:
+            P.mailer.kuyruga(b, kime, "k", "m")
+
+    def kopuk(*a):
+        raise OSError("ag yok")
+
+    def red(kimlik, kime, *a):
+        if kime == "yok@example.com":
+            raise smtplib.SMTPRecipientsRefused({kime: (550, b"yok")})
+        calisan(kimlik, kime, *a)
+    ekle("a@example.com")
+    p.postaci.gonderici = kopuk
+    assert p.postaci.gonder_bekleyenleri() == 0 and p.postaci.bilgi()["bekleyen"] == 1 and p.postaci.son_hata
+    p.postaci.gonderici = red
+    assert p.postaci.gonder_bekleyenleri() == 0, "hemen yeniden denenmez"
+    with sqlite3.connect(p.liste.yol) as b:
+        b.execute("UPDATE postalar SET sonraki = 0")
+    ekle("yok@example.com"); ekle("b@example.com")
+    assert p.postaci.gonder_bekleyenleri() == 2 and p.postaci.bilgi()["bekleyen"] == 0
+    assert [g[0] for g in giden] == ["a@example.com", "b@example.com"] and not p.postaci.son_hata
+    kapat(s, r)
+
+
+def test_eposta_kurulum_ekrani():
+    import smtplib
+    dosya = os.path.join(tempfile.mkdtemp(), "k.bin")
+
+    def red(*a):
+        raise smtplib.SMTPAuthenticationError(535, b"hayir")
+    try:
+        P.mailer.kurulum_ekrani(dosya, lambda m: "a@gmail.com", lambda m: "abcd efgh", red)
+        assert False
+    except ValueError as e:
+        assert "Gmail" in str(e) and not os.path.exists(dosya)
+    P.mailer.kurulum_ekrani(dosya, lambda m: "a@gmail.com", lambda m: "abcd efgh", lambda *a: None)
+    assert P.credentials.yukle(dosya) == ("a@gmail.com", "abcdefgh")
+    with open(dosya, "rb") as f:
+        assert b"abcdefgh" not in f.read()
 
 
 if __name__ == "__main__":

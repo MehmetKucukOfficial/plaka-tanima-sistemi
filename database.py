@@ -70,6 +70,26 @@ SEMALAR = [
     ALTER TABLE kisiler ADD COLUMN onay INTEGER NOT NULL DEFAULT 1;
     ALTER TABLE kisiler ADD COLUMN daire_notu TEXT NOT NULL DEFAULT '';
     """,
+    # 4: e-posta bildirimi. postalar = gonderilecekler kuyrugu, sifre_kodlari = tek kullanimlik sifre yenileme kodu
+    """
+    ALTER TABLE kisiler ADD COLUMN eposta TEXT NOT NULL DEFAULT '';
+    ALTER TABLE kisiler ADD COLUMN son_uyari REAL NOT NULL DEFAULT 0;
+    CREATE TABLE sifre_kodlari (
+        kisi_id INTEGER PRIMARY KEY REFERENCES kisiler(id) ON DELETE CASCADE,
+        ozet TEXT NOT NULL,
+        bitis REAL NOT NULL,
+        deneme INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE postalar (
+        id INTEGER PRIMARY KEY,
+        kime TEXT NOT NULL,
+        konu TEXT NOT NULL,
+        metin TEXT NOT NULL,
+        son REAL NOT NULL,
+        sonraki REAL NOT NULL,
+        deneme INTEGER NOT NULL DEFAULT 0
+    );
+    """,
 ]
 
 

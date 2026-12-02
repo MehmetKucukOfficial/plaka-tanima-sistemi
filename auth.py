@@ -17,6 +17,7 @@ import time
 from datetime import datetime, timedelta
 
 import database
+import mailer
 
 YONETICI, GOREVLI, SAKIN = "yonetici", "gorevli", "sakin"
 YEREL = "yerel"  # baslat/durdur betikleri (data/yerel_anahtar.txt dosyasini okuyabilen)
@@ -30,6 +31,8 @@ YETKILER = {
     ("GET", "/api/giris"): {HERKES},
     ("POST", "/api/giris"): {HERKES},
     ("POST", "/api/kayit_ol"): {HERKES},  # hesap yonetici onaylayana kadar hicbir yere giremez
+    ("POST", "/api/sifre_unuttum"): {HERKES},  # cevap hesap olsa da olmasa da ayni
+    ("POST", "/api/sifre_yenile"): {HERKES},
     ("POST", "/api/ilk_kurulum"): {HERKES},  # yalnizca bu bilgisayardan ve hic yonetici yokken
     ("GET", "/api/ben"): GIRISLI,
     ("POST", "/api/cikis"): GIRISLI,
@@ -54,6 +57,7 @@ YETKILER = {
     ("GET", "/api/hesaplar"): {YONETICI},
     ("POST", "/api/hesaplar"): {YONETICI},
     ("POST", "/api/hesaplar/sifre"): {YONETICI},
+    ("POST", "/api/hesaplar/eposta"): {YONETICI},
     ("POST", "/api/hesaplar/durum"): {YONETICI},
     ("POST", "/api/hesaplar/onayla"): {YONETICI},
     ("POST", "/api/hesaplar/reddet"): {YONETICI},
@@ -149,8 +153,15 @@ class Hesaplar:
     EN_COK_BEKLEYEN = 100
     SURE = {YONETICI: 12 * 3600, GOREVLI: 12 * 3600, SAKIN: 30 * 86400}
 
-    def __init__(self, yol: str):
+    KOD_SURE = 15 * 60
+    UYARI_ARASI = 3600  # bir kisiye en cok bu araliklarla "yanlis sifre" uyarisi gider
+
+    def __init__(self, yol: str, posta_acik=lambda: False):
         self.yol = yol
+        self.posta_acik = posta_acik
+        self._kod_ip_sayaci = DenemeSayaci(10, bekleme=600)
+        self._kod_kisi_sayaci = DenemeSayaci(5, bekleme=3600)
+        self._yenile_sayaci = DenemeSayaci(10, bekleme=600)
         self._kisi_sayaci = DenemeSayaci(5)  # ayni adresten ayni hesaba
         self._ip_sayaci = DenemeSayaci(20)   # ayni adresten tum hesaplara
         self._kayit_sayaci = DenemeSayaci(10, bekleme=600)
@@ -159,7 +170,8 @@ class Hesaplar:
         with database.baglan(self.yol) as b:
             return b.execute("SELECT 1 FROM kisiler WHERE rol = 'yonetici'").fetchone() is not None
 
-    def ekle(self, kullanici, sifre, rol: str, ad="", yalniz_ilk: bool = False) -> int:
+    def ekle(self, kullanici, sifre, rol: str, ad="", yalniz_ilk: bool = False, eposta="") -> int:
+        eposta = mailer.adres_denetle(eposta)
         kullanici = _kullanici_denetle(kullanici)
         _sifre_denetle(sifre)
         if rol not in GIRISLI:
@@ -170,8 +182,8 @@ class Hesaplar:
                 raise ValueError("Yönetici hesabı zaten var")
             if b.execute("SELECT 1 FROM kisiler WHERE kullanici = ?", (kullanici,)).fetchone():
                 raise ValueError("Bu kullanıcı adı zaten var")
-            return b.execute("INSERT INTO kisiler (kullanici, ad, rol, sifre, eklenme) VALUES (?,?,?,?,?)",
-                             (kullanici, str(ad).strip()[:80], rol, ozet, database.simdi())).lastrowid
+            return b.execute("INSERT INTO kisiler (kullanici, ad, rol, sifre, eklenme, eposta) VALUES (?,?,?,?,?,?)",
+                             (kullanici, str(ad).strip()[:80], rol, ozet, database.simdi(), eposta)).lastrowid
 
     def giris(self, kullanici, sifre, ip: str):
         """Dogruysa (oturum anahtari, kisi); degilse None. Cok denemede CokDeneme."""
@@ -205,12 +217,13 @@ class Hesaplar:
 
     def listele(self) -> list[dict]:
         with database.baglan(self.yol) as b:
-            return [dict(s) for s in b.execute("SELECT id, kullanici, ad, rol, aktif, onay, daire_notu, eklenme FROM kisiler ORDER BY id")]
+            return [dict(s) for s in b.execute("SELECT id, kullanici, ad, rol, aktif, onay, daire_notu, eposta, eklenme FROM kisiler ORDER BY id")]
 
-    def kayit_ol(self, kullanici, sifre, ad, daire, ip: str):
+    def kayit_ol(self, kullanici, sifre, ad, daire, ip: str, eposta=""):
         """Onay bekleyen sakin hesabi acar; rolu yonetici onaylarken belirler."""
         kullanici = _kullanici_denetle(kullanici)
         _sifre_denetle(sifre)
+        eposta = mailer.adres_denetle(eposta)
         ad = ad.strip()[:80] if isinstance(ad, str) else ""
         daire = daire.strip()[:40] if isinstance(daire, str) else ""
         if not ad or not daire:
@@ -224,8 +237,11 @@ class Hesaplar:
                 raise ValueError("Bu kullanıcı adı alınmış, başka bir ad seçin")
             if b.execute("SELECT COUNT(*) FROM kisiler WHERE onay = 0").fetchone()[0] >= self.EN_COK_BEKLEYEN:
                 raise ValueError("Çok fazla bekleyen kayıt var; yöneticinize haber verin")
-            b.execute("INSERT INTO kisiler (kullanici, ad, rol, sifre, aktif, onay, daire_notu, eklenme) VALUES (?,?,?,?,0,0,?,?)",
-                      (kullanici, ad, SAKIN, ozet, daire, database.simdi()))
+            b.execute("INSERT INTO kisiler (kullanici, ad, rol, sifre, aktif, onay, daire_notu, eklenme, eposta) VALUES (?,?,?,?,0,0,?,?,?)",
+                      (kullanici, ad, SAKIN, ozet, daire, database.simdi(), eposta))
+            if self.posta_acik():  # kisinin yazdigi metin e-postaya konmaz (zararli baglanti yazilabilir)
+                for y in b.execute("SELECT eposta FROM kisiler WHERE rol = 'yonetici' AND aktif = 1 AND onay = 1").fetchall():
+                    mailer.kuyruga(b, y[0], "Yeni kayıt", "Onay bekleyen yeni bir kayıt var. Panelde 'Onay bekleyenler' bölümüne bakın.")
 
     def onayla(self, kullanici, rol):
         if rol not in GIRISLI:
@@ -234,11 +250,83 @@ class Hesaplar:
             if not b.execute("UPDATE kisiler SET onay = 1, aktif = 1, rol = ? WHERE kullanici = ? AND onay = 0",
                              (rol, str(kullanici))).rowcount:
                 raise ValueError("Bekleyen böyle bir kayıt yok")
+            self._bildir(b, kullanici, "Kaydınız onaylandı", "Kaydınız onaylandı. Artık kullanıcı adınız ve şifrenizle girebilirsiniz.")
+
+    def _bildir(self, b, kullanici, konu: str, metin: str):
+        s = b.execute("SELECT eposta FROM kisiler WHERE kullanici = ?", (str(kullanici),)).fetchone()
+        if s and self.posta_acik():
+            mailer.kuyruga(b, s[0], konu, metin)
+
+    def eposta_degistir(self, kullanici, eposta):
+        eposta = mailer.adres_denetle(eposta)
+        with database.baglan(self.yol, yaz=True) as b:
+            s = b.execute("SELECT id FROM kisiler WHERE kullanici = ?", (str(kullanici),)).fetchone()
+            if not s:
+                raise ValueError("Böyle bir kullanıcı yok")
+            b.execute("UPDATE kisiler SET eposta = ? WHERE id = ?", (eposta, s[0]))
+            b.execute("DELETE FROM sifre_kodlari WHERE kisi_id = ?", (s[0],))  # eski adrese giden kod gecersiz
+
+    def kilit_uyarisi(self, kullanici, ip: str):
+        """Ust uste yanlis sifre: hesabin sahibine ve yoneticilere, kisi basina saatte en cok bir e-posta."""
+        k = kullanici.strip().lower()[:64] if isinstance(kullanici, str) else ""
+        if not self.posta_acik():
+            return
+        with database.baglan(self.yol, yaz=True) as b:
+            if not b.execute("SELECT 1 FROM kisiler WHERE kullanici = ? AND onay = 1 AND aktif = 1", (k,)).fetchone():
+                return
+            an = time.time()
+            for s in b.execute("SELECT id, eposta FROM kisiler WHERE (kullanici = ? OR rol = 'yonetici') AND onay = 1 AND aktif = 1 "
+                               "AND eposta <> '' AND son_uyari < ?", (k, an - self.UYARI_ARASI)).fetchall():
+                b.execute("UPDATE kisiler SET son_uyari = ? WHERE id = ?", (an, s["id"]))
+                mailer.kuyruga(b, s["eposta"], "Yanlış şifre denemesi",
+                               f"'{k}' hesabına üst üste yanlış şifreyle girilmeye çalışıldı ({database.simdi()}, cihaz {ip}).\n"
+                               "Siz denediyseniz bir şey yapmanız gerekmez. Değilse yöneticinize haber verin.")
+
+    # --- e-postayla sifre yenileme (yonetici haric: onun yolu bu bilgisayardaki sifirlama kisayolu) ---
+    _YENILENIR = "aktif = 1 AND onay = 1 AND rol <> 'yonetici' AND eposta <> ''"
+
+    def kod_gonder(self, kullanici, ip: str):
+        """Hesap olsa da olmasa da ayni sekilde doner."""
+        k = kullanici.strip().lower()[:64] if isinstance(kullanici, str) else ""
+        if not self.posta_acik():
+            raise ValueError("E-posta kurulu değil; yöneticinize başvurun")
+        self._kod_ip_sayaci.say(ip)
+        self._kod_kisi_sayaci.say(k)
+        kod = f"{secrets.randbelow(10 ** 8):08d}"
+        with database.baglan(self.yol, yaz=True) as b:
+            s = b.execute(f"SELECT id, eposta FROM kisiler WHERE kullanici = ? AND {self._YENILENIR}", (k,)).fetchone()
+            if s:
+                b.execute("INSERT OR REPLACE INTO sifre_kodlari VALUES (?,?,?,0)",
+                          (s["id"], self._ozet(f"{s['id']}:{kod}"), time.time() + self.KOD_SURE))
+                mailer.kuyruga(b, s["eposta"], "Şifre yenileme kodu",
+                               f"Kodunuz: {kod}\nKod 15 dakika geçerlidir ve bir kez kullanılır. Kimseyle paylaşmayın.\n"
+                               "Siz istemediyseniz bu e-postayı yok sayın; şifreniz değişmedi.", self.KOD_SURE)
+
+    def kodla_yenile(self, kullanici, kod, yeni, ip: str):
+        _sifre_denetle(yeni)
+        k = kullanici.strip().lower()[:64] if isinstance(kullanici, str) else ""
+        kod = re.sub(r"\s", "", kod) if isinstance(kod, str) else ""
+        self._yenile_sayaci.say(ip)
+        ozet = sifre_ozeti(yeni)  # uzun suren is her durumda yapilir: sure hesabin varligini belli etmesin
+        tamam = False
+        with database.baglan(self.yol, yaz=True) as b:  # icinde hata firlatilmaz: deneme sayisi geri alinmasin
+            s = b.execute(f"SELECT id, o.ozet, o.deneme FROM kisiler JOIN sifre_kodlari o ON o.kisi_id = id WHERE kullanici = ? "
+                          f"AND o.bitis > ? AND {self._YENILENIR}", (k, time.time())).fetchone()
+            if s and s["deneme"] < 5:
+                tamam = hmac.compare_digest(s["ozet"], self._ozet(f"{s['id']}:{kod}"))
+                b.execute("UPDATE sifre_kodlari SET deneme = deneme + 1 WHERE kisi_id = ?", (s["id"],))
+            if tamam:
+                self._sifre_kaydet(b, s["id"], ozet)
+                self._bildir(b, k, "Şifreniz değişti", "Şifreniz e-posta koduyla değiştirildi. Siz yapmadıysanız yöneticinize haber verin.")
+        if not tamam:
+            raise ValueError("Kod yanlış ya da süresi dolmuş. 5 yanlış denemeden sonra yeni kod isteyin.")
 
     def reddet(self, kullanici):
         with database.baglan(self.yol, yaz=True) as b:
-            if not b.execute("DELETE FROM kisiler WHERE kullanici = ? AND onay = 0", (str(kullanici),)).rowcount:
+            if not b.execute("SELECT 1 FROM kisiler WHERE kullanici = ? AND onay = 0", (str(kullanici),)).fetchone():
                 raise ValueError("Bekleyen böyle bir kayıt yok")
+            self._bildir(b, kullanici, "Kaydınız reddedildi", "Kaydınız reddedildi ve bilgileriniz silindi. Yanlışlık varsa yöneticinize başvurun.")
+            b.execute("DELETE FROM kisiler WHERE kullanici = ? AND onay = 0", (str(kullanici),))
 
     def eski_bekleyenleri_temizle(self, gun: int = 30) -> int:
         sinir = (datetime.now() - timedelta(days=gun)).strftime("%Y-%m-%d %H:%M:%S")
@@ -289,8 +377,13 @@ class Hesaplar:
     def _sifre_yaz(self, kisi_id: int, yeni: str, koru: str = ""):
         ozet = sifre_ozeti(yeni)
         with database.baglan(self.yol, yaz=True) as b:
-            b.execute("UPDATE kisiler SET sifre = ? WHERE id = ?", (ozet, kisi_id))
-            b.execute("DELETE FROM oturumlar WHERE kisi_id = ? AND ozet <> ?", (kisi_id, koru))
+            self._sifre_kaydet(b, kisi_id, ozet, koru)
+
+    @staticmethod
+    def _sifre_kaydet(b, kisi_id: int, ozet: str, koru: str = ""):
+        b.execute("UPDATE kisiler SET sifre = ? WHERE id = ?", (ozet, kisi_id))
+        b.execute("DELETE FROM oturumlar WHERE kisi_id = ? AND ozet <> ?", (kisi_id, koru))
+        b.execute("DELETE FROM sifre_kodlari WHERE kisi_id = ?", (kisi_id,))
 
     def sifre_sifirla(self, kullanici: str, yeni: str):
         _sifre_denetle(yeni)
