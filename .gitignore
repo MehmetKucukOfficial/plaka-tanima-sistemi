@@ -17,6 +17,9 @@ egitim_verisi/
 # Izinli plaka listesi (kisisel veri)
 izinli_plakalar.csv
 
+# Veritabani ve yedekler (kisisel veri)
+/data/
+
 # Kamera sifresi (DPAPI ile sifreli; yine de depoya girmez)
 kamera_kimlik.bin
 *.yaziliyor

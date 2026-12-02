@@ -51,7 +51,7 @@ and barrier outcome, manual gate override and service health.*
   suppress repeated logs of the same car.
 
 **Gate control**
-- Allow-list (`izinli_plakalar.csv`) with optional validity window; **exact match** only; hot-reloaded.
+- Allow-list (SQLite, `data/anpr.db`) with optional validity window; **exact match** only; changes apply immediately. If the database is unreadable the last known list is used; with no list, nobody is admitted.
 - Modbus TCP relay driver (no third-party dependency): non-blocking pulse, hard cap on pulse length,
   guaranteed release (`finally` + retries), relay released on shutdown.
 - Barrier opens once per tracked vehicle; late decisions (vehicle already gone) are logged, not actuated.
@@ -257,7 +257,7 @@ hosted detector against the local one.
 
 ## Testing
 
-89 hardware-free tests (fake Modbus TCP server, fake recognition process, temporary file system — the real
+100 hardware-free tests (fake Modbus TCP server, fake recognition process, temporary file system — the real
 allow-list, credentials and relay are never touched):
 
 ```powershell
@@ -275,6 +275,7 @@ foreach ($t in Get-ChildItem tests\test_*.py) { .\.venv\Scripts\python.exe $t.Fu
 | `test_service_manager.py` | 7 | supervision, restart back-off, auth-failure handling, credential masking, DPAPI |
 | `test_roboflow.py` | 5 | response parsing, header auth, key redaction (no network) |
 | `test_performance.py` | 13 | motion gate, vehicle sensor + fallback, viewer-aware MJPEG, metrics, ROI parsing |
+| `test_database.py` | 11 | schema, one-time CSV migration, concurrent start-up, corrupt/missing database, plate history |
 | `test_retention.py` | 8 | tiered archiving, idempotency, crash recovery, late rows, retention, concurrent writers, archive download |
 
 ## Project structure
@@ -302,7 +303,7 @@ foreach ($t in Get-ChildItem tests\test_*.py) { .\.venv\Scripts\python.exe $t.Fu
 └── docs/                 # feasibility plan (TR), Turkish manual, images
 ```
 
-Runtime data (git-ignored): `kayitlar/` (pass log + crops), `izinli_plakalar.csv`, `kamera_kimlik.bin`,
+Runtime data (git-ignored): `kayitlar/` (pass log + crops), `data/` (database + migration backup), `kamera_kimlik.bin`,
 `onizleme/`, `degerlendirme/`, `veri/`, `egitim_verisi/`.
 
 ## Security & privacy

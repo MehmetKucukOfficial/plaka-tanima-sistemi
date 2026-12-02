@@ -20,6 +20,7 @@ import hmac
 import json
 import os
 import socket
+import sqlite3
 import threading
 import time
 import urllib.request
@@ -41,7 +42,8 @@ KAYIT_KLASORU = os.path.join(KLASOR, "kayitlar")
 CSV_DOSYASI = os.path.join(KAYIT_KLASORU, "gecisler.csv")
 ONIZLEME = os.path.join(KLASOR, "onizleme", "son_kare.jpg")
 SAYFA = os.path.join(KLASOR, "static", "index.html")
-IZINLI_DOSYASI = os.path.join(KLASOR, "izinli_plakalar.csv")
+IZINLI_DOSYASI = os.path.join(KLASOR, "data", "anpr.db")
+IZINLI_CSV = os.path.join(KLASOR, "izinli_plakalar.csv")  # eski dosya: varsa bir kez veritabanina tasinir
 BAKIM_ARALIGI_SN = 6 * 3600  # arsivleme/saklama bakimi (bkz. retention.py)
 CANLI_URL ="http://127.0.0.1:8081/canli.mjpg"  # anpr_service.py'nin canli yayini
 KAMERA_IP, ROLE_IP, BARIYER_KANAL, BARIYER_DARBE_MS = "192.168.1.211", "192.168.1.200", 1, 1000
@@ -54,7 +56,7 @@ class Panel:
                  canli_url=CANLI_URL, yonetici=None, kimlik_dosyasi=credentials.DOSYA):
         # 'is None' kontrolu sart: bos bir IzinliListe len()==0 oldugu icin 'or' ile yanlislikla
         # gercek dosyaya dusulur (testler gercek listeyi degistirmisti).
-        self.liste = liste if liste is not None else IzinliListe(IZINLI_DOSYASI)
+        self.liste = liste if liste is not None else IzinliListe(IZINLI_DOSYASI, IZINLI_CSV)
         self.role = role if role is not None else RoleKarti(ROLE_IP)
         self.kayit_klasoru = kayit_klasoru
         self.csv = os.path.join(kayit_klasoru, "gecisler.csv")
@@ -109,6 +111,7 @@ class Panel:
         with self._bakim_kilidi:
             try:
                 r = retention.bakim(self.kayit_klasoru)
+                self.liste.eski_silinenleri_temizle(retention.SAKLAMA_GUN)
                 self.son_bakim = {k: v for k, v in r.items()}
             except Exception as e:  # bakim hatasi paneli durdurmasin
                 self.son_bakim = {"zaman": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "hata": str(e)}
@@ -339,8 +342,8 @@ def isleyici_sinifi(panel: Panel):
                     if not ok:
                         return self._json({"hata": f"role karti cevap vermedi: {panel.role.son_hata}"}, 502)
                     return self._json({"tamam": True})
-            except PermissionError:
-                return self._json({"hata": "Liste dosyasi baska bir programda (Excel?) acik; kapatip tekrar deneyin"}, 409)
+            except sqlite3.Error as e:
+                return self._json({"hata": f"Veritabanina yazilamadi: {e}"}, 500)
             except (ValueError, json.JSONDecodeError) as e:
                 return self._json({"hata": str(e)}, 400)
             return self._json({"hata": "bulunamadi"}, 404)

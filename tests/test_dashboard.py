@@ -31,7 +31,7 @@ def kur(sifre=""):
     with open(os.path.join(kayit, "35BPT630_2026-12-01_10-00-00.jpg"), "wb") as f:
         f.write(b"\xff\xd8\xffsahte-jpg")
     role_sunucu, role = sahte_kart()
-    p = P.Panel(IzinliListe(os.path.join(d, "izinli.csv")), role, kayit, os.path.join(d, "yok.jpg"), sifre)
+    p = P.Panel(IzinliListe(os.path.join(d, "izinli.db")), role, kayit, os.path.join(d, "yok.jpg"), sifre)
     sunucu = P.sunucu_kur(p, "127.0.0.1", 0)
     threading.Thread(target=sunucu.serve_forever, daemon=True).start()
     taban = f"http://127.0.0.1:{sunucu.server_address[1]}"

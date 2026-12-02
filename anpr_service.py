@@ -55,7 +55,8 @@ CANLI_YAYIN_FPS = 10
 ROLE_IP = "192.168.1.200"
 BARIYER_KANAL = 1
 BARIYER_DARBE_MS = 1000
-IZINLI_DOSYASI = os.path.join(KLASOR, "izinli_plakalar.csv")
+IZINLI_DOSYASI = os.path.join(KLASOR, "data", "anpr.db")
+IZINLI_CSV = os.path.join(KLASOR, "izinli_plakalar.csv")  # eski dosya: varsa bir kez veritabanina tasinir
 
 # Islem kapisi (Asama 1): plaka arama yalnizca hareket/arac varken
 HAREKET_KAPISI = True        # False: eskisi gibi surekli ara
@@ -612,7 +613,7 @@ def son_kayitlari_yukle(takipci: Takipci):
 
 def bariyer_kur(aktif: bool = True):
     """Izinli listeyi ve role kartini hazirlar; durumu ekrana yazar."""
-    liste = IzinliListe(IZINLI_DOSYASI)
+    liste = IzinliListe(IZINLI_DOSYASI, IZINLI_CSV)
     role = RoleKarti(ROLE_IP)
     if not aktif:
         print(f"Bariyer: TEST MODU (role tetiklenmez). Izinli plaka: {len(liste)}")
@@ -623,8 +624,7 @@ def bariyer_kur(aktif: bool = True):
         print(f"UYARI: role kartina ({ROLE_IP}) ulasilamadi: {role.son_hata}. Plaka okuma devam eder; "
               "bariyer acilamazsa kayda HATA yazilir.")
     if not len(liste):
-        print(f"  Not: izinli liste bos. Plakalari {os.path.basename(IZINLI_DOSYASI)} dosyasina ekleyin "
-              "(Excel'de acilir; program calisirken degisiklik otomatik okunur).")
+        print("  Not: izinli liste bos. Plakalari yonetim panelinden ekleyin.")
     return Bariyer(role, liste, BARIYER_KANAL, BARIYER_DARBE_MS, aktif=True)
 
 
