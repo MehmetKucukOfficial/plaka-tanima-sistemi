@@ -108,12 +108,8 @@ async function gonder(yol, govde) {
 fetch("/api/giris").then((c) => c.json()).then((d) => {
   eposta = d.eposta;
   if (d.hata) throw new Error(d.hata);
-  if (d.kisi && d.kisi.rol !== "sakin") return location.reload();
-  if (d.kisi) {
-    $("#baslik").textContent = "Merhaba " + (d.kisi.ad || d.kisi.kullanici);
-    $("#aciklama").textContent = "Giriş yaptınız. Ekranınız henüz hazırlanıyor.";
-    $("#form").hidden = true; $("#cikis").hidden = false;
-  } else if (d.kurulum) { kurulum = true; goster("kurulum"); }
+  if (d.kisi) return location.reload();
+  if (d.kurulum) { kurulum = true; goster("kurulum"); }
   else { adres(); addEventListener("hashchange", adres); }
 }).catch(() => { $("#hata").textContent = "Panele ulaşılamadı"; });
 $("#form").addEventListener("submit", async (ev) => {

@@ -41,11 +41,18 @@ YETKILER = {
     ("POST", "/api/cikis"): GIRISLI,
     ("POST", "/api/sifre"): GIRISLI,
     ("GET", "/api/durum"): {YONETICI, GOREVLI},
-    ("GET", "/api/gecisler"): {YONETICI, GOREVLI},  # gorevli: son 24 saat
-    ("GET", "/kayit/"): {YONETICI, GOREVLI},  # gorevli: son 24 saat
+    ("GET", "/api/gecisler"): GIRISLI,  # gorevli: son 24 saat, sakin: kendi araclari
+    ("GET", "/kayit/"): GIRISLI,  # gorevli: son 24 saat, sakin: kendi araclari
     ("GET", "/onizleme.jpg"): {YONETICI, GOREVLI},
     ("GET", "/canli.mjpg"): {YONETICI, GOREVLI},
-    ("POST", "/api/bariyer/ac"): {YONETICI, GOREVLI},  # sakin: gunluk sinirlarla birlikte 4. asamada
+    ("POST", "/api/bariyer/ac"): GIRISLI,  # sakin: sinirli (requests_store.SakinKapisi)
+    ("GET", "/api/sakin"): {SAKIN},
+    ("POST", "/api/sakin/istek"): {SAKIN},
+    ("POST", "/api/sakin/iptal"): {SAKIN},
+    ("GET", "/api/misafirler"): {YONETICI, GOREVLI},
+    ("GET", "/api/istekler"): {YONETICI},
+    ("POST", "/api/istekler/onayla"): {YONETICI},
+    ("POST", "/api/istekler/reddet"): {YONETICI},
     ("GET", "/api/izinli"): {YONETICI},
     ("POST", "/api/izinli"): {YONETICI},
     ("POST", "/api/izinli/sil"): {YONETICI},
@@ -399,7 +406,7 @@ class Hesaplar:
         if not anahtar:
             return None
         with database.baglan(self.yol) as b:
-            s = b.execute("SELECT k.id, k.kullanici, k.ad, k.rol, k.daire_id, k.kurtarma <> '' AS kurtarma FROM oturumlar o JOIN kisiler k ON k.id = o.kisi_id "
+            s = b.execute("SELECT k.id, k.kullanici, k.ad, k.rol, k.daire_id, k.daire_zamani, k.kurtarma <> '' AS kurtarma FROM oturumlar o JOIN kisiler k ON k.id = o.kisi_id "
                           "WHERE o.ozet = ? AND o.bitis > ? AND k.aktif = 1 AND k.onay = 1", (self._ozet(anahtar), time.time())).fetchone()
         return dict(s) if s else None
 
