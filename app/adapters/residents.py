@@ -1,7 +1,7 @@
 """Daireler ve kisilerin dairesi. (Arac ve misafir istekleri: requests_store.py)"""
 from __future__ import annotations
 
-import database
+from app.adapters import database
 
 
 def _ad_denetle(ad) -> str:

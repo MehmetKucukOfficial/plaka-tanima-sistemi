@@ -27,9 +27,9 @@ import re
 import cv2
 import numpy as np
 
-from plate_rules import temizle, tr_bicimle
+from app.domain.plate_rules import temizle, tr_bicimle
 
-KLASOR = os.path.dirname(os.path.abspath(__file__))
+from app.paths import KLASOR
 UZANTILAR = (".jpg", ".jpeg", ".png", ".bmp")
 KARAKTERLER = set("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ")
 PLAKA_ADLARI = ("plate", "plaka", "license", "licence", "number", "lp", "car_plate")
@@ -134,7 +134,7 @@ def main():
     alpr = None
     if mod == "plaka" and not a.on_etiket_yok:
         logging.disable(logging.INFO)
-        import anpr_service as p
+        from app.edge import anpr_service as p
         alpr = p.alpr_olustur()
 
     satirlar, sayac = [], {"resim": 0, "plaka": 0, "bos": 0}

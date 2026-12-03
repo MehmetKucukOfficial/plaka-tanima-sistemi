@@ -13,11 +13,11 @@ import threading
 import time
 import urllib.error
 
-import cloud
-import credentials
-import dashboard
-import door_sync
-from allowlist import IzinliListe
+from app.web import cloud
+from app.adapters import credentials
+from app.web import dashboard
+from app.adapters import door_sync
+from app.adapters.allowlist import IzinliListe
 
 FOTO = "34ABC123_2026-12-01_10-00-00.jpg"
 

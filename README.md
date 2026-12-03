@@ -260,10 +260,10 @@ appended as a new part, never dropped). The dashboard warns when free disk space
 
 ```powershell
 # 1) pre-label: writes <dir>\etiketler.csv with the model's guesses (low-confidence rows first)
-.\.venv\Scripts\python.exe labeling.py test_resimleri
+.\.venv\Scripts\python.exe -m tools.labeling test_resimleri
 # 2) verify every row in Excel, set durum = OK (unverified rows trigger a warning: self-comparison inflates scores)
 # 3) score
-.\.venv\Scripts\python.exe evaluate.py test_resimleri --hatalari-kaydet
+.\.venv\Scripts\python.exe -m tools.evaluate test_resimleri --hatalari-kaydet
 ```
 
 Alternatively name files after the plate (`34ABC123.jpg`). Roboflow datasets (YOLOv8 export) can be
@@ -298,27 +298,14 @@ foreach ($t in Get-ChildItem tests\test_*.py) { .\.venv\Scripts\python.exe $t.Fu
 ## Project structure
 
 ```
-├── anpr_service.py          # recognition service (entry point / CLI)
-├── tracker.py              # tracker + voting
-├── plate_rules.py         # plate rules, TR/foreign classification
-├── live_stream.py        # MJPEG live stream
-├── relay.py               # Modbus TCP relay driver
-├── allowlist.py             # allow-list
-├── gate.py            # gate policy
-├── dashboard.py              # web dashboard (API)
-├── static/index.html      # web dashboard (UI, administrator)
-├── static/login.html      # sign-in and first-run setup
-├── auth.py                # accounts, sessions, permission table
-├── audit.py               # audit log
-├── tls.py                 # local HTTPS certificate
-├── service_manager.py     # service supervisor
-├── credentials.py             # DPAPI credential store
-├── camera_config.py        # ONVIF imaging tuning
-├── evaluate.py        # accuracy evaluation
-├── labeling.py           # semi-automatic labeling
-├── prepare_dataset.py       # Roboflow → OCR dataset
-├── roboflow_detector.py  # optional hosted detector
-├── synthetic_data.py      # synthetic plates
+├── app/domain/           # business rules: gate policy, tracker, plate rules
+├── app/ports.py          # contracts the rules depend on
+├── app/adapters/         # relay, camera, database, files, e-mail, cloud sync
+├── app/edge/             # recognition service, live stream, supervisor
+├── app/web/              # dashboard, accounts, cloud panel
+├── static/               # web pages
+├── tools/                # evaluation, labeling, dataset tools
+├── *.py (root)           # thin launchers
 ├── scripts/              # PowerShell helpers (relay smoke test, route pinning)
 ├── tests/                # hardware-free test suites
 └── docs/                 # feasibility plan (TR), Turkish manual, images

@@ -14,8 +14,8 @@ from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
-from file_lock import kilitli
-from plate_rules import temizle
+from app.adapters.file_lock import kilitli
+from app.domain.plate_rules import temizle
 
 SEMALAR = [
     # 1: daireler + araclar (izinli liste). Arac silinince satir kalir, 'silinme' dolar: plaka el degistirirse

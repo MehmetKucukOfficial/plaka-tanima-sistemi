@@ -64,7 +64,7 @@ if ($Telefon) {
         Yaz "  Sistemi normal acmak icin 'Plaka Tanima Baslat' kisayolunu kullanin." "Gray"
         Read-Host "  Kapatmak icin Enter"; exit 1
     }
-    $telefonAdresi = "https://" + (& $python -c "import tls; print(tls.ag_adresi())") + ":8443"
+    $telefonAdresi = "https://" + (& $python -c "from app.adapters import tls; print(tls.ag_adresi())") + ":8443"
 }
 
 # 4) Plaka okuma

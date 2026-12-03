@@ -30,9 +30,9 @@ from datetime import datetime
 import cv2
 import numpy as np
 
-from plate_rules import temizle, tr_bicimle, tr_gecerli, yabanci_gecerli
+from app.domain.plate_rules import temizle, tr_bicimle, tr_gecerli, yabanci_gecerli
 
-KLASOR = os.path.dirname(os.path.abspath(__file__))
+from app.paths import KLASOR
 UZANTILAR = (".jpg", ".jpeg", ".png", ".bmp")
 
 
@@ -123,10 +123,10 @@ def main():
         return
 
     logging.disable(logging.INFO)
-    import anpr_service as p  # model yukleme burada (yardim mesaji hizli acilsin diye)
+    from app.edge import anpr_service as p  # model yukleme burada (yardim mesaji hizli acilsin diye)
     p.DEDEKTOR = a.dedektor
     if a.dedektor != "yerel":
-        import roboflow_detector
+        from app.adapters import roboflow_detector
         try:
             roboflow_detector._istemci_al()  # anahtar yoksa hemen, anlasilir bir mesajla dur
         except roboflow_detector.RoboflowHatasi as e:

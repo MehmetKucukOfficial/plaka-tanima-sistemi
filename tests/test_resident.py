@@ -11,12 +11,12 @@ import threading
 import time
 from datetime import date, datetime, timedelta
 
-import auth
-import cloud
-import database
-import requests_store
-from allowlist import IzinliListe
-from relay import RoleKarti
+from app.web import auth
+from app.web import cloud
+from app.adapters import database
+from app.adapters import requests_store
+from app.adapters.allowlist import IzinliListe
+from app.adapters.relay import RoleKarti
 from tests.test_auth import kapat, kisi_ekle
 from tests.test_dashboard import iste, kur
 

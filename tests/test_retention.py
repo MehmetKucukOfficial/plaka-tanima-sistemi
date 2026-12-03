@@ -17,7 +17,7 @@ from datetime import date, timedelta
 import cv2
 import numpy as np
 
-import retention
+from app.adapters import retention
 
 BUGUN = date(2026, 12, 1)
 BASLIK = ["plaka", "tarih", "saat", "ulke", "bariyer", "okuma_sayisi", "uyum_orani", "ortalama_guven", "olay", "dosya"]
@@ -147,7 +147,7 @@ def test_saklama_suresi_dolan_arsiv_silinir():
 
 
 def test_arsivleme_sirasinda_yazilan_gecis_kaybolmaz():
-    import anpr_service as p
+    from app.edge import anpr_service as p
     kayit = kur()
     eski = (p.KAYIT_KLASORU, p.CSV_DOSYASI)
     p.KAYIT_KLASORU, p.CSV_DOSYASI = kayit, os.path.join(kayit, "gecisler.csv")

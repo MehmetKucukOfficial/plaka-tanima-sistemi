@@ -7,9 +7,9 @@ from __future__ import annotations
 import ipaddress
 from datetime import date, datetime, timedelta
 
-import database
-from allowlist import kayit_denetle
-from plate_rules import temizle
+from app.adapters import database
+from app.adapters.allowlist import kayit_denetle
+from app.domain.plate_rules import temizle
 
 
 def _daire_no(kisi: dict) -> int:

@@ -60,11 +60,11 @@ python -m venv .venv
 
 ```powershell
 # 1) Program her fotoğrafı okur, test_resimleri\etiketler.csv taslağı yazar (alt klasörler de taranır)
-.\.venv\Scripts\python.exe labeling.py test_resimleri
+.\.venv\Scripts\python.exe -m tools.labeling test_resimleri
 # 2) etiketler.csv'yi Excel'de açın: her plakayı fotoğrafla karşılaştırın, yanlışları düzeltin,
 #    'durum' hücresine OK yazın. Plakası okunamayan/olmayan fotoğrafta plaka hücresini boş bırakın.
 # 3) Skor
-.\.venv\Scripts\python.exe evaluate.py test_resimleri --hatalari-kaydet
+.\.venv\Scripts\python.exe -m tools.evaluate test_resimleri --hatalari-kaydet
 ```
 
 Doğrulanmamış (durum ≠ OK) satır varken skor anlamsızdır (program kendi tahminini kendisiyle
@@ -156,9 +156,9 @@ plaka;ad;baslangic;bitis;not
 [Environment]::SetEnvironmentVariable('ROBOFLOW_API_KEY', '<anahtariniz>', 'User')
 
 # Yerel ve Roboflow bulucuyu aynı test setinde karşılaştırma
-.\.venv\Scripts\python.exe evaluate.py test_resimleri --dedektor yerel
-.\.venv\Scripts\python.exe evaluate.py test_resimleri --dedektor roboflow
-.\.venv\Scripts\python.exe evaluate.py test_resimleri --dedektor ikisi
+.\.venv\Scripts\python.exe -m tools.evaluate test_resimleri --dedektor yerel
+.\.venv\Scripts\python.exe -m tools.evaluate test_resimleri --dedektor roboflow
+.\.venv\Scripts\python.exe -m tools.evaluate test_resimleri --dedektor ikisi
 ```
 
 Roboflow modeli yalnızca plakanın yerini bulur; yazıyı yine yerel OCR okur. Görüntüler Roboflow

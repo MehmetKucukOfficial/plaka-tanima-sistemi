@@ -6,7 +6,7 @@ _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)
 import cv2
 import numpy as np
 
-from plate_rules import mavi_serit_orani, sinifla, tr_bicimle, tr_duzelt, tr_gecerli
+from app.domain.plate_rules import mavi_serit_orani, sinifla, tr_bicimle, tr_duzelt, tr_gecerli
 
 
 def test_tr_gecerli_bicimler():

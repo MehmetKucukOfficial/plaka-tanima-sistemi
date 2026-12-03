@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-import database
+from app.adapters import database
 
 
 class IslemKaydi:
