@@ -27,6 +27,17 @@
   td { padding: 8px 6px; border-top: 1px solid #e3e6ec; }
   td img { height: 34px; max-width: 110px; border-radius: 3px; display: block; }
   .soluk { color: #5c6475; font-size: 14px; }
+  @media (max-width: 560px) {  /* dar ekranda tablo satirlari alt alta */
+    main { padding: 12px; }
+    button { min-height: 44px; }
+    thead { display: none; }
+    table, tbody { display: block; }
+    tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 10px 0; border-top: 1px solid #e3e6ec; }
+    td { border: 0; padding: 0; overflow-wrap: anywhere; }
+    td:empty { display: none; }
+    #misafirler td:nth-child(3)::before { content: "Daire: "; }
+    #misafirler td:nth-child(4)::before { content: "Son gün: "; }
+  }
   #mesaj { min-height: 24px; margin: 8px 0 0; font-weight: 600; }
 </style>
 </head>

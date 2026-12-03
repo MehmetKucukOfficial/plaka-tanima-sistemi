@@ -15,6 +15,7 @@ import hashlib
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -23,6 +24,7 @@ KLASOR = os.path.dirname(os.path.abspath(__file__))
 YEDEK = os.path.join(KLASOR, "kamera_ayar_yedek.xml")
 TT = "http://www.onvif.org/ver10/schema"
 HEDEF_DEKLANSOR_US = 1000  # 1/1000 sn: yavas gecen aracta harfler sunmez
+SAAT_FARKI_SN = 30
 IRCUT = {"gunduz": "ON", "gece": "OFF", "oto": "AUTO"}
 
 
@@ -126,6 +128,52 @@ def ozet(ic):
     for ad, d in satirlar:
         if d is not None:
             print(f"  {ad:<24}: {d}")
+
+
+def kamera_saati(kam):
+    """Kameranin UTC saati; okunamazsa None."""
+    c = blok(kam.soap("device_service", '<GetSystemDateAndTime xmlns="http://www.onvif.org/ver10/device/wsdl"/>'), "UTCDateTime")
+    try:
+        return datetime.datetime(*(int(deger(c, a)) for a in ("Year", "Month", "Day", "Hour", "Minute", "Second")),
+                                 tzinfo=datetime.timezone.utc)
+    except (TypeError, ValueError):
+        return None
+
+
+def saati_duzelt(kam, simdi=None):
+    """Kamera saati bilgisayardan SAAT_FARKI_SN'den cok saparsa duzeltir.
+    Doner: dogru | duzeltildi | kabul_edilmedi | okunamadi | bilgisayar_saati_yanlis"""
+    u = simdi or datetime.datetime.now(datetime.timezone.utc)
+    if u.year < 2026:
+        return "bilgisayar_saati_yanlis"  # bozuk saati kameraya yazma
+    eski = kamera_saati(kam)
+    if eski is None:
+        return "okunamadi"
+    if abs((eski - u).total_seconds()) <= SAAT_FARKI_SN:
+        return "dogru"
+    c = kam.soap("device_service", '<SetSystemDateAndTime xmlns="http://www.onvif.org/ver10/device/wsdl">'
+                 "<DateTimeType>Manual</DateTimeType><DaylightSavings>false</DaylightSavings>"
+                 "<TimeZone><tt:TZ>TRT-3</tt:TZ></TimeZone><UTCDateTime>"
+                 f"<tt:Time><tt:Hour>{u.hour}</tt:Hour><tt:Minute>{u.minute}</tt:Minute><tt:Second>{u.second}</tt:Second></tt:Time>"
+                 f"<tt:Date><tt:Year>{u.year}</tt:Year><tt:Month>{u.month}</tt:Month><tt:Day>{u.day}</tt:Day></tt:Date>"
+                 "</UTCDateTime></SetSystemDateAndTime>")
+    return "duzeltildi" if "SetSystemDateAndTimeResponse" in c and "Fault" not in c else "kabul_edilmedi"
+
+
+def saat_dongusu(kimlik_al, bekle=time.sleep):
+    """Panel acikken kamera saatini dogru tutar (kamera elektrik gidince 2018'e doner).
+    Hata metni yazdirilmaz: kamera cevabi kullanici adini icerebilir."""
+    onceki = None
+    while True:
+        try:
+            kimlik = kimlik_al()
+            sonuc = saati_duzelt(Kamera(*kimlik)) if kimlik else "sifre_yok"
+        except Exception as e:  # kamera kapaliyken de panel calissin
+            sonuc = type(e).__name__
+        if sonuc == "duzeltildi" or sonuc != onceki:
+            print(f"Kamera saati: {sonuc}")
+        onceki = sonuc
+        bekle(6 * 3600 if sonuc == "kabul_edilmedi" else 600)  # yanlis sifreyle sik deneme hesabi kilitlemesin
 
 
 def main():

@@ -35,6 +35,7 @@ from urllib.parse import parse_qs, urlparse
 
 from live_stream import TekSunucu
 import auth
+import camera_config
 import door_sync
 import mailer
 import requests_store
@@ -732,6 +733,7 @@ def main():
         threading.Thread(target=esitleyici.dongu, daemon=True, name="bulut").start()
     threading.Thread(target=panel.postaci.dongu, daemon=True, name="eposta").start()
     threading.Thread(target=bakim_dongusu, daemon=True, name="bakim").start()
+    threading.Thread(target=camera_config.saat_dongusu, args=(credentials.yukle,), daemon=True, name="kamera-saati").start()
     try:
         sunucu.serve_forever()
     except KeyboardInterrupt:
