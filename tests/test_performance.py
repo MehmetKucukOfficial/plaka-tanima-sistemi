@@ -13,7 +13,7 @@ import urllib.request
 import cv2
 import numpy as np
 
-from live_stream import CanliYayin
+from live_stream import CanliYayin, YayinUretici
 from motion_gate import AracSensoru, HareketAlgilayici, IslemKapisi
 
 
@@ -111,6 +111,38 @@ def test_canli_yayin_izleyici_yokken_kare_uretmez():
     time.sleep(0.5)
     assert y.izleyici_sayisi() == 0, y.izleyici_sayisi()
     y.durdur()
+
+
+def test_uretici_plaka_okumayi_beklemez_ve_hatada_durmaz():
+    y = CanliYayin(port=0, fps=100)
+    y._izleyici = 1
+    sayac, cizilen = [0], []
+
+    def al():  # 'kamera': her cagrida yeni kare, 3'ten sonra donar
+        sayac[0] = min(3, sayac[0] + 1)
+        return sayac[0], float(sayac[0])
+
+    def hazirla(kare, zaman):
+        cizilen.append(kare)
+        if kare == 1:
+            raise ValueError("bozuk kare")
+        return b"\xff\xd8" + bytes([kare])
+
+    u = YayinUretici(y, al, hazirla)
+    time.sleep(0.6)  # 'plaka okuma' mesgul; kareler yine de uretilmeli
+    assert cizilen == [1, 2, 3], cizilen  # hata uretimi durdurmaz, donmus kare yeniden uretilmez
+    assert y._jpg == b"\xff\xd8\x03"
+    u.durdur()
+    assert not u.is_parcacigi.is_alive()
+
+
+def test_uretici_izleyici_yokken_calismaz():
+    y = CanliYayin(port=0)
+    istenen = []
+    u = YayinUretici(y, lambda: (1, time.time()), lambda k, z: istenen.append(k))
+    time.sleep(0.2)
+    u.durdur()
+    assert not istenen
 
 
 def test_anlik_istek_kisa_sureli_uretim_ister():

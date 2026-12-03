@@ -123,3 +123,39 @@ class CanliYayin:
         if self._sunucu:
             self._sunucu.shutdown()
             self._sunucu.server_close()
+
+
+class YayinUretici:
+    """Yayin karelerini ayri is parcaciginda uretir: uzun suren plaka okuma goruntuyu bekletmez.
+
+    al() -> (kare, zaman); hazirla(kare, zaman) -> JPEG ya da None. Izleyen yoksa hicbir sey cizilmez.
+    """
+
+    def __init__(self, yayin: CanliYayin, al, hazirla):
+        self.yayin, self.al, self.hazirla = yayin, al, hazirla
+        self._dur = threading.Event()
+        self._son_uyari = 0.0
+        self.is_parcacigi = threading.Thread(target=self._dongu, daemon=True, name="yayin-uretici")
+        self.is_parcacigi.start()
+
+    def _dongu(self):
+        son = None
+        while not self._dur.wait(0.01):
+            if not self.yayin.gerekli_mi():
+                continue
+            try:
+                kare, zaman = self.al()
+                if kare is None or zaman == son:
+                    continue
+                son = zaman
+                jpg = self.hazirla(kare, zaman)
+                if jpg:
+                    self.yayin.guncelle(jpg)
+            except Exception as e:  # goruntu hatasi plaka okumayi ve sonraki kareleri durdurmasin
+                if time.time() - self._son_uyari > 60:
+                    self._son_uyari = time.time()
+                    print(f"UYARI: canli goruntu hazirlanamadi: {type(e).__name__}: {e}")
+
+    def durdur(self):
+        self._dur.set()
+        self.is_parcacigi.join(timeout=2)

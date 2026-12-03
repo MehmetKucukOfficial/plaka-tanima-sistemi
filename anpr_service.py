@@ -36,7 +36,7 @@ from gate import Bariyer  # noqa: E402
 from allowlist import IzinliListe  # noqa: E402
 from plate_rules import bicimle, gecerli, mavi_serit_orani, sinifla, tr_duzelt  # noqa: E402
 from relay import RoleKarti  # noqa: E402
-from live_stream import CanliYayin  # noqa: E402
+from live_stream import CanliYayin, YayinUretici  # noqa: E402
 from file_lock import kilitli  # noqa: E402
 from motion_gate import AracSensoru, HareketAlgilayici, IslemKapisi  # noqa: E402
 from tracker import Takipci  # noqa: E402
@@ -662,7 +662,17 @@ def canli(alpr: ALPR, pencere: bool = True):
     son_kayitlari_yukle(takipci)
     bariyer = bariyer_kur(aktif=not os.environ.get(ENV_BARIYER_KAPALI))
     yayin = CanliYayin(CANLI_YAYIN_PORTU, CANLI_YAYIN_FPS)
+    sahne = ((), [], 0.0, "")  # cizilecekler (izler, tespitler, islem_ms, durum); ana dongu her turda yenisini koyar
+
+    def yayin_karesi(kare, zaman):
+        izler, bulunan, ms, durum = sahne
+        goster = ciz(kare, izler, bulunan, ms, (time.time() - zaman) * 1000, durum=durum)
+        ok, jpg = cv2.imencode(".jpg", goster, [cv2.IMWRITE_JPEG_QUALITY, 75])
+        return jpg.tobytes() if ok else None
+
+    uretici = None
     if yayin.baslat():
+        uretici = YayinUretici(yayin, kamera.al, yayin_karesi)
         print(f"Canli goruntu: http://127.0.0.1:{CANLI_YAYIN_PORTU}/canli.mjpg (yonetim panelinde gorunur)")
     global _ILGI_ALANI_ETKIN
     _ILGI_ALANI_ETKIN = _ilgi_alani_oku()
@@ -717,18 +727,14 @@ def canli(alpr: ALPR, pencere: bool = True):
             elif not takipci.izler:
                 tespitler = []  # eski kutular ekranda kalmasin
 
-            # Cizim (kucultme + kutular) pahalidir: yalnizca pencere, canli izleyici ya da onizleme icin
-            yayin_lazim = yayin.gerekli_mi()
+            # Cizim pahalidir: burada yalnizca pencere ya da onizleme icin; canli goruntuyu YayinUretici cizer
+            sahne = (tuple(takipci.izler), tespitler, islem_ms, f"{kapi.sebep} | {olcum.ozet()}")
             onizleme_lazim = simdi - son_onizleme >= ONIZLEME_ARALIGI
-            if pencere or yayin_lazim or onizleme_lazim:
+            if pencere or onizleme_lazim:
                 goster = ciz(kare, takipci.izler, tespitler, islem_ms, (time.time() - zaman) * 1000,
-                             durum=f"{kapi.sebep} | {olcum.ozet()}")
+                             durum=sahne[3])
                 if pencere:
                     cv2.imshow(pencere_adi, goster)
-                if yayin_lazim:  # panelde izleyen varken (~10 kare/sn)
-                    ok, jpg = cv2.imencode(".jpg", goster, [cv2.IMWRITE_JPEG_QUALITY, 75])
-                    if ok:
-                        yayin.guncelle(jpg.tobytes())
                 if onizleme_lazim:
                     son_onizleme = simdi
                     onizleme_kaydet(goster)
@@ -744,6 +750,8 @@ def canli(alpr: ALPR, pencere: bool = True):
             olay_isle(*olay, bariyer=bariyer)
         if bariyer.role is not None:
             bariyer.role.kapat(BARIYER_KANAL)  # cikista bariyer rolesi acik kalmasin
+        if uretici is not None:
+            uretici.durdur()
         yayin.durdur()
         if sensor is not None:
             sensor.durdur()
