@@ -36,6 +36,64 @@ SEMALAR = [
     );
     CREATE UNIQUE INDEX araclar_gecerli_plaka ON araclar(plaka) WHERE silinme IS NULL;
     """,
+    # 2: hesaplar, oturumlar, islem kaydi. Oturumun kendisi degil ozeti saklanir: dosya calinsa da oturum acilamaz.
+    """
+    CREATE TABLE kisiler (
+        id INTEGER PRIMARY KEY,
+        kullanici TEXT NOT NULL UNIQUE,
+        ad TEXT NOT NULL DEFAULT '',
+        rol TEXT NOT NULL CHECK (rol IN ('yonetici', 'gorevli', 'sakin')),
+        sifre TEXT NOT NULL,
+        daire_id INTEGER REFERENCES daireler(id),
+        aktif INTEGER NOT NULL DEFAULT 1,
+        eklenme TEXT NOT NULL
+    );
+    CREATE TABLE oturumlar (
+        ozet TEXT PRIMARY KEY,
+        kisi_id INTEGER NOT NULL REFERENCES kisiler(id) ON DELETE CASCADE,
+        bitis REAL NOT NULL
+    );
+    CREATE TABLE islemler (
+        id INTEGER PRIMARY KEY,
+        zaman TEXT NOT NULL,
+        kullanici TEXT NOT NULL,
+        rol TEXT NOT NULL,
+        ip TEXT NOT NULL,
+        islem TEXT NOT NULL,
+        ayrinti TEXT NOT NULL DEFAULT '',
+        sonuc TEXT NOT NULL
+    );
+    CREATE INDEX islemler_zaman ON islemler(zaman);
+    """,
+    # 3: kayit ol ekrani. onay = 0: yonetici onayi bekliyor. daire_notu: kisinin kendi yazdigi, dogrulanmamis daire
+    """
+    ALTER TABLE kisiler ADD COLUMN onay INTEGER NOT NULL DEFAULT 1;
+    ALTER TABLE kisiler ADD COLUMN daire_notu TEXT NOT NULL DEFAULT '';
+    """,
+    # 4: e-posta bildirimi. postalar = gonderilecekler kuyrugu, sifre_kodlari = tek kullanimlik sifre yenileme kodu
+    """
+    ALTER TABLE kisiler ADD COLUMN eposta TEXT NOT NULL DEFAULT '';
+    ALTER TABLE kisiler ADD COLUMN son_uyari REAL NOT NULL DEFAULT 0;
+    CREATE TABLE sifre_kodlari (
+        kisi_id INTEGER PRIMARY KEY REFERENCES kisiler(id) ON DELETE CASCADE,
+        ozet TEXT NOT NULL,
+        bitis REAL NOT NULL,
+        deneme INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE postalar (
+        id INTEGER PRIMARY KEY,
+        kime TEXT NOT NULL,
+        konu TEXT NOT NULL,
+        metin TEXT NOT NULL,
+        son REAL NOT NULL,
+        sonraki REAL NOT NULL,
+        deneme INTEGER NOT NULL DEFAULT 0
+    );
+    """,
+    # 5: bulutun aldigini onayladigi gecis satirlari (bkz. door_sync.py)
+    """
+    CREATE TABLE buluta_giden (ozet TEXT PRIMARY KEY);
+    """,
 ]
 
 
@@ -44,14 +102,14 @@ def simdi() -> str:
 
 
 @contextmanager
-def baglan(yol: str, olustur: bool = False):
+def baglan(yol: str, olustur: bool = False, yaz: bool = False):
     """Tek islemlik baglanti: hata olursa geri alinir, her durumda kapatilir."""
     adres = Path(os.path.abspath(yol)).as_uri() + ("?mode=rwc" if olustur else "?mode=rw")
     b = sqlite3.connect(adres, uri=True, timeout=10, isolation_level=None)
     try:
         b.row_factory = sqlite3.Row
         b.execute("PRAGMA foreign_keys = ON")
-        b.execute("BEGIN IMMEDIATE" if olustur else "BEGIN")
+        b.execute("BEGIN IMMEDIATE" if olustur or yaz else "BEGIN")
         try:
             yield b
         except BaseException:

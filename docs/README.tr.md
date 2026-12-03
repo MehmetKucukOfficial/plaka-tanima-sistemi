@@ -112,13 +112,16 @@ Tarayıcıda **http://localhost:8080** açın:
   kendiliğinden başlar (`--otomatik-baslatma-yok` ile kapatılır). Panel, programı çökerse yeniden başlatır;
   şifre yanlışsa yeniden denemez. Mesajlardaki kimlik bilgileri gizlenir.
 
-Güvenlik: panel varsayılan olarak yalnızca bu bilgisayardan açılır. Ağdaki diğer cihazlardan açmak için önce
-`PANEL_SIFRE` ortam değişkenini tanımlayıp `dashboard.py --ag` ile başlatın (şifresiz ağ erişimine izin verilmez).
+Güvenlik: ilk açılışta http://localhost:8080 adresinde yönetici hesabı oluşturulur (yalnızca bu bilgisayardan).
+Giriş yapmayan hiçbir veriye ulaşamaz; her işlem kayda geçer. Ağdaki diğer cihazlara açmak için `dashboard.py --ag`
+(HTTPS, port 8443; tarayıcı ilk seferde sertifika uyarısı verir). Unutulan şifre: `scripts/reset_password.ps1`.
 Değişiklik istekleri yalnızca panelin kendi sayfasından kabul edilir.
 
 | Dosya | Ne yapar |
 |---|---|
 | `dashboard.py` | Panel sunucusu (Python'un kendi web sunucusu, ek kütüphane yok) |
+| `auth.py`, `audit.py`, `tls.py` | Hesaplar ve yetkiler, işlem kaydı, HTTPS sertifikası |
+| `static/login.html` | Giriş ve ilk kurulum sayfası |
 | `static/index.html` | Panel arayüzü |
 | `tests/test_dashboard.py` | Panel testleri (geçici klasör + sahte röle kartı; gerçek listeye ve karta dokunmaz) |
 

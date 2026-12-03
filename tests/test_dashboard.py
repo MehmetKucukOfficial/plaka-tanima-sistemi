@@ -5,7 +5,6 @@ import os as _os
 import sys as _sys
 
 _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))  # proje koku
-import base64
 import json
 import os
 import tempfile
@@ -14,13 +13,17 @@ import time
 import urllib.error
 import urllib.request
 
+import auth
 import dashboard as P
 from allowlist import IzinliListe
 from relay import RoleKarti
 from tests.test_gate import sahte_kart
 
 
-def kur(sifre=""):
+OTURUM = {}  # sunucu adresi -> yonetici oturumu (testler varsayilan olarak girisli)
+
+
+def kur(girisli=True):
     d = tempfile.mkdtemp()
     kayit = os.path.join(d, "kayitlar")
     os.makedirs(kayit)
@@ -31,21 +34,28 @@ def kur(sifre=""):
     with open(os.path.join(kayit, "35BPT630_2026-12-01_10-00-00.jpg"), "wb") as f:
         f.write(b"\xff\xd8\xffsahte-jpg")
     role_sunucu, role = sahte_kart()
-    p = P.Panel(IzinliListe(os.path.join(d, "izinli.db")), role, kayit, os.path.join(d, "yok.jpg"), sifre)
+    p = P.Panel(IzinliListe(os.path.join(d, "izinli.db")), role, kayit, os.path.join(d, "yok.jpg"))
+    p.postaci.kimlik_dosyasi = os.path.join(d, "eposta-yok.bin")  # gercek e-posta hesabi testte kullanilmasin
     sunucu = P.sunucu_kur(p, "127.0.0.1", 0)
     threading.Thread(target=sunucu.serve_forever, daemon=True).start()
     taban = f"http://127.0.0.1:{sunucu.server_address[1]}"
+    OTURUM.pop(taban, None)
+    if girisli:
+        p.hesaplar.ekle("yonetici", "Gizli-12345", auth.YONETICI)
+        OTURUM[taban] = p.hesaplar.giris("yonetici", "Gizli-12345", "test")[0]
     return taban, p, sunucu, role_sunucu
 
 
-def iste(taban, yol, govde=None, origin="self", yetki=None):
+def iste(taban, yol, govde=None, origin="self", oturum="self"):
     basliklar = {"Content-Type": "application/json"}
     if origin == "self":
         basliklar["Origin"] = taban
     elif origin:
         basliklar["Origin"] = origin
-    if yetki:
-        basliklar["Authorization"] = "Basic " + base64.b64encode(yetki.encode()).decode()
+    if oturum == "self":
+        oturum = OTURUM.get(taban)
+    if oturum:
+        basliklar["Cookie"] = "oturum=" + oturum
     veri = json.dumps(govde).encode() if govde is not None else None
     istek = urllib.request.Request(taban + yol, data=veri, headers=basliklar, method="POST" if veri is not None else "GET")
     try:
@@ -143,20 +153,14 @@ def test_bariyer_kart_yoksa_hata():
     s.shutdown(); r.shutdown()
 
 
-def test_sifre_modu():
-    taban, p, s, r = kur(sifre="gizli123")
-    assert iste(taban, "/api/izinli")[0] == 401
-    assert iste(taban, "/api/izinli", yetki=":yanlis")[0] == 401
-    assert iste(taban, "/api/izinli", yetki=":gizli123")[0] == 200
+def test_ag_https_siz_acilmaz():
+    taban, p, s, r = kur()
+    try:
+        P.sunucu_kur(p, "0.0.0.0", 0)
+        raise AssertionError("agdan sifresiz HTTP acilmamali")
+    except ValueError:
+        pass
     s.shutdown(); r.shutdown()
-
-
-def test_ag_modu_sifresiz_acilmaz():
-    import subprocess
-    import sys
-    ortam = {k: v for k, v in os.environ.items() if k != "PANEL_SIFRE"}
-    c = subprocess.run([sys.executable, _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "dashboard.py"), "--ag", "--port", "0"], capture_output=True, text=True, env=ortam, timeout=20)
-    assert c.returncode != 0 and "PANEL_SIFRE" in (c.stderr + c.stdout)
 
 
 def _yayin_kur():
@@ -182,7 +186,8 @@ def _kare_say(url, sure=1.0):
     from urllib.parse import urlparse
     u = urlparse(url)
     s = socket.create_connection((u.hostname, u.port), timeout=3)
-    s.sendall(f"GET {u.path} HTTP/1.1\r\nHost: {u.netloc}\r\n\r\n".encode())
+    oturum = OTURUM.get(f"http://{u.netloc}", "")
+    s.sendall(f"GET {u.path} HTTP/1.1\r\nHost: {u.netloc}\r\nCookie: oturum={oturum}\r\n\r\n".encode())
     veri, bitis = b"", time.time() + sure
     s.settimeout(0.5)
     while time.time() < bitis:

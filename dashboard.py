@@ -4,8 +4,9 @@ Calistir:  .venv\\Scripts\\python.exe dashboard.py
 Ac:        http://localhost:8080
 
 Guvenlik:
-  - Varsayilan olarak SADECE bu bilgisayardan erisilir (127.0.0.1). Ag uzerinden acmak icin
-    --ag ve PANEL_SIFRE ortam degiskeni gerekir (sifresiz ag erisimine izin verilmez).
+  - Giris yapmayan yalnizca giris sayfasini gorur. Hangi adresin hangi role acik oldugu auth.YETKILER'dedir.
+  - Bu bilgisayardan http://localhost:8080; --ag ile agdaki cihazlara yalnizca HTTPS (8443) acilir.
+  - Ilk yonetici hesabi yalnizca bu bilgisayardan olusturulur. Her degisiklik islem kaydina yazilir.
   - Degisiklik yapan istekler (POST) sadece panelin kendi sayfasindan kabul edilir (Origin kontrolu).
   - Resim istekleri sadece kayitlar/ klasorundeki .jpg dosyalariyla sinirlidir.
 Ek kutuphane gerektirmez (Python'un kendi web sunucusu).
@@ -13,24 +14,33 @@ Ek kutuphane gerektirmez (Python'un kendi web sunucusu).
 from __future__ import annotations
 
 import argparse
-import base64
 import shutil
 import csv
 import hmac
 import json
 import os
+import re
+import secrets
 import socket
 import sqlite3
+import subprocess
+import sys
 import threading
 import time
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timedelta
+from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler
 from urllib.parse import parse_qs, urlparse
 
 from live_stream import TekSunucu
+import auth
+import door_sync
+import mailer
 import retention
+import tls
 import credentials
+from audit import IslemKaydi
 from file_lock import kilitli
 from allowlist import IzinliListe
 from service_manager import OkumaYoneticisi
@@ -42,6 +52,9 @@ KAYIT_KLASORU = os.path.join(KLASOR, "kayitlar")
 CSV_DOSYASI = os.path.join(KAYIT_KLASORU, "gecisler.csv")
 ONIZLEME = os.path.join(KLASOR, "onizleme", "son_kare.jpg")
 SAYFA = os.path.join(KLASOR, "static", "index.html")
+GIRIS_SAYFASI = os.path.join(KLASOR, "static", "login.html")
+YEREL_ANAHTAR = os.path.join(KLASOR, "data", "yerel_anahtar.txt")
+GOREVLI_SAAT = 24  # gorevli yalnizca bu kadar geriyi gorur
 IZINLI_DOSYASI = os.path.join(KLASOR, "data", "anpr.db")
 IZINLI_CSV = os.path.join(KLASOR, "izinli_plakalar.csv")  # eski dosya: varsa bir kez veritabanina tasinir
 BAKIM_ARALIGI_SN = 6 * 3600  # arsivleme/saklama bakimi (bkz. retention.py)
@@ -52,7 +65,7 @@ KAMERA_IP, ROLE_IP, BARIYER_KANAL, BARIYER_DARBE_MS = "192.168.1.211", "192.168.
 class Panel:
     """Panelin durumu (testlerde sahte role/klasorle degistirilebilir)."""
 
-    def __init__(self, liste=None, role=None, kayit_klasoru=KAYIT_KLASORU, onizleme=ONIZLEME, sifre="",
+    def __init__(self, liste=None, role=None, kayit_klasoru=KAYIT_KLASORU, onizleme=ONIZLEME,
                  canli_url=CANLI_URL, yonetici=None, kimlik_dosyasi=credentials.DOSYA):
         # 'is None' kontrolu sart: bos bir IzinliListe len()==0 oldugu icin 'or' ile yanlislikla
         # gercek dosyaya dusulur (testler gercek listeyi degistirmisti).
@@ -61,10 +74,14 @@ class Panel:
         self.kayit_klasoru = kayit_klasoru
         self.csv = os.path.join(kayit_klasoru, "gecisler.csv")
         self.onizleme = onizleme
-        self.sifre = sifre
+        self.postaci = mailer.Postaci(self.liste.yol)
+        self.hesaplar = auth.Hesaplar(self.liste.yol, lambda: self.postaci.kurulu_mu())
+        self.islemler = IslemKaydi(self.liste.yol)
+        self.yerel_anahtar = secrets.token_urlsafe(32)
         self.canli_url = canli_url
         self.yonetici = yonetici if yonetici is not None else OkumaYoneticisi()
         self.kimlik_dosyasi = kimlik_dosyasi
+        self.liste_bulutta = False  # buluta baglandiysa liste yalnizca buluttan degisir
         self.son_bakim = None
         self._bakim_kilidi = threading.Lock()
 
@@ -89,11 +106,14 @@ class Panel:
         self.yonetici.baslat(kullanici, sifre, bariyer_kapali)
 
     # --- veri ---
-    def gecisler(self, adet=100, ara=""):
+    def gecisler(self, adet=100, ara="", saat=None):
         if not os.path.exists(self.csv):
             return []
         with open(self.csv, encoding="utf-8-sig") as f:
             satirlar = list(csv.DictReader(f, delimiter=";"))
+        if saat:
+            sinir = f"{datetime.now() - timedelta(hours=saat):%Y-%m-%d %H:%M:%S}"
+            satirlar = [s for s in satirlar if f"{s.get('tarih')} {s.get('saat')}" >= sinir]
         ara = temizle(ara)
         if ara:
             satirlar = [s for s in satirlar if ara in temizle(s.get("plaka", ""))]
@@ -112,6 +132,8 @@ class Panel:
             try:
                 r = retention.bakim(self.kayit_klasoru)
                 self.liste.eski_silinenleri_temizle(retention.SAKLAMA_GUN)
+                self.hesaplar.eski_bekleyenleri_temizle()
+                self.islemler.eskileri_temizle(retention.SAKLAMA_GUN)
                 self.son_bakim = {k: v for k, v in r.items()}
             except Exception as e:  # bakim hatasi paneli durdurmasin
                 self.son_bakim = {"zaman": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "hata": str(e)}
@@ -119,6 +141,17 @@ class Panel:
 
     def depolama(self):
         return dict(retention.depolama_ozeti(self.kayit_klasoru), son_bakim=self.son_bakim)
+
+    def yerel_anahtari_yaz(self, yol=YEREL_ANAHTAR):
+        """Baslat/durdur betikleri bu anahtarla konusur; yalnizca bu Windows kullanicisi okuyabilir."""
+        os.makedirs(os.path.dirname(yol), exist_ok=True)
+        open(yol, "wb").close()
+        tls.sadece_bu_kullanici(yol)  # icerik yazilmadan once
+        with open(yol, "w", encoding="ascii") as f:
+            f.write(self.yerel_anahtar)
+
+    def bariyeri_ac(self) -> bool:
+        return self.role.darbe(BARIYER_KANAL, BARIYER_DARBE_MS)
 
     def manuel_gecis_yaz(self, sonuc: str):
         os.makedirs(self.kayit_klasoru, exist_ok=True)
@@ -167,9 +200,35 @@ class Panel:
         }
 
 
-def isleyici_sinifi(panel: Panel):
+def son_saatlerde_mi(dosya_adi: str, saat: int) -> bool:
+    m = re.search(r"_(\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d)[^/]*\.jpg$", dosya_adi, re.IGNORECASE)
+    try:
+        return bool(m) and datetime.strptime(m[1], "%Y-%m-%d_%H-%M-%S") >= datetime.now() - timedelta(hours=saat)
+    except ValueError:
+        return False
+
+
+def isleyici_sinifi(panel: Panel, https: bool = False):
+    # iki adresin cerezi karismasin; __Host- on eki tarayicida Secure sartini zorunlu kilar
+    cerez_adi = "__Host-oturum" if https else "oturum"
+
     class Isleyici(BaseHTTPRequestHandler):
         server_version = "PlakaPanel/1.0"
+        timeout = 30  # yarim birakilan baglanti is parcacigini sonsuza dek tutmasin
+        _cerez = None
+        _kod = 0
+
+        def send_response(self, kod, mesaj=None):
+            self._kod = kod
+            super().send_response(kod, mesaj)
+
+        def end_headers(self):
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("Referrer-Policy", "same-origin")
+            if self._cerez is not None:
+                self.send_header("Set-Cookie", self._cerez)
+            super().end_headers()
 
         def log_message(self, fmt, *args):  # konsolu her istekte doldurma
             pass
@@ -210,29 +269,57 @@ def isleyici_sinifi(panel: Panel):
                 self.send_header("Cache-Control", "no-store")
                 self.end_headers()
                 try:
+                    son_kontrol = time.monotonic()
                     while True:
+                        if time.monotonic() - son_kontrol > 5:  # cikis yapildiysa yayini kes
+                            son_kontrol = time.monotonic()
+                            kisi = panel.hesaplar.oturum(self._anahtar)
+                            if not kisi or kisi["rol"] not in auth.izinli_roller("GET", "/canli.mjpg"):
+                                break
                         parca = kaynak.read1(65536) if hasattr(kaynak, "read1") else kaynak.read(65536)
                         if not parca:
                             break
                         self.wfile.write(parca)
-                except OSError:
+                except (OSError, sqlite3.Error):
                     pass  # izleyici sayfayi kapatti ya da yayin durdu
 
-        def _yetkili(self):
-            if not panel.sifre:
+        def _cerez_yaz(self, anahtar, sure):
+            self._cerez = (f"{cerez_adi}={anahtar}; Path=/; HttpOnly; SameSite=Strict; Max-Age={sure}"
+                           + ("; Secure" if https else ""))
+
+        def _bu_bilgisayar(self):
+            """Yalnizca yerel HTTP adresi. Host kontrolu: baska bir site adini 127.0.0.1'e yonlendirip giremesin."""
+            host = urlparse("//" + self.headers.get("Host", "")).hostname
+            return not https and self.client_address[0] == "127.0.0.1" and host in ("localhost", "127.0.0.1")
+
+        def _yetkili(self, yontem, yol):
+            """Kisiyi oturumdan bulur ve yetki tablosuna bakar. Red cevabini kendisi gonderir."""
+            self._anahtar = None
+            try:
+                parca = SimpleCookie(self.headers.get("Cookie", "")).get(cerez_adi)
+                self._anahtar = parca.value if parca else None
+            except CookieError:
+                pass
+            yerel = self.headers.get("X-Yerel-Anahtar", "")
+            if yerel and self._bu_bilgisayar() and hmac.compare_digest(yerel.encode(), panel.yerel_anahtar.encode()):
+                self._kisi = {"id": None, "kullanici": "bu bilgisayar", "ad": "", "rol": auth.YEREL}
+            else:
+                self._kisi = panel.hesaplar.oturum(self._anahtar)
+            roller = auth.izinli_roller(yontem, yol)
+            if auth.HERKES in roller:
                 return True
-            basl = self.headers.get("Authorization", "")
-            if basl.startswith("Basic "):
-                try:
-                    _, _, s = base64.b64decode(basl[6:]).decode("utf-8").partition(":")
-                    if hmac.compare_digest(s, panel.sifre):
-                        return True
-                except Exception:
-                    pass
-            self.send_response(401)
-            self.send_header("WWW-Authenticate", 'Basic realm="Plaka paneli"')
-            self.end_headers()
-            return False
+            if not self._kisi:
+                self._json({"hata": "Giriş yapmanız gerekiyor"}, 401)
+                return False
+            if self._kisi["rol"] not in roller:
+                self._json({"hata": "Bu işlem için yetkiniz yok"}, 403)
+                return False
+            return True
+
+        def _kaydet(self, islem, ayrinti="", sonuc="basladi", kullanici=None):
+            kisi = self._kisi or {}
+            return panel.islemler.basla(kullanici or kisi.get("kullanici", "-"), kisi.get("rol", "-"),
+                                        self.client_address[0], islem, ayrinti, sonuc)
 
         def _ayni_kaynak(self):
             """POST'lar sadece panelin kendi sayfasindan (baska sitelerin tarayicidan gonderdigi istekleri engeller)."""
@@ -256,12 +343,33 @@ def isleyici_sinifi(panel: Panel):
 
         # --- GET ---
         def do_GET(self):
-            if not self._yetkili():
-                return
+            try:
+                self._get()
+            except sqlite3.Error as e:
+                print(f"UYARI: veritabani hatasi: {e}")
+                self._json({"hata": "Veritabanı okunamadı"}, 503)
+
+        def _get(self):
             u = urlparse(self.path)
+            if not self._yetkili("GET", u.path):
+                return
             q = parse_qs(u.query)
-            if u.path in ("/", "/index.html"):
-                return self._dosya(SAYFA, "text/html; charset=utf-8")
+            rol = self._kisi["rol"] if self._kisi else None
+            if u.path == "/":
+                return self._dosya(SAYFA if rol == auth.YONETICI else GIRIS_SAYFASI, "text/html; charset=utf-8")
+            if u.path == "/api/saglik":
+                return self._json({"tamam": True})
+            if u.path == "/api/giris":  # giris sayfasi hangi formu gosterecek
+                kisi = {a: self._kisi[a] for a in ("kullanici", "ad", "rol")} if self._kisi else None
+                return self._json({"kurulum": self._bu_bilgisayar() and not panel.hesaplar.yonetici_var_mi(), "kisi": kisi,
+                                   "eposta": panel.postaci.kurulu_mu()})
+            if u.path == "/api/ben":
+                return self._json({a: self._kisi[a] for a in ("kullanici", "ad", "rol")})
+            if u.path == "/api/hesaplar":
+                return self._json({"dosya": os.path.abspath(panel.liste.yol), "kisiler": panel.hesaplar.listele(),
+                                   "eposta": panel.postaci.bilgi()})
+            if u.path == "/api/islemler":
+                return self._json(panel.islemler.listele(max(1, min(500, int((q.get("adet") or ["100"])[0])))))
             if u.path == "/api/izinli":
                 kayitlar = sorted(panel.liste.hepsi(), key=lambda k: k["plaka"])
                 for k in kayitlar:
@@ -270,7 +378,8 @@ def isleyici_sinifi(panel: Panel):
                 return self._json(kayitlar)
             if u.path == "/api/gecisler":
                 adet = min(500, int((q.get("adet") or ["100"])[0]))
-                return self._json(panel.gecisler(adet, (q.get("ara") or [""])[0]))
+                return self._json(panel.gecisler(adet, (q.get("ara") or [""])[0],
+                                                 GOREVLI_SAAT if rol == auth.GOREVLI else None))
             if u.path == "/api/okuma":
                 return self._json(panel.okuma_bilgisi())
             if u.path == "/api/durum":
@@ -288,6 +397,7 @@ def isleyici_sinifi(panel: Panel):
                 yol = os.path.join(panel.kayit_klasoru, "arsiv", ad)
                 if not os.path.isfile(yol):
                     return self._json({"hata": "bulunamadi"}, 404)
+                self._kaydet("arsiv_indir", ad, "tamam")
                 self.send_response(200)
                 self.send_header("Content-Type", "application/zip")
                 self.send_header("Content-Disposition", f'attachment; filename="{ad}"')
@@ -300,50 +410,141 @@ def isleyici_sinifi(panel: Panel):
                 ad = os.path.basename(u.path[len("/kayit/"):])
                 if not ad.lower().endswith(".jpg") or ad != u.path[len("/kayit/"):]:
                     return self._json({"hata": "gecersiz dosya"}, 400)
+                if rol == auth.GOREVLI and not son_saatlerde_mi(ad, GOREVLI_SAAT):
+                    return self._json({"hata": "Bu kayıt için yetkiniz yok"}, 403)
                 return self._dosya(os.path.join(panel.kayit_klasoru, ad), "image/jpeg")
             return self._json({"hata": "bulunamadi"}, 404)
 
         # --- POST ---
         def do_POST(self):
             self._ham_govdeyi_oku()
-            if not self._yetkili():
-                return
             if not self._ayni_kaynak():
                 return self._json({"hata": "izin yok (istek panel sayfasindan gelmeli)"}, 403)
-            u = urlparse(self.path)
+            no = None
             try:
-                veri = self._govde()
-                if u.path == "/api/izinli":
+                yol = urlparse(self.path).path
+                if not self._yetkili("POST", yol):
+                    return
+                try:
+                    veri = self._govde()
+                    if not isinstance(veri, dict):
+                        raise ValueError("gecersiz istek")
+                except ValueError as e:
+                    return self._json({"hata": str(e)}, 400)
+                # Kayit islemden ONCE acilir: yazilamiyorsa islem de yapilmaz (bariyer dahil).
+                ayrinti = " -> ".join(str(veri[a]) for a in ("eski_plaka", "plaka", "hedef", "rol") if veri.get(a))
+                adsiz = ("/api/giris", "/api/ilk_kurulum", "/api/kayit_ol", "/api/sifre_unuttum", "/api/sifre_yenile")
+                kim = str(veri.get("kullanici") or "").strip() if yol in adsiz else None
+                no = self._kaydet(yol.removeprefix("/api/"), ayrinti, kullanici=kim)
+                self._post(yol, veri)
+            except sqlite3.Error as e:
+                print(f"UYARI: veritabani hatasi: {e}")
+                self._json({"hata": "Veritabanına yazılamadı, işlem yapılmadı"}, 500)
+            finally:
+                if no is not None:
+                    try:
+                        panel.islemler.bitir(no, "tamam" if self._kod == 200 else f"hata {self._kod}")
+                    except sqlite3.Error as e:
+                        print(f"UYARI: islem kaydi kapatilamadi: {e}")
+
+        def _post(self, yol, veri):
+            ip = self.client_address[0]
+            try:
+                if yol == "/api/giris":
+                    sonuc = panel.hesaplar.giris(veri.get("kullanici"), veri.get("sifre"), ip)
+                    if not sonuc:
+                        kalan = panel.hesaplar.kalan_hak(veri.get("kullanici"), ip)
+                        if kalan <= 0:
+                            panel.hesaplar.kilit_uyarisi(veri.get("kullanici"), ip)
+                        ek = f"Kalan hakkınız: {kalan}" if kalan > 0 else "1 dakika beklemeniz gerekiyor"
+                        return self._json({"hata": f"Kullanıcı adı ya da şifre yanlış. {ek}."}, 401)
+                    self._cerez_yaz(sonuc[0], panel.hesaplar.SURE[sonuc[1]["rol"]])
+                    return self._json({"tamam": True, "rol": sonuc[1]["rol"]})
+                if yol == "/api/kayit_ol":
+                    panel.hesaplar.kayit_ol(veri.get("kullanici"), veri.get("sifre"), veri.get("ad"), veri.get("daire"), ip,
+                                            veri.get("eposta"))
+                    return self._json({"tamam": True})
+                if yol == "/api/sifre_unuttum":
+                    panel.hesaplar.kod_gonder(veri.get("kullanici"), ip)
+                    return self._json({"tamam": True})
+                if yol == "/api/sifre_yenile":
+                    panel.hesaplar.kodla_yenile(veri.get("kullanici"), veri.get("kod"), veri.get("sifre"), ip)
+                    return self._json({"tamam": True})
+                if yol == "/api/ilk_kurulum":
+                    if not self._bu_bilgisayar():
+                        return self._json({"hata": "İlk hesap yalnızca bu bilgisayardan oluşturulur"}, 403)
+                    if panel.hesaplar.yonetici_var_mi():
+                        return self._json({"hata": "Yönetici hesabı zaten var"}, 409)
+                    panel.hesaplar.ekle(veri.get("kullanici"), veri.get("sifre"), auth.YONETICI, veri.get("ad") or "", True,
+                                        veri.get("eposta"))
+                    anahtar, kisi = panel.hesaplar.giris(veri["kullanici"], veri["sifre"], ip)
+                    self._cerez_yaz(anahtar, panel.hesaplar.SURE[kisi["rol"]])
+                    return self._json({"tamam": True})
+                if yol == "/api/cikis":
+                    panel.hesaplar.cikis(self._anahtar)
+                    self._cerez_yaz("", 0)
+                    return self._json({"tamam": True})
+                if yol == "/api/sifre":
+                    panel.hesaplar.sifre_degistir(self._kisi, veri.get("eski"), veri.get("yeni"), self._anahtar, ip)
+                    return self._json({"tamam": True})
+                if yol == "/api/hesaplar":
+                    panel.hesaplar.ekle(veri.get("hedef"), veri.get("sifre"), str(veri.get("rol")), veri.get("ad") or "",
+                                        eposta=veri.get("eposta"))
+                    return self._json({"tamam": True})
+                if yol == "/api/hesaplar/sifre":
+                    if veri.get("hedef") == self._kisi["kullanici"]:
+                        raise ValueError("Kendi şifreniz için yukarıdaki 'Şifre değiştir' düğmesini kullanın")
+                    panel.hesaplar.sifre_sifirla(str(veri.get("hedef")), veri.get("sifre"))
+                    return self._json({"tamam": True})
+                if yol == "/api/hesaplar/onayla":
+                    panel.hesaplar.onayla(veri.get("hedef"), veri.get("rol"))
+                    return self._json({"tamam": True})
+                if yol == "/api/hesaplar/reddet":
+                    panel.hesaplar.reddet(veri.get("hedef"))
+                    return self._json({"tamam": True})
+                if yol == "/api/hesaplar/eposta":
+                    panel.hesaplar.eposta_degistir(veri.get("hedef"), veri.get("eposta"))
+                    return self._json({"tamam": True})
+                if yol == "/api/hesaplar/durum":
+                    if not isinstance(veri.get("aktif"), bool):
+                        raise ValueError("gecersiz istek")
+                    panel.hesaplar.durum_degistir(self._kisi["id"], veri.get("hedef"), veri["aktif"])
+                    return self._json({"tamam": True})
+                if panel.liste_bulutta and yol in ("/api/izinli", "/api/izinli/sil"):
+                    raise ValueError("İzin listesi artık bulut panelinden değiştirilir")
+                if yol == "/api/izinli":
                     plaka = panel.liste.ekle_veya_guncelle(veri, veri.get("eski_plaka"))
                     uyari = "" if tr_gecerli(plaka) else "Turk plaka bicimine uymuyor (yabanci plaka olarak kaydedildi)"
                     return self._json({"tamam": True, "plaka": plaka, "uyari": uyari})
-                if u.path == "/api/izinli/sil":
+                if yol == "/api/izinli/sil":
                     if not panel.liste.sil(veri.get("plaka", "")):
                         return self._json({"hata": "plaka listede yok"}, 404)
                     return self._json({"tamam": True})
-                if u.path == "/api/okuma/baslat":
+                if yol == "/api/okuma/baslat":
                     try:
                         panel.okumayi_baslat(veri.get("kullanici", "").strip(), veri.get("sifre", ""),
                                              bool(veri.get("hatirla")), bool(veri.get("bariyer_kapali")))
                     except RuntimeError as e:
                         return self._json({"hata": str(e)}, 409)
                     return self._json({"tamam": True})
-                if u.path == "/api/bakim":
+                if yol == "/api/bakim":
                     return self._json(panel.bakim_calistir())
-                if u.path == "/api/okuma/durdur":
+                if yol == "/api/okuma/durdur":
                     panel.yonetici.durdur()
                     return self._json({"tamam": True})
-                if u.path == "/api/okuma/kimlik_sil":
+                if yol == "/api/okuma/kimlik_sil":
                     credentials.sil(panel.kimlik_dosyasi)
                     return self._json({"tamam": True})
-                if u.path == "/api/bariyer/ac":
-                    ok = panel.role.darbe(BARIYER_KANAL, BARIYER_DARBE_MS)
+                if yol == "/api/bariyer/ac":
+                    ok = panel.bariyeri_ac()
                     panel.manuel_gecis_yaz("ACILDI" if ok else "HATA")
                     if not ok:
-                        return self._json({"hata": f"role karti cevap vermedi: {panel.role.son_hata}"}, 502)
+                        return self._json({"hata": f"Bariyer açılamadı: {panel.role.son_hata}"}, 502)
                     return self._json({"tamam": True})
-            except sqlite3.Error as e:
-                return self._json({"hata": f"Veritabanina yazilamadi: {e}"}, 500)
+            except auth.OnayBekliyor as e:
+                return self._json({"hata": str(e)}, 403)
+            except auth.CokDeneme as e:
+                return self._json({"hata": str(e)}, 429)
             except (ValueError, json.JSONDecodeError) as e:
                 return self._json({"hata": str(e)}, 400)
             return self._json({"hata": "bulunamadi"}, 404)
@@ -351,31 +552,57 @@ def isleyici_sinifi(panel: Panel):
     return Isleyici
 
 
-def sunucu_kur(panel: Panel, adres="127.0.0.1", port=8080):
+class PanelSunucu(TekSunucu):
+    def handle_error(self, request, client_address):
+        if not isinstance(sys.exc_info()[1], OSError):  # kopan baglanti / yarim HTTPS el sikismasi konsolu doldurmasin
+            super().handle_error(request, client_address)
+
+
+def sunucu_kur(panel: Panel, adres="127.0.0.1", port=8080, sertifika=None):
     # TekSunucu: port doluysa hata verir (Windows'ta iki panel ayni portu dinleyemesin)
-    return TekSunucu((adres, port), isleyici_sinifi(panel))
+    if adres != "127.0.0.1" and not sertifika:
+        raise ValueError("Agdan erisim yalnizca HTTPS ile acilir")
+    sunucu = PanelSunucu((adres, port), isleyici_sinifi(panel, https=bool(sertifika)))
+    if sertifika:
+        tls.sar(sunucu, *sertifika)
+    return sunucu
 
 
 def main():
     ap = argparse.ArgumentParser(description="Plaka tanima yonetim paneli")
     ap.add_argument("--port", type=int, default=8080)
-    ap.add_argument("--ag", action="store_true", help="Agdaki diger cihazlardan erisime ac (PANEL_SIFRE gerekir)")
+    ap.add_argument("--ag", action="store_true", help="Agdaki diger cihazlara HTTPS ile ac (once yonetici hesabi gerekir)")
+    ap.add_argument("--https-port", type=int, default=8443)
     ap.add_argument("--otomatik-baslatma-yok", action="store_true",
                     help="Kayitli kamera sifresi olsa da plaka okumayi kendiliginden baslatma")
     a = ap.parse_args()
-    sifre = os.environ.get("PANEL_SIFRE", "")
-    if a.ag and not sifre:
-        raise SystemExit("--ag icin once PANEL_SIFRE ortam degiskenini tanimlayin (sifresiz ag erisimine izin verilmez).")
-    adres = "0.0.0.0" if a.ag else "127.0.0.1"
-    panel = Panel(sifre=sifre)
+    panel = Panel()
     try:
-        sunucu = sunucu_kur(panel, adres, a.port)
+        yonetici_var = panel.hesaplar.yonetici_var_mi()
+    except sqlite3.Error as e:
+        raise SystemExit(f"Veritabani acilamadi ({IZINLI_DOSYASI}): {e}")
+    if a.ag and not yonetici_var:
+        raise SystemExit("--ag icin once yonetici hesabi gerekir: paneli --ag olmadan acin, http://localhost:8080 "
+                         "adresinde ilk hesabi olusturun.")
+    try:
+        sunucu = sunucu_kur(panel, port=a.port)
     except OSError:
         raise SystemExit(f"Port {a.port} kullanimda: panel zaten acik olabilir (http://localhost:{a.port}). "
                          "Baska port icin: --port 8090")
     print(f"Panel calisiyor: http://localhost:{a.port}   (kapatmak icin Ctrl+C)")
+    if not yonetici_var:
+        print("  Ilk giris: tarayicida yonetici hesabini olusturun.")
+    try:
+        panel.yerel_anahtari_yaz()
+    except (OSError, subprocess.SubprocessError, KeyError) as e:
+        print(f"UYARI: yerel anahtar yazilamadi ({e}); durdurma betigi plaka okumayi duzgun durduramaz.")
     if a.ag:
-        print("  Agdan erisim acik; kullanici adi bos, sifre PANEL_SIFRE.")
+        try:
+            ag_sunucu = sunucu_kur(panel, "0.0.0.0", a.https_port, tls.hazirla(os.path.join(KLASOR, "data", "tls")))
+        except (OSError, ValueError, KeyError, subprocess.SubprocessError) as e:
+            raise SystemExit(f"Agdan erisim acilamadi: {e}")
+        threading.Thread(target=ag_sunucu.serve_forever, daemon=True, name="https").start()
+        print(f"  Agdan erisim: https://{tls.ag_adresi()}:{a.https_port}  (tarayici ilk seferde sertifika uyarisi verir)")
     if not a.otomatik_baslatma_yok and credentials.var_mi():
         try:
             panel.okumayi_baslat()  # kayitli sifreyle
@@ -394,6 +621,11 @@ def main():
                       f"silinen arsiv: {len(r['silinen_arsiv'])}")
             time.sleep(BAKIM_ARALIGI_SN)
 
+    esitleyici = door_sync.bagla(panel)
+    if esitleyici:
+        print(f"Bulut baglantisi: {esitleyici.adres}")
+        threading.Thread(target=esitleyici.dongu, daemon=True, name="bulut").start()
+    threading.Thread(target=panel.postaci.dongu, daemon=True, name="eposta").start()
     threading.Thread(target=bakim_dongusu, daemon=True, name="bakim").start()
     try:
         sunucu.serve_forever()

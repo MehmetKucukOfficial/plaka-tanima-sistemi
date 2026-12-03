@@ -167,8 +167,15 @@ Cold start to a running system takes ~11 s on the bench.
 ```powershell
 .\.venv\Scripts\python.exe dashboard.py                         # localhost only
 .\.venv\Scripts\python.exe dashboard.py --otomatik-baslatma-yok # don't auto-start with stored credentials
-$env:PANEL_SIFRE = "<password>"; .\.venv\Scripts\python.exe dashboard.py --ag   # LAN access (Basic auth required)
+.\.venv\Scripts\python.exe dashboard.py --ag                    # also serve the LAN over HTTPS (:8443)
+python cloud.py --kapi-anahtari                                     # cloud side: create the door key, then run "python cloud.py"
+python door_sync.py                                                 # door side: enter the cloud address and key (on the door PC)
+.\scripts\setup_email.ps1                                        # e-mail notifications: enter the sender Gmail and app password (on this PC)
+.\scripts\reset_password.ps1                                     # list accounts and reset a forgotten password (on this PC)
 ```
+
+On first launch, open http://localhost:8080 and create the administrator account (possible only from this PC).
+`--ag` refuses to start before that. The LAN certificate is self-signed (`data/tls/`), so browsers warn once.
 
 ### Recognition service (CLI)
 
@@ -203,7 +210,7 @@ $env:PANEL_SIFRE = "<password>"; .\.venv\Scripts\python.exe dashboard.py --ag   
 | Fast-path threshold | `KESIN_OKUMA_GUVENI` | 0.97 | |
 | Tracker thresholds | `tracker.py` | min. 3 reads, 0.70 agreement, 0.85 mean confidence | calibrated on field captures |
 | Re-log debounce | `takip.TEKRAR_SN` | 30 s | measured from *last seen* |
-| Dashboard password (LAN) | env `PANEL_SIFRE` | — | required with `--ag` |
+| Who may call what | `auth.YETKILER` | — | anything not listed is denied |
 | Roboflow API key | env `ROBOFLOW_API_KEY` | — | benchmarking only; sent as `Authorization: Bearer` |
 
 Thresholds were calibrated on real captures: correct reads scored ≥ 0.94 mean OCR confidence while
@@ -271,7 +278,8 @@ foreach ($t in Get-ChildItem tests\test_*.py) { .\.venv\Scripts\python.exe $t.Fu
 | `test_tracker.py` | 16 | tracking, voting, debounce, fast path, regression cases from field logs |
 | `test_plate_rules.py` | 11 | TR rules, character correction, blue band, TR/foreign classification |
 | `test_gate.py` | 11 | Modbus framing, non-blocking pulse, pulse cap, allow-list, gate policy |
-| `test_dashboard.py` | 15 | REST API, CSRF/origin checks, path traversal, auth, MJPEG relay, port exclusivity |
+| `test_auth.py` | 18 | every endpoint × every role, first-run setup, sessions, lock-out, audit log, HTTPS |
+| `test_dashboard.py` | 14 | REST API, CSRF/origin checks, path traversal, MJPEG relay, port exclusivity |
 | `test_service_manager.py` | 7 | supervision, restart back-off, auth-failure handling, credential masking, DPAPI |
 | `test_roboflow.py` | 5 | response parsing, header auth, key redaction (no network) |
 | `test_performance.py` | 13 | motion gate, vehicle sensor + fallback, viewer-aware MJPEG, metrics, ROI parsing |
@@ -289,7 +297,11 @@ foreach ($t in Get-ChildItem tests\test_*.py) { .\.venv\Scripts\python.exe $t.Fu
 ├── allowlist.py             # allow-list
 ├── gate.py            # gate policy
 ├── dashboard.py              # web dashboard (API)
-├── static/index.html      # web dashboard (UI)
+├── static/index.html      # web dashboard (UI, administrator)
+├── static/login.html      # sign-in and first-run setup
+├── auth.py                # accounts, sessions, permission table
+├── audit.py               # audit log
+├── tls.py                 # local HTTPS certificate
 ├── service_manager.py     # service supervisor
 ├── credentials.py             # DPAPI credential store
 ├── camera_config.py        # ONVIF imaging tuning
@@ -310,7 +322,10 @@ Runtime data (git-ignored): `kayitlar/` (pass log + crops), `data/` (database + 
 
 - Plates and images are **personal data** (KVKK / GDPR). Only plate crops are stored, not full frames; runtime
   data never enters the repository. Define a retention period and a privacy notice before deployment.
-- Dashboard binds to `127.0.0.1` by default; LAN mode requires a password. State-changing requests are
+- Every endpoint is denied unless the permission table grants it to the signed-in role. Passwords are hashed with
+  scrypt; sessions are stored hashed; repeated failures are locked out. State changes are written to the audit log
+  *before* they run — if the log cannot be written, the barrier does not open from the dashboard.
+- Dashboard binds to `127.0.0.1` by default; the LAN is served over HTTPS only. State-changing requests are
   accepted only from the dashboard's own origin; file serving is restricted to `.jpg` crops.
 - Camera credentials never appear on command lines, logs or the API; stored only via DPAPI.
 - The camera ships with a default password and exposes credential hashes over unauthenticated ONVIF —
@@ -335,7 +350,7 @@ Runtime data (git-ignored): `kayitlar/` (pass log + crops), `data/` (database + 
 - [ ] Vehicle-presence gating from loop detector (DI1) and barrier state feedback (DI2)
 - [ ] Windows service / auto-start on boot, log rotation and retention policy
 - [ ] Varifocal ANPR camera + IR illuminator for night operation
-- [ ] Role-based access and audit log for the dashboard
+- [x] Role-based access and audit log for the dashboard (guard and resident screens pending)
 
 ## Documentation
 
