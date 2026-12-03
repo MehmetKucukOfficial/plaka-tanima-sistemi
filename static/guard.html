@@ -49,6 +49,8 @@
     <p id="mesaj" role="status"></p>
   </section>
   <section>
+    <h2>Bugünkü misafirler</h2>
+    <table style="margin-bottom:18px"><thead><tr><th>Plaka</th><th>Ad</th><th>Daire</th><th>Son gün</th></tr></thead><tbody id="misafirler"></tbody></table>
     <h2>Son 24 saatteki geçişler</h2>
     <div class="liste">
       <table><thead><tr><th>Zaman</th><th>Plaka</th><th>Görüntü</th><th>Bariyer</th></tr></thead><tbody id="gecisler"></tbody></table>
@@ -118,6 +120,15 @@ async function gecisler() {
   }));
   if (!l.length) { const tr = document.createElement("tr"), t = hucre("Son 24 saatte geçiş yok."); t.colSpan = 4; tr.append(t); $("#gecisler").append(tr); }
 }
+async function misafirler() {
+  const l = await api("/api/misafirler");
+  $("#misafirler").replaceChildren(...l.map((m) => {
+    const tr = document.createElement("tr"), p = document.createElement("b"); p.textContent = m.plaka;
+    tr.append(hucre(p), hucre(m.ad), hucre(m.daire), hucre(m.bitis.split("-").reverse().join(".") || "-")); return tr;
+  }));
+  if (!l.length) { const tr = document.createElement("tr"), t = hucre("Bugün misafir yok."); t.colSpan = 4; tr.append(t); $("#misafirler").append(tr); }
+}
+misafirler().catch(() => {}); setInterval(() => misafirler().catch(() => {}), 15000);
 $("#ac").addEventListener("click", async () => {
   if (!confirm("Bariyer şimdi açılsın mı?")) return;
   $("#ac").disabled = true; mesaj("");

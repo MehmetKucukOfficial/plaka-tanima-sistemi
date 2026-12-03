@@ -98,6 +98,32 @@ SEMALAR = [
     """
     ALTER TABLE kisiler ADD COLUMN kurtarma TEXT NOT NULL DEFAULT '';
     """,
+    # 7: sakin ekrani. istekler = arac/misafir istekleri (onaylanmadan kapiyi acmaz), acmalar = sakinin telefondan actiklari
+    #    daire_zamani: kisi daireye ne zaman yerlesti, onceki oturanin gecmisini gormesin
+    """
+    ALTER TABLE kisiler ADD COLUMN daire_zamani TEXT NOT NULL DEFAULT '';
+    UPDATE kisiler SET daire_zamani = datetime('now', 'localtime') WHERE daire_id IS NOT NULL;
+    CREATE TABLE istekler (
+        id INTEGER PRIMARY KEY,
+        kisi_id INTEGER NOT NULL REFERENCES kisiler(id) ON DELETE CASCADE,
+        daire_id INTEGER NOT NULL REFERENCES daireler(id),
+        tur TEXT NOT NULL CHECK (tur IN ('arac', 'misafir')),
+        plaka TEXT NOT NULL,
+        ad TEXT NOT NULL,
+        baslangic TEXT NOT NULL DEFAULT '',
+        bitis TEXT NOT NULL DEFAULT '',
+        durum TEXT NOT NULL DEFAULT 'bekliyor' CHECK (durum IN ('bekliyor', 'onaylandi', 'reddedildi', 'iptal')),
+        zaman TEXT NOT NULL,
+        arac_id INTEGER REFERENCES araclar(id) ON DELETE SET NULL
+    );
+    CREATE INDEX istekler_durum ON istekler(durum);
+    CREATE TABLE acmalar (
+        id INTEGER PRIMARY KEY,
+        kisi_id INTEGER NOT NULL REFERENCES kisiler(id) ON DELETE CASCADE,
+        zaman TEXT NOT NULL
+    );
+    CREATE INDEX acmalar_kisi ON acmalar(kisi_id, zaman);
+    """,
 ]
 
 

@@ -1,4 +1,4 @@
-"""Daireler ve kisilerin dairesi. (Arac ve misafir istekleri 4. asamada.)"""
+"""Daireler ve kisilerin dairesi. (Arac ve misafir istekleri: requests_store.py)"""
 from __future__ import annotations
 
 import database
@@ -35,14 +35,20 @@ class Daireler:
                 raise ValueError("Bu dairede kişi var; önce kişilerin dairesini değiştirin")
             if b.execute("SELECT 1 FROM araclar WHERE daire_id = ?", (no,)).fetchone():
                 raise ValueError("Bu dairenin araç geçmişi var, silinemez")
+            b.execute("DELETE FROM istekler WHERE daire_id = ?", (no,))
             b.execute("DELETE FROM daireler WHERE id = ?", (no,))
 
     def kisiyi_yerlestir(self, kullanici, ad):
         """ad bos ise kisi daireden cikarilir."""
         with database.baglan(self.yol, yaz=True) as b:
             no = self._no(b, ad) if ad else None
-            if not b.execute("UPDATE kisiler SET daire_id = ? WHERE kullanici = ? AND onay = 1", (no, str(kullanici))).rowcount:
+            k = b.execute("SELECT id, daire_id FROM kisiler WHERE kullanici = ? AND onay = 1", (str(kullanici),)).fetchone()
+            if not k:
                 raise ValueError("Böyle bir kullanıcı yok")
+            if k["daire_id"] == no:
+                return
+            b.execute("UPDATE kisiler SET daire_id = ?, daire_zamani = ? WHERE id = ?", (no, database.simdi(), k["id"]))
+            b.execute("UPDATE istekler SET durum = 'iptal' WHERE kisi_id = ? AND durum = 'bekliyor'", (k["id"],))
 
     @staticmethod
     def _no(b, ad) -> int:

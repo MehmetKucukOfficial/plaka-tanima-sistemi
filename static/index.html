@@ -35,7 +35,7 @@
     header { padding: 10px 12px; }
     section { padding: 12px; }
     .iki-sutun { grid-template-columns: 1fr; }
-    th:nth-child(5), td:nth-child(5) { display: none; }  /* dar ekranda guven sutunu gizli */
+    table:has(#gecis-tablo) :is(th, td):nth-child(5) { display: none; }  /* dar ekranda guven sutunu gizli */
   }
   .canli-etiket { position: absolute; top: 8px; left: 8px; background: #d32f2f; color: #fff; font-size: 11px; font-weight: 700;
                   letter-spacing: .8px; padding: 2px 8px 2px 18px; border-radius: 4px; }
@@ -181,6 +181,7 @@
         <label>Ad / araç<input name="ad" placeholder="Ahmet Yılmaz"></label>
         <label>Başlangıç (isteğe bağlı)<input type="date" name="baslangic"></label>
         <label>Bitiş (isteğe bağlı)<input type="date" name="bitis"></label>
+        <label>Daire (isteğe bağlı)<select name="daire" style="font:inherit;padding:7px"><option value="">-</option></select></label>
         <div class="genis">
           <input name="not" placeholder="Not (isteğe bağlı)">
           <input type="hidden" name="eski_plaka">
@@ -190,7 +191,7 @@
       </form>
       <div class="kaydirma" style="margin-top:14px">
         <table>
-          <thead><tr><th>Plaka</th><th>Ad</th><th>Geçerlilik</th><th>Not</th><th></th></tr></thead>
+          <thead><tr><th>Plaka</th><th>Ad</th><th>Daire</th><th>Geçerlilik</th><th>Not</th><th></th></tr></thead>
           <tbody id="izinli-tablo"></tbody>
         </table>
       </div>
@@ -207,6 +208,15 @@
           <tbody id="gecis-tablo"></tbody>
         </table>
       </div>
+    </section>
+
+    <section id="istek-bolum" hidden>
+      <h2>Araç ve misafir istekleri <span class="rozet bekle" id="istek-sayi"></span></h2>
+      <div class="kaydirma">
+        <table><thead><tr><th>Tür</th><th>Plaka</th><th>Ad</th><th>Tarih</th><th>Daire</th><th>İsteyen</th><th></th></tr></thead>
+          <tbody id="istek-tablo"></tbody></table>
+      </div>
+      <div class="alt-not">Onaylayınca plaka izinli listeye girer. Misafirin izni son günden sonra kendiliğinden biter.</div>
     </section>
 
     <section id="bekleyen-bolum" hidden>
@@ -394,14 +404,14 @@ async function izinliYenile() {
   const liste = await api("/api/izinli");
   $("#izinli-sayi").textContent = `(${liste.length})`;
   const tb = $("#izinli-tablo"); tb.replaceChildren();
-  if (!liste.length) { tb.append(el("tr", {}, el("td", { colspan: 5, class: "bos-liste" }, "Henüz izinli plaka yok. Yukarıdan ekleyin."))); return; }
+  if (!liste.length) { tb.append(el("tr", {}, el("td", { colspan: 6, class: "bos-liste" }, "Henüz izinli plaka yok. Yukarıdan ekleyin."))); return; }
   for (const k of liste) {
     let gecerlilik = "Süresiz";
     if (k.baslangic || k.bitis) gecerlilik = `${tarihGoster(k.baslangic) || "…"} – ${tarihGoster(k.bitis) || "…"}`;
     const durum = k.gecerli_mi ? el("span", { class: "soluk" }, gecerlilik)
                                : el("span", { class: "etiket e-IZINSIZ", title: k.aciklama }, gecerlilik + " · geçersiz");
     tb.append(el("tr", { "data-plaka": k.plaka },
-      el("td", {}, plakaRozet(k.gorunen)), el("td", {}, k.ad), el("td", {}, durum), el("td", { class: "soluk" }, k.not),
+      el("td", {}, plakaRozet(k.gorunen)), el("td", {}, k.ad), el("td", {}, k.daire || "-"), el("td", {}, durum), el("td", { class: "soluk" }, k.not),
       el("td", {}, el("div", { class: "islemler" },
         el("button", { type: "button", onclick: () => duzenle(k) }, "Düzenle"),
         el("button", { type: "button", class: "tehlike", onclick: () => sil(k) }, "Sil")))));
@@ -416,7 +426,7 @@ function formTemizle() {
 function duzenle(k) {
   const f = $("#izinli-form");
   f.plaka.value = k.gorunen; f.ad.value = k.ad || ""; f.baslangic.value = k.baslangic || ""; f.bitis.value = k.bitis || "";
-  f.not.value = k.not || ""; f.eski_plaka.value = k.plaka;
+  f.not.value = k.not || ""; f.daire.value = k.daire; f.eski_plaka.value = k.plaka;
   $("#kaydet").textContent = "Kaydet"; $("#vazgec").hidden = false;
   document.querySelectorAll("tr.duzenleniyor").forEach((t) => t.classList.remove("duzenleniyor"));
   document.querySelector(`tr[data-plaka="${CSS.escape(k.plaka)}"]`)?.classList.add("duzenleniyor");
@@ -573,7 +583,8 @@ const ISLEM_YAZI = { giris: "Giriş", cikis: "Çıkış", sifre: "Şifresini de�
   hesaplar: "Hesap ekledi", "hesaplar/sifre": "Başkasına yeni şifre verdi", "hesaplar/durum": "Hesap açtı/kapattı",
   "hesaplar/eposta": "E-posta değiştirdi", sifre_unuttum: "Şifre kodu istedi", sifre_yenile: "Kodla şifre yeniledi",
   sifre_kurtar: "Kurtarma koduyla şifre yeniledi", kurtarma: "Kurtarma kodu oluşturdu", daireler: "Daire ekledi",
-  "daireler/sil": "Daire sildi", "hesaplar/daire": "Kişinin dairesini değiştirdi" };
+  "daireler/sil": "Daire sildi", "hesaplar/daire": "Kişinin dairesini değiştirdi",
+  "sakin/istek": "Sakin istek gönderdi", "sakin/iptal": "Sakin isteğini iptal etti", "istekler/onayla": "İsteği onayladı", "istekler/reddet": "İsteği reddetti" };
 const SONUC_YAZI = { tamam: "Tamam", basladi: "Yarım kaldı", "hata 403": "İzin verilmedi", "hata 401": "Yanlış giriş", "hata 429": "Çok deneme" };
 let benim = "";
 async function hesapYenile() {
@@ -582,6 +593,8 @@ async function hesapYenile() {
   bekleyenGoster(bekleyen);
   if (document.activeElement?.closest?.("#hesap-tablo select")) return;  // acik secim yenilemede kapanmasin
   daireGoster(h);
+  const ds = $("#izinli-form").elements.daire, secili = ds.value;
+  if (document.activeElement !== ds) { ds.replaceChildren(el("option", { value: "" }, "-"), ...h.daireler.map((d) => el("option", { value: d.ad }, d.ad))); ds.value = secili; }
   $("#hesap-sayi").textContent = `(${onayli.length})`; $("#hesap-dosya").textContent = h.dosya;
   $("#hesap-tablo").replaceChildren(...onayli.map((k) => el("tr", {},
     el("td", {}, k.kullanici), el("td", {}, k.ad || "-"), el("td", {}, ROL_YAZI[k.rol] + (k.aktif ? "" : " (kapalı)")), daireSecimi(k, h.daireler),
@@ -616,6 +629,22 @@ $("#daire-form").addEventListener("submit", async (ev) => {
   const f = ev.target;
   if (await hesapIslem("/api/daireler", { hedef: f.elements.hedef.value }, "Daire eklendi")) f.reset();
 });
+async function istekYenile() {
+  const l = await api("/api/istekler");
+  $("#istek-bolum").hidden = !l.length; $("#istek-sayi").textContent = l.length;
+  $("#istek-tablo").replaceChildren(...l.map((i) => el("tr", {}, el("td", {}, i.tur === "misafir" ? "Misafir" : "Araç"),
+    el("td", {}, plakaRozet(i.plaka)), el("td", {}, i.ad), el("td", {}, i.bitis ? `${tarihGoster(i.baslangic)} – ${tarihGoster(i.bitis)}` : "Süresiz"),
+    el("td", {}, i.daire), el("td", {}, i.kisi), el("td", {}, el("div", { class: "islemler" },
+      el("button", { type: "button", class: "ana", onclick: () => istekKarar("onayla", i) }, "Onayla"),
+      el("button", { type: "button", class: "tehlike", onclick: () => istekKarar("reddet", i) }, "Reddet"))))));
+}
+async function istekKarar(ne, i) {
+  if (!confirm(ne === "onayla" ? `${i.plaka} onaylansın mı? Kapı bu plakaya açılacak.` : `${i.plaka} isteği reddedilsin mi?`)) return;
+  try { await api("/api/istekler/" + ne, { no: i.id }); bildir(ne === "onayla" ? "Onaylandı" : "Reddedildi"); }
+  catch (e) { bildir(e.message, true); }
+  istekYenile().catch(() => {}); izinliYenile().catch(() => {}); islemYenile().catch(() => {});
+}
+istekYenile().catch(() => {}); setInterval(() => istekYenile().catch(() => {}), 10000);
 let bekleyenSon = "";
 function bekleyenGoster(liste) {
   const ozet = JSON.stringify(liste);

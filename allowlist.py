@@ -87,21 +87,37 @@ class IzinliListe:
         self.yukle()
         return [dict(v) for v in self._kayitlar.values()]
 
-    def ekle_veya_guncelle(self, kayit: dict, eski_plaka: str | None = None) -> str:
-        """Kaydi ekler/gunceller; plakanin kompakt halini dondurur. Hatali girdide ValueError."""
+    def ekle_veya_guncelle(self, kayit: dict, eski_plaka: str | None = None, daire: str | None = None) -> str:
+        """Kaydi ekler/gunceller; plakanin kompakt halini dondurur. Hatali girdide ValueError.
+
+        daire: None = oldugu gibi kalir, '' = daireden cikar, ad = o daireye bagla."""
         k = kayit_denetle(kayit)
         plaka = k["plaka"]
         eski = temizle(eski_plaka or "")
         an = database.simdi()
-        with database.baglan(self.yol) as b:
+        with database.baglan(self.yol, yaz=True) as b:
+            onceki = b.execute("SELECT daire_id FROM araclar WHERE plaka = ? AND silinme IS NULL", (eski or plaka,)).fetchone()
+            no = onceki["daire_id"] if onceki else None
+            if daire is not None:
+                s = b.execute("SELECT id FROM daireler WHERE ad = ?", (str(daire),)).fetchone()
+                if daire and not s:
+                    raise ValueError("Böyle bir daire yok")
+                no = s["id"] if s else None
+            # daire degisti: eski kayit kapanir, yeni daire eskisinin gecislerini gormez
+            b.execute("UPDATE araclar SET silinme = ? WHERE plaka = ? AND silinme IS NULL AND daire_id IS NOT ?", (an, plaka, no))
             if eski and eski != plaka:  # plaka degisti: eski kayit kapanir, gecmisi karismaz
                 b.execute("UPDATE araclar SET silinme = ? WHERE plaka = ? AND silinme IS NULL", (an, eski))
-            b.execute("INSERT INTO araclar (plaka, ad, baslangic, bitis, notu, eklenme) VALUES (?,?,?,?,?,?) "
+            b.execute("INSERT INTO araclar (plaka, ad, baslangic, bitis, notu, eklenme, daire_id) VALUES (?,?,?,?,?,?,?) "
                       "ON CONFLICT (plaka) WHERE silinme IS NULL DO UPDATE SET ad = excluded.ad, "
                       "baslangic = excluded.baslangic, bitis = excluded.bitis, notu = excluded.notu",
-                      (plaka, k["ad"], k["baslangic"], k["bitis"], k["not"], an))
+                      (plaka, k["ad"], k["baslangic"], k["bitis"], k["not"], an, no))
         self.yukle()
         return plaka
+
+    def daireleri(self) -> dict[str, str]:
+        with database.baglan(self.yol) as b:
+            return {s[0]: s[1] for s in b.execute("SELECT a.plaka, d.ad FROM araclar a JOIN daireler d ON d.id = a.daire_id "
+                                                  "WHERE a.silinme IS NULL")}
 
     def ozet(self) -> str:
         """Listenin parmak izi: iki taraftaki liste ayni mi?"""

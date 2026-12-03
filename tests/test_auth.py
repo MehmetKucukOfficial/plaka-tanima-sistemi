@@ -56,14 +56,15 @@ def test_her_adres_her_rol():
               "sakin": kisi_ekle(p, "sakin", auth.SAKIN)}
     beklenen = {  # tablodan bagimsiz: tablo yanlislikla genislerse test yakalasin
         "gorevli": {"/hesabim.js", "/api/kurtarma", "/api/ben", "/api/sifre", "/api/durum", "/api/gecisler", "/kayit/", "/onizleme.jpg", "/canli.mjpg",
-                    "/api/bariyer/ac"},
-        "sakin": {"/hesabim.js", "/api/kurtarma", "/api/ben", "/api/sifre"}, "": set()}
+                    "/api/bariyer/ac", "/api/misafirler"},
+        "sakin": {"/hesabim.js", "/api/kurtarma", "/api/ben", "/api/sifre", "/api/gecisler", "/kayit/", "/api/bariyer/ac",
+                  "/api/sakin", "/api/sakin/istek", "/api/sakin/iptal"}, "": set()}
     for (yontem, yol), roller in auth.YETKILER.items():
         if auth.HERKES in roller or yol == "/api/cikis":
             continue
         for rol, anahtar in oturum.items():
             kod, _ = iste(taban, yol, {} if yontem == "POST" else None, oturum=anahtar)
-            if rol == "yonetici" or yol in beklenen[rol]:
+            if (rol == "yonetici" and not yol.startswith("/api/sakin")) or yol in beklenen.get(rol, ()):
                 assert kod not in (401, 403), (rol, yontem, yol, kod)
             else:
                 assert kod == (403 if rol else 401), (rol, yontem, yol, kod)

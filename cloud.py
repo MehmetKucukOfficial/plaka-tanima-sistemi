@@ -133,6 +133,7 @@ class BulutPanel(dashboard.Panel):
         super().__init__(liste, kapi, kayit_klasoru, os.path.join(kayit_klasoru, "onizleme-yok.jpg"), "http://127.0.0.1:1/",
                          UzakOkuma(kapi), os.path.join(kayit_klasoru, "kimlik-yok.bin"))
         self.kapi = kapi
+        self.sakin_acabilir = False
 
     def okumayi_baslat(self, *a, **k):
         self.yonetici.baslat()

@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plaka Tanıma – Sakin</title>
+<style>
+  [hidden] { display: none !important; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f4f5f7; color: #1d2330; font: 16px/1.45 "Segoe UI", system-ui, sans-serif; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; background: #fff; border-bottom: 1px solid #e3e6ec; }
+  h1 { font-size: 18px; margin: 0; margin-right: auto; }
+  h2 { font-size: 16px; margin: 0 0 8px; }
+  main { max-width: 560px; margin: 0 auto; padding: 14px; display: grid; gap: 14px; }
+  section { background: #fff; border: 1px solid #e3e6ec; border-radius: 10px; padding: 14px; }
+  button { font: inherit; border: 1px solid #c4c9d3; background: #fff; border-radius: 7px; padding: 8px 12px; min-height: 44px; cursor: pointer; }
+  button:disabled { opacity: .55; }
+  .ana { background: #1f5fbf; border-color: #1f5fbf; color: #fff; font-weight: 600; width: 100%; }
+  #ac { padding: 18px; font-size: 20px; }
+  label { display: block; margin: 8px 0; font-size: 14px; }
+  input { width: 100%; font: inherit; padding: 10px; border: 1px solid #c4c9d3; border-radius: 7px; }
+  .iki { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+  summary { cursor: pointer; padding: 10px 0; font-weight: 600; color: #1f5fbf; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid #e3e6ec; }
+  li > div { flex: 1; min-width: 130px; overflow-wrap: anywhere; }
+  li img { height: 34px; max-width: 110px; border-radius: 3px; }
+  .rozet { padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; background: #eef0f4; }
+  .iyi { background: #e6f4ec; color: #1e8e4e; } .kotu { background: #fbeaea; color: #c0392b; } .bekle { background: #fdf3e1; color: #8a5a12; }
+  .soluk { color: #5c6475; font-size: 14px; }
+  #mesaj { position: sticky; bottom: 8px; margin: 0; padding: 12px; border-radius: 8px; background: #1e8e4e; color: #fff; font-weight: 600; }
+  #mesaj:empty { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Sakin ekranı</h1>
+  <span class="soluk" id="ben"></span>
+  <button type="button" id="hesabim">Hesabım</button>
+  <button type="button" id="cikis">Çıkış</button>
+</header>
+<main>
+  <section id="dairesiz" hidden><b>Hesabınız henüz bir daireye bağlı değil.</b> Yöneticinize başvurun.</section>
+  <section class="daireli">
+    <button type="button" class="ana" id="ac">Kapıyı aç</button>
+    <p class="soluk" id="ac-not" style="margin:8px 0 0"></p>
+  </section>
+  <section class="daireli">
+    <h2>Araçlarım</h2>
+    <ul id="araclar"></ul>
+    <details class="istek"><summary>Araç ekleme isteği gönder</summary>
+      <form data-tur="arac" autocomplete="off">
+        <label>Plaka<input name="plaka" placeholder="34 ABC 123" autocapitalize="characters" required></label>
+        <label>Araç ya da sahibinin adı<input name="ad" maxlength="60" required></label>
+        <button class="ana">Yöneticiye gönder</button>
+      </form></details>
+  </section>
+  <section class="daireli">
+    <h2>Misafirlerim</h2>
+    <ul id="misafirler"></ul>
+    <details class="istek"><summary>Misafir isteği gönder</summary>
+      <form data-tur="misafir" autocomplete="off">
+        <label>Plaka<input name="plaka" placeholder="34 ABC 123" autocapitalize="characters" required></label>
+        <label>Misafirin adı<input name="ad" maxlength="60" required></label>
+        <div class="iki"><label>Geliş günü<input name="baslangic" type="date" required></label>
+          <label>Gidiş günü<input name="bitis" type="date" required></label></div>
+        <p class="soluk">Yönetici onaylayınca kapı yalnızca bu günlerde açılır.</p>
+        <button class="ana">Yöneticiye gönder</button>
+      </form></details>
+  </section>
+  <section class="daireli">
+    <h2>Geçmişim</h2>
+    <ul id="gecmis"></ul>
+  </section>
+  <p id="mesaj" role="status"></p>
+</main>
+<script src="/hesabim.js"></script>
+<script>
+const $ = (s) => document.querySelector(s);
+const DURUM = { bekliyor: ["Bekliyor", "bekle"], onaylandi: ["Onaylandı", "iyi"], reddedildi: ["Reddedildi", "kotu"],
+                iptal: ["İptal edildi", ""], bitti: ["Süresi bitti", ""], kaldirildi: ["Kaldırıldı", "kotu"] };
+const BARIYER = { ACILDI: ["Açıldı", "iyi"], IZINSIZ: ["İzinsiz", "kotu"], HATA: ["Hata", "kotu"],
+                  IZINLI_TEST: ["İzinli (test)", "bekle"], IZINLI_ACILMADI: ["Açılmadı", "bekle"] };
+async function api(yol, govde) {
+  const c = await fetch(yol, govde ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(govde) } : {});
+  const v = await c.json().catch(() => ({}));
+  if (c.status === 401) location.reload();
+  if (!c.ok) throw new Error(v.hata || `Sunucu hatası (${c.status})`);
+  return v;
+}
+let mesajZamani;
+function mesaj(metin, hata) {
+  $("#mesaj").textContent = metin; $("#mesaj").style.background = hata ? "#c0392b" : "#1e8e4e";
+  clearTimeout(mesajZamani); mesajZamani = setTimeout(() => ($("#mesaj").textContent = ""), 6000);
+}
+const gun = (t) => t.split("-").reverse().join(".");
+function el(ad, metin, sinif) { const e = document.createElement(ad); e.textContent = metin; if (sinif) e.className = sinif; return e; }
+function satir(baslik, alt, ...sag) {
+  const li = document.createElement("li"), d = document.createElement("div");
+  d.append(el("b", baslik), document.createElement("br"), el("span", alt, "soluk"));
+  li.append(d, ...sag); return li;
+}
+function liste(id, satirlar, bos) { $(id).replaceChildren(...(satirlar.length ? satirlar : [el("li", bos, "soluk")])); }
+function istekSatiri(i) {
+  const [yazi, renk] = DURUM[i.durum], sag = [el("span", yazi, "rozet " + renk)];
+  if (i.durum === "bekliyor" || (i.durum === "onaylandi" && i.tur === "misafir")) {
+    const b = el("button", "İptal et"); b.type = "button";
+    b.addEventListener("click", async () => {
+      if (!confirm(`${i.plaka} iptal edilsin mi?` + (i.durum === "onaylandi" ? " Kapı bu plakaya artık açılmaz." : ""))) return;
+      try { await api("/api/sakin/iptal", { no: i.id }); mesaj("İptal edildi"); } catch (e) { mesaj(e.message, true); }
+      yenile();
+    });
+    sag.push(b);
+  }
+  return satir(i.plaka, i.ad + (i.bitis ? `, ${gun(i.baslangic)} – ${gun(i.bitis)}` : ""), ...sag);
+}
+let sonGecmis = "", mesgul = false;
+async function yenile() {
+  try {
+    const d = await api("/api/sakin");
+    $("#dairesiz").hidden = !!d.daire;
+    document.querySelectorAll(".daireli").forEach((s) => (s.hidden = !d.daire));
+    document.querySelectorAll(".istek").forEach((s) => (s.hidden = !d.istek_acik));
+    $("#ac").disabled = mesgul || !d.acabilir || !d.kalan;
+    $("#ac-not").textContent = !d.acabilir ? "Kapı yalnızca binanın ağına bağlıyken açılır." : `Bugün kalan hakkınız: ${d.kalan}. Her açma kaydedilir.`;
+    if (!d.daire) return;
+    $("#ben").textContent = ben + " · " + d.daire;
+    liste("#araclar", [...d.araclar.map((a) => satir(a.plaka, a.ad + (a.bitis ? `, son gün ${gun(a.bitis)}` : ""), el("span", "İzinli", "rozet iyi"))),
+      ...d.istekler.filter((i) => i.tur === "arac" && i.durum !== "onaylandi").map(istekSatiri)], "Kayıtlı aracınız yok.");
+    liste("#misafirler", d.istekler.filter((i) => i.tur === "misafir").map(istekSatiri), "Misafir isteğiniz yok.");
+    const g = await api("/api/gecisler"), o = JSON.stringify(g);
+    if (o === sonGecmis) return;
+    sonGecmis = o;
+    liste("#gecmis", g.map((s) => {
+      const [yazi, renk] = BARIYER[s.bariyer] || [s.bariyer || "-", ""], sag = [];
+      if (s.dosya) { const r = new Image(); r.loading = "lazy"; r.alt = s.plaka; r.src = "/kayit/" + encodeURIComponent(s.dosya); sag.push(r); }
+      return satir(s.plaka === "-" ? "Telefondan açtınız" : s.plaka, `${gun(s.tarih)} ${s.saat}`, ...sag, el("span", yazi, "rozet " + renk));
+    }), "Henüz geçiş yok.");
+  } catch (e) { mesaj(e.message, true); }
+}
+$("#ac").addEventListener("click", async () => {
+  if (!confirm("Kapı şimdi açılsın mı?")) return;
+  mesgul = true; $("#ac").disabled = true;
+  try { await api("/api/bariyer/ac", {}); mesaj("Kapı açıldı"); } catch (e) { mesaj(e.message, true); }
+  mesgul = false; yenile();
+});
+document.querySelectorAll("form[data-tur]").forEach((f) => f.addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const b = f.querySelector("button"); b.disabled = true;
+  try {
+    await api("/api/sakin/istek", { tur: f.dataset.tur, ...Object.fromEntries(new FormData(f)) });
+    f.reset(); f.closest("details").open = false; mesaj("İsteğiniz yöneticiye gönderildi");
+  } catch (e) { mesaj(e.message, true); }
+  b.disabled = false; yenile();
+}));
+$("#cikis").addEventListener("click", async () => { try { await api("/api/cikis", {}); location.reload(); } catch (e) { mesaj(e.message, true); } });
+$("#hesabim").addEventListener("click", () => hesabimAc());
+let ben = "";
+api("/api/ben").then((b) => { ben = b.ad || b.kullanici; $("#ben").textContent = ben; yenile(); }).catch((e) => mesaj(e.message, true));
+setInterval(yenile, 10000);
+</script>
+</body>
+</html>

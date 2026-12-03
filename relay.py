@@ -10,10 +10,14 @@ Guvenlik:
 """
 from __future__ import annotations
 
+import os
 import socket
 import struct
+import tempfile
 import threading
 import time
+
+from file_lock import kilitli
 
 MAKS_DARBE_MS = 5000
 
@@ -96,6 +100,16 @@ class RoleKarti:
             self.son_hata = str(e)
             return False
 
+    def _darbe_kilidi(self, kanal: int, sure_ms: int):
+        """Panel ve plaka okuma ayni anda acarsa ilkinin 'kapat'i ikincinin darbesini yarida kesmesin: ikincisi bekler.
+        Kilit alinamazsa kapi yine acilir. Birakma fonksiyonunu dondurur."""
+        kilit = kilitli(os.path.join(tempfile.gettempdir(), f"anpr_role_{self.ip}_{self.port}_{kanal}"), sure_ms / 1000 + 1)
+        try:
+            kilit.__enter__()
+        except OSError:  # TimeoutError dahil
+            return lambda: None
+        return lambda: kilit.__exit__(None, None, None)
+
     def darbe(self, kanal: int, sure_ms: int = 1000, bekle: bool = False) -> bool:
         """Roleyi sure_ms boyunca acar, sonra kapatir. Varsayilan: arka planda (program beklemez).
 
@@ -103,8 +117,10 @@ class RoleKarti:
         """
         self._kanal_kontrol(kanal)
         sure_ms = max(50, min(int(sure_ms), MAKS_DARBE_MS))
+        birak = self._darbe_kilidi(kanal, sure_ms)
         if not self.ac(kanal):
             self.kapat(kanal)  # yarim kalmis bir acmaya karsi
+            birak()
             return False
 
         def kapat_sonra():
@@ -115,6 +131,7 @@ class RoleKarti:
                     if self.kapat(kanal):
                         break
                     time.sleep(0.2)
+                birak()
 
         if bekle:
             kapat_sonra()
