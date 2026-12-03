@@ -10,10 +10,18 @@ checks them against an allow-list and opens a gate barrier through a Modbus TCP 
 local web dashboard for operations. Built and validated as an R&D / feasibility study on commodity
 hardware (3 MP IP camera + Waveshare Modbus PoE ETH relay), with a focus on Turkish plates.
 
-![Dashboard](docs/images/dashboard.png)
+### In the browser
 
-*Web dashboard: live camera feed with plate overlays, allow-list management, pass log with plate crops
-and barrier outcome, manual gate override and service health.*
+![Admin screen in a desktop browser: live camera, pending approvals and recent passes](docs/images/dashboard.png)
+
+![Records tab: pass log with plate crops and barrier outcome](docs/images/dashboard-log.png)
+
+### On the phone
+
+![Phone screens: admin home, vehicles, records, guard and resident](docs/images/mobile.png)
+
+*Everything runs in the web browser; there is no app to install. The admin screen has five tabs, and guards
+and residents have their own simple screens. All names, plates and camera images above are sample data.*
 
 ---
 
