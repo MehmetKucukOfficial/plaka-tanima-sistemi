@@ -24,15 +24,27 @@
       <button type="button" data-a="kapat">Kapat</button>
     </div>`;
   document.body.append(kutu);
+  // kodu olmayan, sifresini unutmadan once uyarilir: unuttuktan sonra kod alinamaz
+  const serit = document.createElement("div");
+  serit.hidden = true;
+  serit.style.cssText = "background:#fdf3e1;color:#6b4510;padding:10px 24px;font-size:14px";
+  serit.append("Kurtarma kodunuz yok. Şifrenizi unutursanız kendiniz yenileyemezsiniz. ");
+  const simdi = document.createElement("button");
+  simdi.type = "button"; simdi.textContent = "Şimdi kod oluştur"; simdi.style.marginLeft = "8px";
+  simdi.addEventListener("click", () => { hesabimAc(); form("kod").scrollIntoView({ block: "end" }); form("kod").elements.sifre.focus(); });
+  serit.append(simdi);
+  document.querySelector("header").after(serit);
   const al = (a) => kutu.querySelector(`[data-a="${a}"]`), form = (f) => kutu.querySelector(`[data-f="${f}"]`);
   async function durum() {
     const b = await api("/api/ben");
+    serit.hidden = b.kurtarma;
     al("durum").textContent = b.kurtarma ? "Kodunuz var. Yenisini oluşturursanız eskisi geçersiz olur." : "Henüz kodunuz yok.";
     al("durum").style.color = b.kurtarma ? "#1e8e4e" : "#c0392b";
   }
   function temizle() { al("hata").textContent = al("tamam").textContent = ""; }
   function kodSil() { al("sonuc").hidden = true; kutu.querySelector(".kod").textContent = ""; }
   window.hesabimAc = () => { form("sifre").reset(); form("kod").reset(); temizle(); kodSil(); durum().catch(() => {}); kutu.showModal(); };
+  addEventListener("DOMContentLoaded", () => durum().catch(() => {}));  // api() sayfanin kendi betiginde
   al("kapat").addEventListener("click", () => kutu.close());
   kutu.addEventListener("close", kodSil);
   form("sifre").addEventListener("submit", async (ev) => {

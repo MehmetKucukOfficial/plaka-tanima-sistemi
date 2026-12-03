@@ -43,6 +43,15 @@
     <button id="gonder">Giriş yap</button>
   </form>
   <p id="unuttum" style="margin-top:14px" hidden><a href="#kurtar">Şifremi unuttum</a></p>
+  <details id="kod-yok" style="margin-top:14px" hidden>
+    <summary>Kurtarma kodum nerede?</summary>
+    <ul>
+      <li>Kod, panele girdikten sonra sağ üstteki <b>Hesabım → Yeni kod oluştur</b> ile alınır ve yalnızca bir kez gösterilir.</li>
+      <li>Şifre unutulduktan sonra kod alınamaz.</li>
+      <li>Kodu olmayan görevli ve sakine yönetici panelden yeni şifre verir.</li>
+      <li>Kodu olmayan yönetici, sistemin kurulu olduğu bilgisayarda <b>Plaka Tanıma Şifre Sıfırla</b> kısayolunu kullanır.</li>
+    </ul>
+  </details>
   <p id="eposta-yolu" style="margin-top:14px" hidden><a href="#unuttum">Kodum yok, e-postama kod gönder</a></p>
   <p id="geri" style="margin-top:14px" hidden><a href="#giris">Giriş ekranına dön</a></p>
   <button id="cikis" type="button" hidden>Çıkış</button>
@@ -65,7 +74,7 @@ const EKRAN = {
   giris: { baslik: "Giriş yap", aciklama: "Hesabınızla giriş yapın.", dugme: "Giriş yap", yol: "/api/giris" },
   kayit: { baslik: "Kayıt ol", aciklama: "Kaydınızı yönetici onayladıktan sonra girebilirsiniz. Şifre en az 8 karakter olmalı.",
            dugme: "Kayıt ol", yol: "/api/kayit_ol" },
-  kurtar: { baslik: "Şifremi unuttum", aciklama: "Daha önce kâğıda yazdığınız kurtarma kodunu ve yeni şifrenizi girin. Kodunuz yoksa yöneticinize başvurun.",
+  kurtar: { baslik: "Şifremi unuttum", aciklama: "Daha önce kâğıda yazdığınız kurtarma kodunu ve yeni şifrenizi girin.",
             dugme: "Şifreyi değiştir", yol: "/api/sifre_kurtar" },
   unuttum: { baslik: "E-postayla yenile", aciklama: "Kullanıcı adınızı yazın. Hesabınızda e-posta varsa 15 dakika geçerli bir kod gider. Yönetici hesabı buradan yenilenmez.",
              dugme: "Kod gönder", yol: "/api/sifre_unuttum" },
@@ -83,7 +92,7 @@ function goster(ad) {
   $("#eposta-alani").hidden = $("#ad-alani").hidden; $("#kvkk").hidden = ad !== "kayit";
   $("#kod-alani").hidden = !kodlu; f.kod.required = kodlu; $("#kod-yazi").textContent = ad === "kurtar" ? "Kurtarma kodu" : "E-postadaki 8 haneli kod"; f.kod.value = "";
   $("#sifre-alani").hidden = ad === "unuttum"; f.sifre.required = ad !== "unuttum"; $("#sifre-yazi").textContent = kodlu ? "Yeni şifre" : "Şifre";
-  $("#unuttum").hidden = ad !== "giris"; $("#eposta-yolu").hidden = ad !== "kurtar" || !eposta; $("#geri").hidden = !["unuttum", "yenile", "kurtar"].includes(ad);
+  $("#unuttum").hidden = ad !== "giris"; $("#kod-yok").hidden = ad !== "kurtar"; $("#eposta-yolu").hidden = ad !== "kurtar" || !eposta; $("#geri").hidden = !["unuttum", "yenile", "kurtar"].includes(ad);
   $("#daire-alani").hidden = ad !== "kayit";
   f.ad.required = f.daire.required = ad === "kayit"; f.tekrar.required = yeni;
   f.sifre.value = f.tekrar.value = ""; f.sifre.autocomplete = yeni ? "new-password" : "current-password";
