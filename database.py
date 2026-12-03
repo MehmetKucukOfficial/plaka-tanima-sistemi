@@ -94,6 +94,10 @@ SEMALAR = [
     """
     CREATE TABLE buluta_giden (ozet TEXT PRIMARY KEY);
     """,
+    # 6: kurtarma kodunun ozeti (bos: kod yok). Kodun kendisi saklanmaz.
+    """
+    ALTER TABLE kisiler ADD COLUMN kurtarma TEXT NOT NULL DEFAULT '';
+    """,
 ]
 
 

@@ -55,9 +55,9 @@ def test_her_adres_her_rol():
     oturum = {"": None, "yonetici": OTURUM[taban], "gorevli": kisi_ekle(p, "gorevli", auth.GOREVLI),
               "sakin": kisi_ekle(p, "sakin", auth.SAKIN)}
     beklenen = {  # tablodan bagimsiz: tablo yanlislikla genislerse test yakalasin
-        "gorevli": {"/api/ben", "/api/sifre", "/api/durum", "/api/gecisler", "/kayit/", "/onizleme.jpg", "/canli.mjpg",
+        "gorevli": {"/hesabim.js", "/api/kurtarma", "/api/ben", "/api/sifre", "/api/durum", "/api/gecisler", "/kayit/", "/onizleme.jpg", "/canli.mjpg",
                     "/api/bariyer/ac"},
-        "sakin": {"/api/ben", "/api/sifre"}, "": set()}
+        "sakin": {"/hesabim.js", "/api/kurtarma", "/api/ben", "/api/sifre"}, "": set()}
     for (yontem, yol), roller in auth.YETKILER.items():
         if auth.HERKES in roller or yol == "/api/cikis":
             continue
@@ -87,6 +87,73 @@ def test_girissiz_yalnizca_giris_sayfasi():
         assert b"izinli-form" not in iste(taban, "/", oturum=kisi_ekle(p, rol, rol))[1]
     assert b"izinli-form" in iste(taban, "/")[1]
     assert iste(taban, "/api/saglik", oturum=None)[1] == {"tamam": True}
+    kapat(s, r)
+
+
+def test_her_rol_kendi_ekranini_gorur():
+    taban, p, s, r = kur()
+    g, k = (iste(taban, "/", oturum=kisi_ekle(p, rol, rol))[1].decode() for rol in (auth.GOREVLI, auth.SAKIN))
+    assert "Görevli ekranı" in g and "hesap-form" not in g and "Görevli ekranı" not in k
+    assert "Görevli ekranı" not in iste(taban, "/", oturum=None)[1].decode()
+    kapat(s, r)
+
+
+def test_kurtarma_kodu():
+    taban, p, s, r = kur()
+    p.hesaplar._yenile_sayaci = auth.DenemeSayaci(100)
+    SIFRE2 = SIFRE + "x"
+    g = kisi_ekle(p, "gorevli", auth.GOREVLI)
+
+    def kurtar(kod, kim="gorevli", sifre=SIFRE2):
+        return iste(taban, "/api/sifre_kurtar", {"kullanici": kim, "kod": kod, "sifre": sifre}, oturum=None)[0]
+    assert kurtar("") == kurtar(None) == 400, "kodu olmayan hesap bos kodla acilmaz"
+    assert iste(taban, "/api/kurtarma", {"sifre": SIFRE2}, oturum=g)[0] == 400, "sifre yeniden sorulur"
+    assert iste(taban, "/api/ben", oturum=g)[1]["kurtarma"] is False
+    eski = iste(taban, "/api/kurtarma", {"sifre": SIFRE}, oturum=g)[1]["kod"]
+    kod = iste(taban, "/api/kurtarma", {"sifre": SIFRE}, oturum=g)[1]["kod"]
+    assert len(kod) == 24 and iste(taban, "/api/ben", oturum=g)[1]["kurtarma"] is True
+    with open(p.liste.yol, "rb") as f:
+        assert kod.replace("-", "").encode() not in f.read(), "kod acik saklanmaz"
+    assert kod not in json.dumps(iste(taban, "/api/islemler")[1]) + json.dumps(iste(taban, "/api/hesaplar")[1])
+    assert kurtar(eski) == 400 and kurtar(kod, "yonetici") == 400 and kurtar(kod, sifre=SIFRE[:4]) == 400
+    assert kurtar(kod.lower().replace("-", " ")) == 200
+    assert iste(taban, "/api/ben", oturum=g)[0] == 401 and p.hesaplar.giris("gorevli", SIFRE2, "a")
+    assert kurtar(kod) == 400, "kod bir kez kullanilir"
+    # kapali hesap kurtarilamaz; sifre degisince kod duser; yonetici icin de calisir
+    g = p.hesaplar.giris("gorevli", SIFRE2, "b")[0]
+    kod = iste(taban, "/api/kurtarma", {"sifre": SIFRE2}, oturum=g)[1]["kod"]
+    assert iste(taban, "/api/hesaplar/durum", {"hedef": "gorevli", "aktif": False})[0] == 200 and kurtar(kod) == 400
+    assert iste(taban, "/api/hesaplar/durum", {"hedef": "gorevli", "aktif": True})[0] == 200
+    assert iste(taban, "/api/hesaplar/sifre", {"hedef": "gorevli", "sifre": SIFRE})[0] == 200 and kurtar(kod) == 400
+    y = iste(taban, "/api/kurtarma", {"sifre": SIFRE})[1]["kod"]
+    assert kurtar(y, "yonetici") == 200 and p.hesaplar.giris("yonetici", SIFRE2, "c")
+    kapat(s, r)
+
+
+def test_kurtarma_denemesi_sinirli():
+    taban, p, s, r = kur()
+    kodlar = [iste(taban, "/api/sifre_kurtar", {"kullanici": "yonetici", "kod": "x", "sifre": SIFRE}, oturum=None)[0] for _ in range(11)]
+    assert kodlar == [400] * 10 + [429]
+    kapat(s, r)
+
+
+def test_daireler():
+    taban, p, s, r = kur()
+    kisi_ekle(p, "ayse", auth.SAKIN)
+
+    def d(yol, **g):
+        return iste(taban, "/api/" + yol, g)[0]
+    assert d("daireler", hedef=" B-12 ") == 200
+    for kotu in ("b-12", "", "x" * 41, None, 5, "a\x00b"):
+        assert d("daireler", hedef=kotu) == 400, kotu
+    assert d("hesaplar/daire", hedef="ayse", daire="yok") == 400 and d("hesaplar/daire", hedef="yok", daire="B-12") == 400
+    assert d("hesaplar/daire", hedef="ayse", daire="B-12") == 200
+    h = iste(taban, "/api/hesaplar")[1]
+    assert h["daireler"] == [{"ad": "B-12", "kisi": 1}] and [k["daire"] for k in h["kisiler"] if k["kullanici"] == "ayse"] == ["B-12"]
+    assert d("daireler/sil", hedef="B-12") == 400, "kisisi olan daire silinmez"
+    assert d("hesaplar/daire", hedef="ayse", daire="") == 200
+    assert d("daireler/sil", hedef="B-12") == 200 and d("daireler/sil", hedef="B-12") == 400
+    assert iste(taban, "/api/hesaplar")[1]["daireler"] == []
     kapat(s, r)
 
 

@@ -115,7 +115,7 @@
     <span class="rozet" id="d-okuma">Plaka okuma</span>
   </div>
   <span class="soluk" id="ben"></span>
-  <button type="button" id="sifre-ac">Şifre değiştir</button>
+  <button type="button" id="hesabim">Hesabım</button>
   <button type="button" id="cikis">Çıkış</button>
 </header>
 
@@ -219,6 +219,17 @@
     </section>
 
     <section>
+      <h2>Daireler <span class="sayi" id="daire-sayi"></span></h2>
+      <form class="arac-cubugu" id="daire-form" autocomplete="off">
+        <input name="hedef" maxlength="40" placeholder="Daire adı (örnek: B-12)" aria-label="Daire adı" required>
+        <button class="ana">Daire ekle</button>
+      </form>
+      <div class="kaydirma" style="max-height:260px">
+        <table><thead><tr><th>Daire</th><th>Kişiler</th><th></th></tr></thead><tbody id="daire-tablo"></tbody></table>
+      </div>
+    </section>
+
+    <section>
       <h2>Hesaplar <span class="sayi" id="hesap-sayi"></span></h2>
       <form class="ekle" id="hesap-form" autocomplete="off">
         <label>Kullanıcı adı<input name="hedef" placeholder="ali.yilmaz" autocomplete="off" required></label>
@@ -230,7 +241,7 @@
         <div class="genis"><button class="ana" type="submit">Hesap ekle</button></div>
       </form>
       <div class="kaydirma" style="margin-top:14px">
-        <table><thead><tr><th>Kullanıcı adı</th><th>Ad</th><th>Rol</th><th>E-posta</th><th>Şifre</th><th></th></tr></thead>
+        <table><thead><tr><th>Kullanıcı adı</th><th>Ad</th><th>Rol</th><th>Daire</th><th>E-posta</th><th>Kurtarma kodu</th><th></th></tr></thead>
           <tbody id="hesap-tablo"></tbody></table>
       </div>
       <div class="alt-not">Tutulduğu dosya: <code id="hesap-dosya" style="overflow-wrap:anywhere"></code></div>
@@ -255,18 +266,9 @@
     <div class="dugme-satiri"><button class="ana">Kaydet</button><button type="button" id="sifirla-vazgec">Vazgeç</button></div>
   </form>
 </dialog>
-<dialog id="sifre-kutu" style="border:1px solid var(--cizgi);border-radius:10px;padding:18px;max-width:340px">
-  <form id="sifre-form">
-    <label>Şu anki şifre<input name="eski" type="password" autocomplete="current-password" required></label>
-    <label>Yeni şifre (en az 8 karakter)<input name="yeni" type="password" autocomplete="new-password" minlength="8" required></label>
-    <label>Yeni şifre tekrar<input name="yeni2" type="password" autocomplete="new-password" minlength="8" required></label>
-    <div class="alt-not">Diğer cihazlardaki oturumlar kapanır.</div>
-    <div class="alt-not" id="sifre-hata" style="color:var(--kirmizi)"></div>
-    <div class="dugme-satiri"><button class="ana">Değiştir</button><button type="button" id="sifre-vazgec">Vazgeç</button></div>
-  </form>
-</dialog>
 <div id="bildirim"></div>
 
+<script src="/hesabim.js"></script>
 <script>
 const $ = (s) => document.querySelector(s);
 const BARIYER_YAZI = { ACILDI: "Açıldı", IZINSIZ: "İzinsiz", HATA: "Hata", IZINLI_TEST: "İzinli (test)",
@@ -569,16 +571,21 @@ const ISLEM_YAZI = { giris: "Giriş", cikis: "Çıkış", sifre: "Şifresini de�
   "okuma/kimlik_sil": "Kamera şifresini sildi", bakim: "Bakım çalıştırdı", arsiv_indir: "Arşiv indirdi",
   kayit_ol: "Kayıt oldu", "hesaplar/onayla": "Kaydı onayladı", "hesaplar/reddet": "Kaydı reddetti",
   hesaplar: "Hesap ekledi", "hesaplar/sifre": "Başkasına yeni şifre verdi", "hesaplar/durum": "Hesap açtı/kapattı",
-  "hesaplar/eposta": "E-posta değiştirdi", sifre_unuttum: "Şifre kodu istedi", sifre_yenile: "Kodla şifre yeniledi" };
+  "hesaplar/eposta": "E-posta değiştirdi", sifre_unuttum: "Şifre kodu istedi", sifre_yenile: "Kodla şifre yeniledi",
+  sifre_kurtar: "Kurtarma koduyla şifre yeniledi", kurtarma: "Kurtarma kodu oluşturdu", daireler: "Daire ekledi",
+  "daireler/sil": "Daire sildi", "hesaplar/daire": "Kişinin dairesini değiştirdi" };
 const SONUC_YAZI = { tamam: "Tamam", basladi: "Yarım kaldı", "hata 403": "İzin verilmedi", "hata 401": "Yanlış giriş", "hata 429": "Çok deneme" };
 let benim = "";
 async function hesapYenile() {
   const h = await api("/api/hesaplar");
   const onayli = h.kisiler.filter((k) => k.onay), bekleyen = h.kisiler.filter((k) => !k.onay);
   bekleyenGoster(bekleyen);
+  if (document.activeElement?.closest?.("#hesap-tablo select")) return;  // acik secim yenilemede kapanmasin
+  daireGoster(h);
   $("#hesap-sayi").textContent = `(${onayli.length})`; $("#hesap-dosya").textContent = h.dosya;
   $("#hesap-tablo").replaceChildren(...onayli.map((k) => el("tr", {},
-    el("td", {}, k.kullanici), el("td", {}, k.ad || "-"), el("td", {}, ROL_YAZI[k.rol] + (k.aktif ? "" : " (kapalı)")), el("td", {}, k.eposta || "-"), el("td", {}, "gizli"),
+    el("td", {}, k.kullanici), el("td", {}, k.ad || "-"), el("td", {}, ROL_YAZI[k.rol] + (k.aktif ? "" : " (kapalı)")), daireSecimi(k, h.daireler),
+    el("td", {}, k.eposta || "-"), el("td", {}, k.kurtarma ? "var" : "yok"),
     el("td", {}, el("div", { class: "dugme-satiri", style: "margin:0" },
       el("button", { type: "button", onclick: () => epostaDegistir(k) }, "E-posta"), ...(k.kullanici === benim ? ["(siz)"] : [
       el("button", { type: "button", onclick: () => sifirlaAc(k.kullanici) }, "Yeni şifre"),
@@ -587,6 +594,28 @@ async function hesapYenile() {
   d.textContent = !e.kurulu ? "E-posta bildirimi: kurulu değil." : `E-posta bildirimi: ${e.hata ? "çalışmıyor – " + e.hata : "açık"}. Bekleyen: ${e.bekleyen}`;
   d.style.color = !e.kurulu || e.hata ? "var(--kirmizi)" : "var(--yesil)";
 }
+function daireSecimi(k, daireler) {
+  const s = el("select", { style: "font:inherit;padding:5px", "aria-label": k.kullanici + " dairesi",
+    onchange: (ev) => { const d = ev.target.value; ev.target.blur(); hesapIslem("/api/hesaplar/daire", { hedef: k.kullanici, daire: d }, "Daire kaydedildi"); } },
+    el("option", { value: "" }, "-"), ...daireler.map((d) => el("option", { value: d.ad }, d.ad)));
+  s.value = k.daire;
+  return el("td", {}, s);
+}
+function daireGoster(h) {
+  $("#daire-sayi").textContent = `(${h.daireler.length})`;
+  $("#daire-tablo").replaceChildren(...h.daireler.map((d) => el("tr", {}, el("td", {}, el("b", {}, d.ad)),
+    el("td", {}, h.kisiler.filter((k) => k.daire === d.ad).map((k) => k.ad || k.kullanici).join(", ") || "-"),
+    el("td", {}, el("div", { class: "islemler" }, el("button", { type: "button", class: "tehlike", onclick: () => daireSil(d.ad) }, "Sil"))))));
+  if (!h.daireler.length) $("#daire-tablo").append(el("tr", {}, el("td", { colspan: 3, class: "bos-liste" }, "Henüz daire yok. Yukarıdan ekleyin.")));
+}
+function daireSil(ad) {
+  if (confirm(`${ad} dairesi silinsin mi?`)) hesapIslem("/api/daireler/sil", { hedef: ad }, "Daire silindi");
+}
+$("#daire-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const f = ev.target;
+  if (await hesapIslem("/api/daireler", { hedef: f.elements.hedef.value }, "Daire eklendi")) f.reset();
+});
 let bekleyenSon = "";
 function bekleyenGoster(liste) {
   const ozet = JSON.stringify(liste);
@@ -652,17 +681,7 @@ setInterval(() => { islemYenile().catch(() => {}); hesapYenile().catch(() => {})
 $("#cikis").addEventListener("click", async () => {
   try { await api("/api/cikis", {}); location.reload(); } catch (e) { bildir(e.message, true); }
 });
-$("#sifre-ac").addEventListener("click", () => { $("#sifre-form").reset(); $("#sifre-hata").textContent = ""; $("#sifre-kutu").showModal(); });
-$("#sifre-vazgec").addEventListener("click", () => $("#sifre-kutu").close());
-$("#sifre-form").addEventListener("submit", async (ev) => {
-  ev.preventDefault();
-  const f = ev.target.elements;
-  if (f.yeni.value !== f.yeni2.value) { $("#sifre-hata").textContent = "Yeni şifreler aynı değil"; return; }
-  try {
-    await api("/api/sifre", { eski: f.eski.value, yeni: f.yeni.value });
-    $("#sifre-kutu").close(); bildir("Şifre değişti");
-  } catch (e) { $("#sifre-hata").textContent = e.message; }
-});
+$("#hesabim").addEventListener("click", () => hesabimAc());
 
 // --- Baslat ---
 durumYenile(); onizlemeYenile(); izinliYenile().catch((e) => bildir(e.message, true)); gecisYenile().catch((e) => bildir(e.message, true));

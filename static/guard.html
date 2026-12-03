@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plaka Tanıma – Görevli</title>
+<style>
+  [hidden] { display: none !important; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f4f5f7; color: #1d2330; font: 16px/1.45 "Segoe UI", system-ui, sans-serif; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 16px; background: #fff; border-bottom: 1px solid #e3e6ec; }
+  h1 { font-size: 18px; margin: 0; margin-right: auto; }
+  h2 { font-size: 16px; margin: 0 0 10px; }
+  main { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px; padding: 16px; max-width: 1400px; margin: 0 auto; }
+  @media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); } }
+  section { background: #fff; border: 1px solid #e3e6ec; border-radius: 10px; padding: 14px; }
+  button { font: inherit; border: 1px solid #c4c9d3; background: #fff; border-radius: 7px; padding: 8px 12px; cursor: pointer; }
+  button:disabled { opacity: .55; }
+  #ac { width: 100%; padding: 18px; font-size: 20px; font-weight: 700; background: #1f5fbf; border-color: #1f5fbf; color: #fff; margin-top: 12px; }
+  #kamera { width: 100%; aspect-ratio: 16/9; background: #111; border-radius: 6px; object-fit: contain; display: block; }
+  #kamera.eski { opacity: .45; filter: grayscale(.6); }
+  .rozet { padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; background: #eef0f4; }
+  .iyi { background: #e6f4ec; color: #1e8e4e; } .kotu { background: #fbeaea; color: #c0392b; } .bekle { background: #fdf3e1; color: #8a5a12; }
+  .liste { max-height: 70vh; overflow: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 13px; color: #5c6475; padding: 6px; }
+  td { padding: 8px 6px; border-top: 1px solid #e3e6ec; }
+  td img { height: 34px; max-width: 110px; border-radius: 3px; display: block; }
+  .soluk { color: #5c6475; font-size: 14px; }
+  #mesaj { min-height: 24px; margin: 8px 0 0; font-weight: 600; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Görevli ekranı</h1>
+  <span class="rozet" id="d-kamera">Kamera</span>
+  <span class="rozet" id="d-role">Röle kartı</span>
+  <span class="rozet" id="d-okuma">Plaka okuma</span>
+  <span class="soluk" id="ben"></span>
+  <button type="button" id="hesabim">Hesabım</button>
+  <button type="button" id="cikis">Çıkış</button>
+</header>
+<main>
+  <section>
+    <h2>Kamera</h2>
+    <img id="kamera" alt="Kamera görüntüsü" class="eski">
+    <p class="soluk" id="kamera-not" style="margin:8px 0 0">Görüntü bekleniyor…</p>
+    <button type="button" id="ac">Bariyeri aç</button>
+    <p id="mesaj" role="status"></p>
+  </section>
+  <section>
+    <h2>Son 24 saatteki geçişler</h2>
+    <div class="liste">
+      <table><thead><tr><th>Zaman</th><th>Plaka</th><th>Görüntü</th><th>Bariyer</th></tr></thead><tbody id="gecisler"></tbody></table>
+    </div>
+  </section>
+</main>
+<script src="/hesabim.js"></script>
+<script>
+const $ = (s) => document.querySelector(s);
+const YAZI = { ACILDI: ["Açıldı", "iyi"], IZINSIZ: ["İzinsiz", "kotu"], HATA: ["Hata", "kotu"],
+               IZINLI_TEST: ["İzinli (test)", "bekle"], IZINLI_ACILMADI: ["İzinli, açılmadı", "bekle"] };
+async function api(yol, govde) {
+  const c = await fetch(yol, govde ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(govde) } : {});
+  const v = await c.json().catch(() => ({}));
+  if (c.status === 401) location.reload();
+  if (!c.ok) throw new Error(v.hata || `Sunucu hatası (${c.status})`);
+  return v;
+}
+function mesaj(metin, hata) { $("#mesaj").textContent = metin; $("#mesaj").style.color = hata ? "#c0392b" : "#1e8e4e"; }
+function rozet(id, ad, iyi, evet, hayir) { $(id).className = "rozet " + (iyi ? "iyi" : "kotu"); $(id).textContent = `${ad}: ${iyi ? evet : hayir}`; }
+function hucre(icerik) { const t = document.createElement("td"); t.append(icerik); return t; }
+
+let canli = false;
+function canliAc() {
+  if (canli) return;
+  canli = true;
+  const k = $("#kamera");
+  k.onload = () => { k.classList.remove("eski"); $("#kamera-not").textContent = "Canlı görüntü"; };
+  k.onerror = () => { canliKapat("Canlı görüntü alınamadı, yeniden denenecek."); };
+  k.src = "/canli.mjpg?t=" + Date.now();
+}
+function canliKapat(not) {
+  const k = $("#kamera");
+  k.onload = k.onerror = null; k.classList.add("eski"); $("#kamera-not").textContent = not;
+  if (canli) k.removeAttribute("src");
+  canli = false;
+}
+let kopuk = 0;
+async function durum() {
+  try {
+    const d = await api("/api/durum");
+    rozet("#d-kamera", "Kamera", d.kamera, "bağlı", "bağlı değil");
+    rozet("#d-role", "Röle kartı", d.role, "bağlı", "bağlı değil");
+    rozet("#d-okuma", "Plaka okuma", d.okuma_programi, "çalışıyor", "çalışmıyor");
+    // sunucu izleyici gormuyorsa baglanti kopmustur: donmus goruntu 'canli' sanilmasin
+    kopuk = canli && d.performans && d.performans.izleyici === 0 ? kopuk + 1 : 0;
+    if (kopuk >= 2) { kopuk = 0; canliKapat("Yeniden bağlanılıyor…"); }
+    if (d.okuma_programi) canliAc(); else canliKapat("Plaka okuma çalışmıyor, canlı görüntü yok.");
+  } catch {
+    rozet("#d-kamera", "Kamera", false, "", "bilinmiyor"); rozet("#d-role", "Röle kartı", false, "", "bilinmiyor");
+    rozet("#d-okuma", "Plaka okuma", false, "", "bilinmiyor"); canliKapat("Sisteme ulaşılamıyor.");
+  }
+}
+let son = "";
+async function gecisler() {
+  const l = await api("/api/gecisler?adet=200"), o = JSON.stringify(l);
+  if (o === son) return;
+  son = o;
+  $("#gecisler").replaceChildren(...l.map((g) => {
+    const tr = document.createElement("tr"), [yazi, renk] = YAZI[g.bariyer] || [g.bariyer || "-", ""];
+    const r = document.createElement("span"); r.className = "rozet " + renk; r.textContent = yazi;
+    let resim = "-";
+    if (g.dosya) { resim = new Image(); resim.loading = "lazy"; resim.alt = g.plaka; resim.src = "/kayit/" + encodeURIComponent(g.dosya); }
+    const p = document.createElement("b"); p.textContent = g.plaka === "-" ? "Elle açma" : g.plaka;
+    tr.append(hucre(`${g.tarih.split("-").reverse().slice(0, 2).join(".")} ${g.saat}`), hucre(p), hucre(resim), hucre(r));
+    return tr;
+  }));
+  if (!l.length) { const tr = document.createElement("tr"), t = hucre("Son 24 saatte geçiş yok."); t.colSpan = 4; tr.append(t); $("#gecisler").append(tr); }
+}
+$("#ac").addEventListener("click", async () => {
+  if (!confirm("Bariyer şimdi açılsın mı?")) return;
+  $("#ac").disabled = true; mesaj("");
+  try { await api("/api/bariyer/ac", {}); mesaj("Bariyer açıldı"); gecisler().catch(() => {}); }
+  catch (e) { mesaj(e.message, true); }
+  setTimeout(() => ($("#ac").disabled = false), 1500);
+});
+$("#cikis").addEventListener("click", async () => { try { await api("/api/cikis", {}); location.reload(); } catch (e) { mesaj(e.message, true); } });
+$("#hesabim").addEventListener("click", () => hesabimAc());
+api("/api/ben").then((b) => { $("#ben").textContent = b.ad || b.kullanici; }).catch(() => {});
+durum(); gecisler().catch((e) => mesaj(e.message, true));
+setInterval(durum, 5000); setInterval(() => gecisler().catch(() => {}), 5000);
+</script>
+</body>
+</html>
