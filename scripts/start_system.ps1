@@ -3,10 +3,13 @@
 #  2) Yonetim paneli zaten calisiyorsa sadece tarayicida acar
 #  3) Calismiyorsa paneli kucultulmus pencerede baslatir (kayitli kamera sifresiyle plaka okuma kendiliginden baslar)
 #  4) Plaka okuma hazir olunca paneli tarayicida acar
+#  -Telefon: paneli evdeki aga da acar (HTTPS, 8443). Kapatmak icin: Durdur, sonra normal Baslat.
+param([switch]$Telefon)
 $ErrorActionPreference = "Continue"
 $Host.UI.RawUI.WindowTitle = "Plaka Tanima - Baslatiliyor"
 $proje = Split-Path -Parent $PSScriptRoot
 $python = Join-Path $proje ".venv\Scripts\python.exe"
+Set-Location -LiteralPath $proje   # tls modulu buradan yuklenir
 $panel = "http://localhost:8080"   # tarayici icin
 # Kontroller icin 127.0.0.1: Windows 'localhost'u once IPv6 (::1) ile dener; panel yalnizca IPv4
 # dinledigi icin her istek ~2 sn gecikir ve kontrol zaman asimina dusuyordu.
@@ -33,16 +36,35 @@ Yaz ("  Kamera      : " + $(if ($kamera) { "bagli" } else { "ULASILAMIYOR (kablo
 Yaz ("  Role karti  : " + $(if ($role) { "bagli" } else { "ULASILAMIYOR (kablo / adaptor)" })) $(if ($role) { "Green" } else { "Yellow" })
 
 # 2-3) Panel
+$argumanlar = @("dashboard.py")
+if ($Telefon) {
+    $argumanlar += "--ag"
+    if ((PanelCalisiyor) -and -not (PortAcik "127.0.0.1" 8443)) {
+        Yaz "  Panel       : telefon erisimi icin yeniden baslatilacak (plaka okuma kisa sure durur)" "Yellow"
+        & (Join-Path $PSScriptRoot "stop_system.ps1")
+    }
+}
 if (PanelCalisiyor) {
     Yaz "  Panel       : zaten calisiyor" "Green"
 } else {
     if (-not (Test-Path $python)) { Yaz "  HATA: Python ortami bulunamadi ($python)" "Red"; Read-Host "  Kapatmak icin Enter"; exit 1 }
     Yaz "  Panel       : baslatiliyor..."
-    Start-Process -FilePath $python -ArgumentList "dashboard.py" -WorkingDirectory $proje -WindowStyle Minimized | Out-Null
+    Start-Process -FilePath $python -ArgumentList $argumanlar -WorkingDirectory $proje -WindowStyle Minimized | Out-Null
     $bitis = (Get-Date).AddSeconds(30)
     while (-not (PanelCalisiyor) -and (Get-Date) -lt $bitis) { Start-Sleep -Milliseconds 500 }
     if (-not (PanelCalisiyor)) { Yaz "  HATA: Panel 30 sn icinde acilmadi." "Red"; Read-Host "  Kapatmak icin Enter"; exit 1 }
     Yaz "  Panel       : calisiyor" "Green"
+}
+if ($Telefon) {
+    # panel 8080'i once acar; ilk seferde sertifika uretimi birkac saniye surebilir
+    $bitis = (Get-Date).AddSeconds(60)
+    while (-not (PortAcik "127.0.0.1" 8443) -and (PanelCalisiyor) -and (Get-Date) -lt $bitis) { Start-Sleep -Milliseconds 500 }
+    if (-not (PortAcik "127.0.0.1" 8443)) {
+        Yaz "  HATA: Telefon erisimi acilamadi. Once yonetici hesabi olusturulmus olmali." "Red"
+        Yaz "  Sistemi normal acmak icin 'Plaka Tanima Baslat' kisayolunu kullanin." "Gray"
+        Read-Host "  Kapatmak icin Enter"; exit 1
+    }
+    $telefonAdresi = "https://" + (& $python -c "import tls; print(tls.ag_adresi())") + ":8443"
 }
 
 # 4) Plaka okuma
@@ -65,4 +87,12 @@ Yaz ""
 Yaz "  Panel tarayicida acildi: $panel" "Cyan"
 Yaz "  Sistem kucultulmus 'python' penceresinde calisiyor; o pencereyi KAPATMAYIN." "Gray"
 Yaz "  Durdurmak icin masaustundeki 'Plaka Tanima Durdur' kisayolunu kullanin." "Gray"
+if ($Telefon) {
+    Yaz ""
+    Yaz "  TELEFONDA ACILACAK ADRES: $telefonAdresi" "Green"
+    Yaz "  Telefon ayni Wi-Fi agina bagli olmali. Ilk seferde sertifika uyarisi cikar." "Gray"
+    Yaz "  Kapatmak icin: 'Plaka Tanima Durdur', sonra normal 'Plaka Tanima Baslat'." "Gray"
+    Read-Host "  Bu pencereyi kapatmak icin Enter"
+    exit
+}
 Start-Sleep -Seconds 6

@@ -157,6 +157,7 @@ recognition gracefully (open tracks logged, relay released) and closes the dashb
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\start_system.ps1   # "Plaka Tanıma Başlat"
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\start_system.ps1 -Telefon   # + phone access on the LAN (HTTPS :8443)
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\stop_system.ps1    # "Plaka Tanıma Durdur"
 ```
 
