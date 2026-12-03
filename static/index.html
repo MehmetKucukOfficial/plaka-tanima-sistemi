@@ -27,15 +27,11 @@
   .performans b { display: block; font-size: 14px; color: var(--yazi); font-weight: 600; }
   .performans .uyari b { color: var(--kirmizi); }
   section h2 .rozet { margin-left: auto; }
-  main > div { min-width: 0; }  /* genis tablolar sutunu ekrandan tasirmasin */
   @media (max-width: 1250px) { main form.ekle { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
   .kaydirma { overflow-x: auto; }
   @media (max-width: 560px) {
-    main { padding: 12px; gap: 12px; }
-    header { padding: 10px 12px; }
     section { padding: 12px; }
     .iki-sutun { grid-template-columns: 1fr; }
-    table:has(#gecis-tablo) :is(th, td):nth-child(5) { display: none; }  /* dar ekranda guven sutunu gizli */
   }
   .canli-etiket { position: absolute; top: 8px; left: 8px; background: #d32f2f; color: #fff; font-size: 11px; font-weight: 700;
                   letter-spacing: .8px; padding: 2px 8px 2px 18px; border-radius: 4px; }
@@ -52,8 +48,11 @@
   .rozet::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
   .rozet.iyi { background: var(--yesil-z); color: var(--yesil); }
   .rozet.kotu { background: var(--kirmizi-z); color: var(--kirmizi); }
-  main { display: grid; grid-template-columns: minmax(320px, 440px) 1fr; gap: 20px; padding: 20px 24px; max-width: 1500px; margin: 0 auto; }
-  @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
+  main { padding: 20px 24px; max-width: 1300px; margin: 0 auto; }
+  .sayfa { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 20px; align-items: start; }
+  .sayfa:has(> div + div) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  #s-ana { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+  @media (max-width: 980px) { #s-ana, .sayfa.sayfa { grid-template-columns: minmax(0, 1fr); } }
   section { background: var(--kart); border: 1px solid var(--cizgi); border-radius: 10px; padding: 16px 18px; margin-bottom: 20px; }
   section h2 { font-size: 15px; margin: 0 0 12px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
   section h2 .sayi { color: var(--soluk); font-weight: 400; }
@@ -103,6 +102,50 @@
               transition: opacity .2s; pointer-events: none; z-index: 10; max-width: 90vw; }
   #bildirim.goster { opacity: 1; } #bildirim.hata { background: var(--kirmizi); }
   tr.duzenleniyor td { background: #f3f7ff; }
+  #sekmeler { display: flex; gap: 4px; padding: 0 24px; background: var(--kart); border-bottom: 1px solid var(--cizgi); }
+  #sekmeler a { padding: 12px 16px; color: var(--soluk); text-decoration: none; font-weight: 600; border-bottom: 3px solid transparent; }
+  #sekmeler a.secili { color: var(--vurgu); border-color: var(--vurgu); }
+  .sayac { margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--kirmizi); color: #fff; font-size: 12px; }
+  #istek-tablo .islemler, #bekleyen-tablo .dugme-satiri { flex-direction: column; align-items: stretch; }
+  #s-ana :is(th, td) { padding-left: 4px; padding-right: 4px; }
+  .uyari-serit { display: block; margin-bottom: 14px; padding: 12px 14px; border-radius: 8px; background: var(--kirmizi-z);
+                 color: var(--kirmizi); font-weight: 600; text-decoration: none; }
+  @media (max-width: 700px) {
+    body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+    main { padding: 12px; }
+    header { position: static; padding: 10px 12px; gap: 8px; }
+    header h1 { margin-right: auto; }
+    .durumlar { order: 1; width: 100%; margin: 0; gap: 4px; }
+    #ben { display: none; }
+    input, select, form.ekle select { font-size: 16px !important; }  /* kucuk yazida telefon ekrani yakinlastirir */
+    button, .islemler button { min-height: 44px; }
+    #bariyer-ac { padding: 18px; font-size: 20px; }
+    #sekmeler { position: fixed; bottom: 0; left: 0; right: 0; z-index: 6; padding: 0 0 env(safe-area-inset-bottom); gap: 0;
+                border-top: 1px solid var(--cizgi); border-bottom: 0; }
+    #sekmeler a { flex: 1; min-width: 0; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+                  position: relative; padding: 6px 2px; font-size: 13px; border-bottom: 0; border-top: 3px solid transparent; }
+    .sayac { position: absolute; top: 2px; right: 8px; margin: 0; }
+    #bildirim { bottom: 76px; }
+    #s-ana table, #s-ana .kaydirma { overflow: visible; max-height: none; }
+    table.kartli thead { display: none; }
+    table.kartli, table.kartli tbody { display: block; }
+    table.kartli tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 10px 0; border-bottom: 1px solid var(--cizgi); }
+    table.kartli tr:last-child { border-bottom: 0; }
+    table.kartli td { border: 0; padding: 0; overflow-wrap: anywhere; min-width: 0; }
+    table.kartli td:empty { display: none; }
+    table.kartli td:has(> .islemler) { margin-left: auto; }
+    table.kartli td:has(> .dugme-satiri), :is(#istek-tablo, #bekleyen-tablo) td:last-child { width: 100%; }
+    #istek-tablo .islemler, #bekleyen-tablo .dugme-satiri { flex-direction: row; }
+    :is(#istek-tablo, #bekleyen-tablo) td:last-child button { flex: 1; font-size: 15px; }
+    table.kartli td:has(> .islemler:empty) { display: none; }
+    table.kartli .islemler { justify-content: flex-start; }
+    table.kartli .dugme-satiri { flex-wrap: wrap; }
+    #gecis-tablo td:nth-child(5):not(:empty)::before { content: "Güven "; }
+    #hesap-tablo td:nth-child(6)::before { content: "Kurtarma kodu: "; }
+    :is(#izinli-tablo td:nth-child(3), #istek-tablo td:nth-child(5))::before { content: "Daire: "; }
+    #bekleyen-tablo td:nth-child(2)::before { content: "Yazdığı daire: "; }
+    #istek-tablo td:nth-child(6)::before { content: "İsteyen: "; }
+  }
 </style>
 </head>
 <body>
@@ -119,7 +162,133 @@
   <button type="button" id="cikis">Çıkış</button>
 </header>
 
+<nav id="sekmeler" aria-label="Bölümler">
+  <a href="#ana">Ana sayfa<span class="sayac" id="ana-sayac" hidden></span></a>
+  <a href="#araclar">Araçlar</a>
+  <a href="#site">Site</a>
+  <a href="#kayitlar">Kayıtlar</a>
+  <a href="#ayarlar">Ayarlar</a>
+</nav>
 <main>
+  <div class="sayfa" id="s-ana" hidden>
+  <div>
+    <a class="uyari-serit" id="okuma-uyari" href="#ayarlar" hidden></a>
+    <section>
+      <h2>Kamera</h2>
+      <div class="goruntu-kutu">
+        <img class="onizleme" id="onizleme" alt="Kamera önizlemesi" hidden>
+        <span class="canli-etiket" id="canli-etiket" hidden>CANLI</span>
+      </div>
+      <div class="onizleme-yok" id="onizleme-yok" hidden>Henüz kamera görüntüsü yok. Plaka okuma programını başlatın.</div>
+      <div class="alt-not" id="onizleme-not">Görüntü 3 saniyede bir yenilenir.</div>
+      <button class="ana buyuk" id="bariyer-ac">Bariyeri aç</button>
+    </section>
+  </div>
+  <div>
+    <section id="istek-bolum" hidden>
+      <h2>Araç ve misafir istekleri <span class="rozet bekle" id="istek-sayi"></span></h2>
+      <div class="kaydirma">
+        <table class="kartli"><thead><tr><th>Tür</th><th>Plaka</th><th>Ad</th><th>Tarih</th><th>Daire</th><th>İsteyen</th><th></th></tr></thead>
+          <tbody id="istek-tablo"></tbody></table>
+      </div>
+      <div class="alt-not">Onaylayınca plaka izinli listeye girer. Misafirin izni son günden sonra kendiliğinden biter.</div>
+    </section>
+    <section id="bekleyen-bolum" hidden>
+      <h2>Onay bekleyenler <span class="rozet bekle" id="bekleyen-sayi"></span></h2>
+      <div class="kaydirma">
+        <table class="kartli"><thead><tr><th>Ad</th><th>Yazdığı daire</th><th>Kullanıcı adı</th><th>E-posta</th><th>Kayıt zamanı</th><th>Rol</th><th></th></tr></thead>
+          <tbody id="bekleyen-tablo"></tbody></table>
+      </div>
+      <div class="alt-not">Yalnızca tanıdığınız kişileri onaylayın. 30 gün onaylanmayan kayıt silinir.</div>
+    </section>
+    <section>
+      <h2>Son geçişler</h2>
+      <table class="kartli"><thead><tr><th>Zaman</th><th>Plaka</th><th>Görüntü</th><th>Bariyer</th><th></th></tr></thead>
+        <tbody id="son-tablo"></tbody></table>
+      <div class="dugme-satiri"><a href="#kayitlar">Tüm geçişler</a></div>
+    </section>
+  </div>
+  </div>
+  <div class="sayfa" id="s-araclar" hidden>
+  <div>
+    <section>
+      <h2>İzinli plakalar <span class="sayi" id="izinli-sayi"></span></h2>
+      <form class="ekle" id="izinli-form" autocomplete="off">
+        <label>Plaka<input class="plaka-girdi" name="plaka" placeholder="34 ABC 123" required></label>
+        <label>Ad / araç<input name="ad" placeholder="Ahmet Yılmaz"></label>
+        <label>Başlangıç (isteğe bağlı)<input type="date" name="baslangic"></label>
+        <label>Bitiş (isteğe bağlı)<input type="date" name="bitis"></label>
+        <label>Daire (isteğe bağlı)<select name="daire" style="font:inherit;padding:7px"><option value="">-</option></select></label>
+        <div class="genis">
+          <input name="not" placeholder="Not (isteğe bağlı)">
+          <input type="hidden" name="eski_plaka">
+          <button type="button" id="vazgec" hidden>Vazgeç</button>
+          <button class="ana" type="submit" id="kaydet">Ekle</button>
+        </div>
+      </form>
+      <div class="kaydirma" style="margin-top:14px">
+        <table class="kartli">
+          <thead><tr><th>Plaka</th><th>Ad</th><th>Daire</th><th>Geçerlilik</th><th>Not</th><th></th></tr></thead>
+          <tbody id="izinli-tablo"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+  </div>
+  <div class="sayfa" id="s-site" hidden>
+  <div>
+    <section>
+      <h2>Daireler <span class="sayi" id="daire-sayi"></span></h2>
+      <form class="arac-cubugu" id="daire-form" autocomplete="off">
+        <input name="hedef" maxlength="40" placeholder="Daire adı (örnek: B-12)" aria-label="Daire adı" required>
+        <button class="ana">Daire ekle</button>
+      </form>
+      <div class="kaydirma" style="max-height:260px">
+        <table class="kartli"><thead><tr><th>Daire</th><th>Kişiler</th><th></th></tr></thead><tbody id="daire-tablo"></tbody></table>
+      </div>
+    </section>
+    <section>
+      <h2>Hesaplar <span class="sayi" id="hesap-sayi"></span></h2>
+      <form class="ekle" id="hesap-form" autocomplete="off">
+        <label>Kullanıcı adı<input name="hedef" placeholder="ali.yilmaz" autocomplete="off" required></label>
+        <label>Ad<input name="ad" placeholder="Ali Yılmaz"></label>
+        <label>Rol<select name="rol" style="font:inherit;padding:7px">
+          <option value="gorevli">Görevli</option><option value="sakin">Sakin</option><option value="yonetici">Yönetici</option></select></label>
+        <label>E-posta (isteğe bağlı)<input name="eposta" type="email" autocomplete="off"></label>
+        <label>İlk şifre (en az 8)<input name="sifre" type="password" minlength="8" autocomplete="new-password" required></label>
+        <div class="genis"><button class="ana" type="submit">Hesap ekle</button></div>
+      </form>
+      <div class="kaydirma" style="margin-top:14px">
+        <table class="kartli"><thead><tr><th>Kullanıcı adı</th><th>Ad</th><th>Rol</th><th>Daire</th><th>E-posta</th><th>Kurtarma kodu</th><th></th></tr></thead>
+          <tbody id="hesap-tablo"></tbody></table>
+      </div>
+    </section>
+  </div>
+  </div>
+  <div class="sayfa" id="s-kayitlar" hidden>
+  <div>
+    <section>
+      <h2>Geçişler <span class="sayi" id="gecis-sayi"></span></h2>
+      <div class="arac-cubugu">
+        <input id="ara" placeholder="Plakaya göre ara…">
+      </div>
+      <div class="kaydirma">
+        <table class="kartli">
+          <thead><tr><th>Zaman</th><th>Plaka</th><th>Görüntü</th><th>Bariyer</th><th>Güven</th><th></th></tr></thead>
+          <tbody id="gecis-tablo"></tbody>
+        </table>
+      </div>
+    </section>
+    <section>
+      <h2>İşlem kaydı <span class="sayi">son 100</span></h2>
+      <div class="kaydirma" style="max-height:340px;overflow:auto">
+        <table class="kartli"><thead><tr><th>Zaman</th><th>Kim</th><th>İşlem</th><th>Ayrıntı</th><th>Adres</th><th>Sonuç</th></tr></thead>
+          <tbody id="islem-tablo"></tbody></table>
+      </div>
+    </section>
+  </div>
+  </div>
+  <div class="sayfa" id="s-ayarlar" hidden>
   <div>
     <section>
       <h2>Plaka okuma <span class="rozet" id="okuma-rozet">…</span></h2>
@@ -143,129 +312,30 @@
         <span class="soluk" style="font-size:12px">Kayıtlı kamera şifresi var.</span>
         <button type="button" id="kimlik-sil" style="padding:3px 10px;font-size:12px">Kayıtlı şifreyi sil</button>
       </div>
+      <div class="performans" id="performans" hidden></div>
       <details style="margin-top:10px"><summary class="soluk" style="cursor:pointer;font-size:12px">Program mesajları</summary>
         <pre class="gunluk" id="okuma-gunluk"></pre></details>
     </section>
-
     <section>
-      <h2>Kamera</h2>
-      <div class="goruntu-kutu">
-        <img class="onizleme" id="onizleme" alt="Kamera önizlemesi" hidden>
-        <span class="canli-etiket" id="canli-etiket" hidden>CANLI</span>
-      </div>
-      <div class="onizleme-yok" id="onizleme-yok" hidden>Henüz kamera görüntüsü yok. Plaka okuma programını başlatın.</div>
-      <div class="alt-not" id="onizleme-not">Görüntü 3 saniyede bir yenilenir.</div>
-      <div class="performans" id="performans" hidden></div>
-      <button class="ana buyuk" id="bariyer-ac">Bariyeri aç</button>
-      <div class="alt-not">Elle açma da geçiş kaydına "manuel" olarak yazılır.</div>
+      <h2>Hesap bilgileri</h2>
+      <div class="alt-not" id="eposta-durum"></div>
+      <div class="alt-not">Hesapların tutulduğu dosya: <code id="hesap-dosya" style="overflow-wrap:anywhere"></code></div>
+      <div class="alt-not">Şifreler geri okunamayan biçimde saklanır; yönetici dahil kimse göremez, yalnızca yenisini verebilir.</div>
     </section>
-
+  </div>
+  <div>
     <section>
       <h2>Veri ve arşiv</h2>
       <div class="performans" id="depolama-ozet"></div>
       <div class="alt-not" id="depolama-kural"></div>
       <div class="alt-not" id="depolama-son"></div>
       <div class="kaydirma" style="max-height:220px;margin-top:8px">
-        <table><thead><tr><th>Ay</th><th>İçerik</th><th>Boyut</th><th></th></tr></thead>
+        <table class="kartli"><thead><tr><th>Ay</th><th>İçerik</th><th>Boyut</th><th></th></tr></thead>
           <tbody id="arsiv-tablo"></tbody></table>
       </div>
       <div class="dugme-satiri"><button type="button" id="bakim-calistir">Bakımı şimdi çalıştır</button></div>
     </section>
   </div>
-
-  <div>
-    <section>
-      <h2>İzinli plakalar <span class="sayi" id="izinli-sayi"></span></h2>
-      <form class="ekle" id="izinli-form" autocomplete="off">
-        <label>Plaka<input class="plaka-girdi" name="plaka" placeholder="34 ABC 123" required></label>
-        <label>Ad / araç<input name="ad" placeholder="Ahmet Yılmaz"></label>
-        <label>Başlangıç (isteğe bağlı)<input type="date" name="baslangic"></label>
-        <label>Bitiş (isteğe bağlı)<input type="date" name="bitis"></label>
-        <label>Daire (isteğe bağlı)<select name="daire" style="font:inherit;padding:7px"><option value="">-</option></select></label>
-        <div class="genis">
-          <input name="not" placeholder="Not (isteğe bağlı)">
-          <input type="hidden" name="eski_plaka">
-          <button type="button" id="vazgec" hidden>Vazgeç</button>
-          <button class="ana" type="submit" id="kaydet">Ekle</button>
-        </div>
-      </form>
-      <div class="kaydirma" style="margin-top:14px">
-        <table>
-          <thead><tr><th>Plaka</th><th>Ad</th><th>Daire</th><th>Geçerlilik</th><th>Not</th><th></th></tr></thead>
-          <tbody id="izinli-tablo"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <section>
-      <h2>Son geçişler <span class="sayi" id="gecis-sayi"></span></h2>
-      <div class="arac-cubugu">
-        <input id="ara" placeholder="Plakaya göre ara…">
-      </div>
-      <div class="kaydirma">
-        <table>
-          <thead><tr><th>Zaman</th><th>Plaka</th><th>Görüntü</th><th>Bariyer</th><th>Güven</th><th></th></tr></thead>
-          <tbody id="gecis-tablo"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <section id="istek-bolum" hidden>
-      <h2>Araç ve misafir istekleri <span class="rozet bekle" id="istek-sayi"></span></h2>
-      <div class="kaydirma">
-        <table><thead><tr><th>Tür</th><th>Plaka</th><th>Ad</th><th>Tarih</th><th>Daire</th><th>İsteyen</th><th></th></tr></thead>
-          <tbody id="istek-tablo"></tbody></table>
-      </div>
-      <div class="alt-not">Onaylayınca plaka izinli listeye girer. Misafirin izni son günden sonra kendiliğinden biter.</div>
-    </section>
-
-    <section id="bekleyen-bolum" hidden>
-      <h2>Onay bekleyenler <span class="rozet bekle" id="bekleyen-sayi"></span></h2>
-      <div class="kaydirma">
-        <table><thead><tr><th>Ad</th><th>Yazdığı daire</th><th>Kullanıcı adı</th><th>E-posta</th><th>Kayıt zamanı</th><th>Rol</th><th></th></tr></thead>
-          <tbody id="bekleyen-tablo"></tbody></table>
-      </div>
-      <div class="alt-not">Yalnızca tanıdığınız kişileri onaylayın. 30 gün onaylanmayan kayıt silinir.</div>
-    </section>
-
-    <section>
-      <h2>Daireler <span class="sayi" id="daire-sayi"></span></h2>
-      <form class="arac-cubugu" id="daire-form" autocomplete="off">
-        <input name="hedef" maxlength="40" placeholder="Daire adı (örnek: B-12)" aria-label="Daire adı" required>
-        <button class="ana">Daire ekle</button>
-      </form>
-      <div class="kaydirma" style="max-height:260px">
-        <table><thead><tr><th>Daire</th><th>Kişiler</th><th></th></tr></thead><tbody id="daire-tablo"></tbody></table>
-      </div>
-    </section>
-
-    <section>
-      <h2>Hesaplar <span class="sayi" id="hesap-sayi"></span></h2>
-      <form class="ekle" id="hesap-form" autocomplete="off">
-        <label>Kullanıcı adı<input name="hedef" placeholder="ali.yilmaz" autocomplete="off" required></label>
-        <label>Ad<input name="ad" placeholder="Ali Yılmaz"></label>
-        <label>Rol<select name="rol" style="font:inherit;padding:7px">
-          <option value="gorevli">Görevli</option><option value="sakin">Sakin</option><option value="yonetici">Yönetici</option></select></label>
-        <label>E-posta (isteğe bağlı)<input name="eposta" type="email" autocomplete="off"></label>
-        <label>İlk şifre (en az 8)<input name="sifre" type="password" minlength="8" autocomplete="new-password" required></label>
-        <div class="genis"><button class="ana" type="submit">Hesap ekle</button></div>
-      </form>
-      <div class="kaydirma" style="margin-top:14px">
-        <table><thead><tr><th>Kullanıcı adı</th><th>Ad</th><th>Rol</th><th>Daire</th><th>E-posta</th><th>Kurtarma kodu</th><th></th></tr></thead>
-          <tbody id="hesap-tablo"></tbody></table>
-      </div>
-      <div class="alt-not">Tutulduğu dosya: <code id="hesap-dosya" style="overflow-wrap:anywhere"></code></div>
-      <div class="alt-not" id="eposta-durum"></div>
-      <div class="alt-not">Şifreler geri okunamayan biçimde saklanır; yönetici dahil kimse göremez, yalnızca yenisini verebilir.</div>
-    </section>
-
-    <section>
-      <h2>İşlem kaydı <span class="sayi">son 100</span></h2>
-      <div class="kaydirma" style="max-height:340px;overflow:auto">
-        <table><thead><tr><th>Zaman</th><th>Kim</th><th>İşlem</th><th>Ayrıntı</th><th>Adres</th><th>Sonuç</th></tr></thead>
-          <tbody id="islem-tablo"></tbody></table>
-      </div>
-    </section>
   </div>
 </main>
 <dialog id="sifirla-kutu" style="border:1px solid var(--cizgi);border-radius:10px;padding:18px;max-width:340px">
@@ -314,6 +384,29 @@ async function api(yol, govde) {
 const plakaRozet = (metin) => el("span", { class: "plaka" + (metin === "-" ? " yok" : "") }, metin || "-");
 const tarihGoster = (t) => t ? t.split("-").reverse().join(".") : "";
 
+// --- Sekmeler ---
+const SEKMELER = ["ana", "araclar", "site", "kayitlar", "ayarlar"];
+let sekme = "ana";
+function sekmeGoster() {
+  const istenen = location.hash.slice(1);
+  sekme = SEKMELER.includes(istenen) ? istenen : "ana";
+  for (const s of SEKMELER) $("#s-" + s).hidden = s !== sekme;
+  document.querySelectorAll("#sekmeler a").forEach((a) => {
+    const secili = a.hash === "#" + sekme;
+    a.classList.toggle("secili", secili);
+    if (secili) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  });
+  window.scrollTo(0, 0);
+}
+function sekmeAc(ad) { location.hash = ad; sekmeGoster(); }
+function sayacYenile() {
+  const n = [["#istek-bolum", "#istek-sayi"], ["#bekleyen-bolum", "#bekleyen-sayi"]]
+    .reduce((t, [b, s]) => t + ($(b).hidden ? 0 : Number($(s).textContent)), 0);
+  $("#ana-sayac").hidden = !n; $("#ana-sayac").textContent = n;
+}
+sekmeGoster();
+// hashchange dinleyicisi asagida: canli goruntu hazir olunca eklenir
+
 // --- Durum ---
 // Renk ve yazi hep birlikte degisir: yesil = bagli/calisiyor, kirmizi = bagli degil/calismiyor
 function rozet(id, ad, iyi, evet = "bağlı", hayir = "bağlı değil") {
@@ -327,8 +420,9 @@ async function durumYenile() {
     rozet("#d-kamera", "Kamera", d.kamera);
     rozet("#d-role", "Röle kartı", d.role);
     rozet("#d-okuma", "Plaka okuma", d.okuma_programi, "çalışıyor", "çalışmıyor");
+    $("#okuma-uyari").hidden = d.okuma_programi;
     performansGoster(d.performans);
-    if (d.okuma_programi) canli.baslat(); else if (canli.calisiyor) canliDurdur();
+    if (d.okuma_programi && sekme === "ana") canli.baslat(); else if (canli.calisiyor) canliDurdur();
     if (canli.calisiyor) return;
     $("#onizleme").classList.toggle("eski", !d.okuma_programi);
     const yas = d.onizleme_yasi_sn;
@@ -368,12 +462,14 @@ const canli = canliIzleyici($("#onizleme"), (iyi) => {
 function canliDurdur() { canli.durdur(); $("#canli-etiket").hidden = true; onizlemeYenile(); }
 
 function onizlemeYenile() {
-  if (canli.calisiyor) return;
+  if (canli.calisiyor || sekme !== "ana") return;
   const img = $("#onizleme"); const yeni = new Image();
   yeni.onload = () => { img.src = yeni.src; img.hidden = false; $("#onizleme-yok").hidden = true; };
   yeni.onerror = () => { img.hidden = true; $("#onizleme-yok").hidden = false; };
   yeni.src = "/onizleme.jpg?t=" + Date.now();
 }
+
+window.addEventListener("hashchange", () => { sekmeGoster(); durumYenile(); onizlemeYenile(); });  // kamera yalnizca ana sayfada akar
 
 // --- Izinli plakalar ---
 async function izinliYenile() {
@@ -400,6 +496,7 @@ function formTemizle() {
   document.querySelectorAll("tr.duzenleniyor").forEach((t) => t.classList.remove("duzenleniyor"));
 }
 function duzenle(k) {
+  sekmeAc("araclar");
   const f = $("#izinli-form");
   f.plaka.value = k.gorunen; f.ad.value = k.ad || ""; f.baslangic.value = k.baslangic || ""; f.bitis.value = k.bitis || "";
   f.not.value = k.not || ""; f.daire.value = k.daire; f.eski_plaka.value = k.plaka;
@@ -431,23 +528,28 @@ async function gecisYenile() {
   const ara = $("#ara").value.trim();
   const liste = await api("/api/gecisler?adet=150&ara=" + encodeURIComponent(ara));
   $("#gecis-sayi").textContent = `(son ${liste.length})`;
-  const tb = $("#gecis-tablo"); tb.replaceChildren();
-  if (!liste.length) { tb.append(el("tr", {}, el("td", { colspan: 6, class: "bos-liste" }, ara ? "Eşleşen geçiş yok." : "Henüz geçiş kaydı yok."))); return; }
-  for (const g of liste) {
-    const b = g.bariyer || "";
-    const resim = g.dosya ? el("img", { class: "kucuk-resim", src: "/kayit/" + encodeURIComponent(g.dosya), loading: "lazy", alt: g.plaka }) : el("span", { class: "soluk" }, "—");
-    const guven = g.ortalama_guven ? `%${Math.round(parseFloat(g.ortalama_guven) * 100)}` : "";
-    const ekle = (!g.izinli_listede && g.plaka && g.plaka !== "-")
-      ? el("button", { type: "button", onclick: () => { formTemizle(); const f = $("#izinli-form"); f.plaka.value = g.plaka; f.ad.focus(); f.scrollIntoView({ behavior: "smooth", block: "center" }); } }, "Listeye ekle")
-      : (g.izinli_listede ? el("span", { class: "soluk", style: "font-size:12px" }, "listede") : null);
-    tb.append(el("tr", {},
-      el("td", { class: "soluk", style: "white-space:nowrap" }, `${tarihGoster(g.tarih)} ${g.saat || ""}`),
-      el("td", {}, plakaRozet(g.plaka), g.ulke && g.ulke !== "Turkiye" ? el("span", { class: "soluk", style: "margin-left:6px;font-size:12px" }, g.ulke) : null),
-      el("td", {}, resim),
-      el("td", {}, el("span", { class: "etiket " + (b ? "e-" + b : "e-bos") }, BARIYER_YAZI[b] || (g.olay?.startsWith("manuel") ? "Manuel" : "—"))),
-      el("td", { class: "soluk" }, guven),
-      el("td", {}, el("div", { class: "islemler" }, ekle))));
-  }
+  gecisDoldur("#gecis-tablo", liste, ara ? "Eşleşen geçiş yok." : "Henüz geçiş kaydı yok.", true);
+  gecisDoldur("#son-tablo", ara ? await api("/api/gecisler?adet=8&ara=") : liste.slice(0, 8), "Henüz geçiş kaydı yok.", false);
+}
+function gecisDoldur(id, liste, bos, ayrintili) {
+  const tb = $(id);
+  if (!liste.length) { tb.replaceChildren(el("tr", {}, el("td", { colspan: 6, class: "bos-liste" }, bos))); return; }
+  tb.replaceChildren(...liste.map((g) => gecisSatiri(g, ayrintili)));
+}
+function gecisSatiri(g, ayrintili) {
+  const b = g.bariyer || "";
+  const resim = g.dosya ? el("img", { class: "kucuk-resim", src: "/kayit/" + encodeURIComponent(g.dosya), loading: "lazy", alt: g.plaka }) : el("span", { class: "soluk" }, "—");
+  const guven = g.ortalama_guven ? `%${Math.round(parseFloat(g.ortalama_guven) * 100)}` : "";
+  const ekle = (!g.izinli_listede && g.plaka && g.plaka !== "-")
+    ? el("button", { type: "button", onclick: () => { formTemizle(); sekmeAc("araclar"); const f = $("#izinli-form"); f.plaka.value = g.plaka; f.ad.focus(); f.scrollIntoView({ behavior: "smooth", block: "center" }); } }, "Listeye ekle")
+    : (g.izinli_listede ? el("span", { class: "soluk", style: "font-size:12px" }, "listede") : null);
+  return el("tr", {},
+    el("td", { class: "soluk", style: "white-space:nowrap" }, `${tarihGoster(g.tarih)} ${g.saat || ""}`),
+    el("td", {}, plakaRozet(g.plaka), g.ulke && g.ulke !== "Turkiye" ? el("span", { class: "soluk", style: "margin-left:6px;font-size:12px" }, g.ulke) : null),
+    el("td", {}, resim),
+    el("td", {}, el("span", { class: "etiket " + (b ? "e-" + b : "e-bos") }, BARIYER_YAZI[b] || (g.olay?.startsWith("manuel") ? "Manuel" : "—"))),
+    ayrintili ? el("td", { class: "soluk" }, guven) : null,
+    el("td", {}, el("div", { class: "islemler" }, ekle)));
 }
 
 // --- Plaka okuma programi (baslat / durdur) ---
@@ -465,6 +567,7 @@ async function okumaYenile() {
   let [yazi, sinif] = OKUMA_DURUM[o.durum] || [o.durum, ""];
   if (o.durum === "baglanamadi" && o.sebep) yazi = o.sebep;
   const r = $("#okuma-rozet"); r.textContent = yazi; r.className = "rozet " + sinif;
+  $("#okuma-uyari").textContent = `Plaka okuma çalışmıyor (${yazi}). Açmak için dokunun.`;
   const aktif = ["calisiyor", "baslatiliyor", "yeniden_baslatiliyor"].includes(o.durum);
   $("#okuma-form").hidden = aktif; $("#okuma-calisiyor").hidden = !aktif;
   $("#kimlik-satiri").hidden = !o.kayitli_kimlik;
@@ -605,6 +708,7 @@ $("#daire-form").addEventListener("submit", async (ev) => {
 async function istekYenile() {
   const l = await api("/api/istekler");
   $("#istek-bolum").hidden = !l.length; $("#istek-sayi").textContent = l.length;
+  sayacYenile();
   $("#istek-tablo").replaceChildren(...l.map((i) => el("tr", {}, el("td", {}, i.tur === "misafir" ? "Misafir" : "Araç"),
     el("td", {}, plakaRozet(i.plaka)), el("td", {}, i.ad), el("td", {}, i.bitis ? `${tarihGoster(i.baslangic)} – ${tarihGoster(i.bitis)}` : "Süresiz"),
     el("td", {}, i.daire), el("td", {}, i.kisi), el("td", {}, el("div", { class: "islemler" },
@@ -624,6 +728,7 @@ function bekleyenGoster(liste) {
   if (ozet === bekleyenSon) return;  // secilen rol yenilemede kaybolmasin
   bekleyenSon = ozet;
   $("#bekleyen-bolum").hidden = !liste.length; $("#bekleyen-sayi").textContent = liste.length;
+  sayacYenile();
   $("#bekleyen-tablo").replaceChildren(...liste.map((k) => {
     const rol = el("select", { style: "font:inherit;padding:5px", "aria-label": "Rol" },
       ...["sakin", "gorevli", "yonetici"].map((r) => el("option", { value: r }, ROL_YAZI[r])));
