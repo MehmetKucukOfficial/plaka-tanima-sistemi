@@ -33,7 +33,7 @@ from datetime import date, datetime, timedelta
 import cv2
 import numpy as np
 
-from app.adapters.file_lock import kilitli
+from app.adapters.pass_store import GecisDeposu
 
 from app.paths import KLASOR
 KAYIT_KLASORU = os.path.join(KLASOR, "kayitlar")
@@ -84,15 +84,10 @@ def _zip_ekle(zip_yolu: str, girdiler: list[tuple[str, bytes, int]]) -> int:
 
 
 def _gecisleri_arsivle(kayit: str, sinir: date, rapor: dict):
-    csv_yolu = os.path.join(kayit, "gecisler.csv")
+    depo = GecisDeposu(os.path.join(kayit, "gecisler.csv"))
     arsiv = os.path.join(kayit, "arsiv")
-    with kilitli(csv_yolu):
-        baslik, satirlar = [], []
-        if os.path.exists(csv_yolu):
-            with open(csv_yolu, encoding="utf-8-sig", newline="") as f:
-                okuyucu = csv.reader(f, delimiter=";")
-                baslik = next(okuyucu, [])
-                satirlar = list(okuyucu)
+    with depo.kilit():
+        baslik, *satirlar = depo.ham() or [[]]
         ti = baslik.index("tarih") if "tarih" in baslik else None
         di = baslik.index("dosya") if "dosya" in baslik else None
 
@@ -149,12 +144,7 @@ def _gecisleri_arsivle(kayit: str, sinir: date, rapor: dict):
         # Arsive giren satirlari aktif dosyadan cikar (atomik), sonra fotograflari sil
         arsivlenen_satir = sum(len(v) for v in eski_gun.values())
         if arsivlenen_satir:
-            gecici = csv_yolu + ".yaziliyor"
-            with open(gecici, "w", encoding="utf-8-sig", newline="") as f:
-                w = csv.writer(f, delimiter=";")
-                w.writerow(baslik)
-                w.writerows(kalan)
-            os.replace(gecici, csv_yolu)
+            depo.yeniden_yaz(baslik, kalan)
         for yol in silinecek:
             try:
                 os.remove(yol)

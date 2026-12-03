@@ -11,7 +11,6 @@ Calistir:      python cloud.py
 from __future__ import annotations
 
 import argparse
-import csv
 import hashlib
 import hmac
 import json
@@ -26,11 +25,10 @@ from app.adapters import allowlist
 from app.web import dashboard
 from app.adapters import database
 from app.adapters import retention
-from app.adapters.file_lock import kilitli
+from app.adapters.pass_store import SUTUNLAR, GecisDeposu
 from app.edge.live_stream import TekSunucu
 
 from app.paths import KLASOR
-SUTUNLAR = ["plaka", "tarih", "saat", "ulke", "bariyer", "okuma_sayisi", "uyum_orani", "ortalama_guven", "olay", "dosya"]
 EN_BUYUK = 2_000_000
 KOMUT_OMRU = 10.0   # kapi bu surede almazsa istek iptal
 BAGLI_SAYILIR = 15.0
@@ -153,21 +151,7 @@ class BulutPanel(dashboard.Panel):
         """Ayni satir yeniden gelirse (cevap yolda kaybolmussa) ikinci kez yazilmaz."""
         temiz = [satir_denetle(s) for s in satirlar]
         os.makedirs(self.kayit_klasoru, exist_ok=True)
-        with kilitli(self.csv):
-            var = set()
-            if os.path.exists(self.csv):
-                with open(self.csv, encoding="utf-8-sig", newline="") as f:
-                    var = {tuple(s) for s in csv.reader(f, delimiter=";")}
-            yeni = [s for s in dict.fromkeys(temiz) if s not in var]
-            if yeni:
-                with open(self.csv, "a", encoding="utf-8" if var else "utf-8-sig", newline="") as f:
-                    w = csv.writer(f, delimiter=";")
-                    if not var:
-                        w.writerow(SUTUNLAR)
-                    w.writerows(yeni)
-                    f.flush()
-                    os.fsync(f.fileno())
-        return len(yeni)
+        return self.gecis_deposu.ekle_yeniler(temiz)
 
     def foto_yaz(self, ad: str, veri: bytes):
         if not retention._FOTO_AD.match(ad) or not veri.startswith(b"\xff\xd8\xff"):

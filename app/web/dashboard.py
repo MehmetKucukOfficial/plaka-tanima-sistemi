@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import argparse
 import shutil
-import csv
 import hmac
 import json
 import os
@@ -44,7 +43,7 @@ from app.adapters import retention
 from app.adapters import tls
 from app.adapters import credentials
 from app.adapters.audit import IslemKaydi
-from app.adapters.file_lock import kilitli
+from app.adapters.pass_store import GecisDeposu
 from app.adapters.allowlist import IzinliListe
 from app.edge.service_manager import OkumaYoneticisi
 from app.domain.plate_rules import bicimle, temizle, tr_gecerli
@@ -121,11 +120,12 @@ class Panel:
         self.yonetici.baslat(kullanici, sifre, bariyer_kapali)
 
     # --- veri ---
+    @property
+    def gecis_deposu(self) -> GecisDeposu:
+        return GecisDeposu(self.csv)
+
     def gecis_satirlari(self) -> list[dict]:
-        if not os.path.exists(self.csv):
-            return []
-        with open(self.csv, encoding="utf-8-sig") as f:
-            return list(csv.DictReader(f, delimiter=";"))
+        return self.gecis_deposu.sozlukler()
 
     def sakin_bilgisi(self, kisi: dict) -> dict:
         return self.istekler.sakin_ozeti(kisi) | {"acabilir": self.sakin_acabilir and bool(kisi.get("daire_id")),
@@ -184,19 +184,7 @@ class Panel:
         simdi = datetime.now()
         satir = {"plaka": "-", "tarih": f"{simdi:%Y-%m-%d}", "saat": f"{simdi:%H:%M:%S}", "bariyer": sonuc,
                  "olay": "manuel (panel)"}
-        with kilitli(self.csv):  # bakim/plaka okuma ayni dosyaya yazabilir
-            yeni = not os.path.exists(self.csv)
-            if yeni:
-                baslik = ["plaka", "tarih", "saat", "ulke", "bariyer", "okuma_sayisi", "uyum_orani",
-                          "ortalama_guven", "olay", "dosya"]
-            else:
-                with open(self.csv, encoding="utf-8-sig") as f:
-                    baslik = f.readline().strip().split(";")
-            with open(self.csv, "a", newline="", encoding="utf-8-sig") as f:
-                w = csv.DictWriter(f, fieldnames=baslik, delimiter=";", extrasaction="ignore")
-                if yeni:
-                    w.writeheader()
-                w.writerow(satir)
+        self.gecis_deposu.ekle_sozluk(satir)
 
     def durum(self):
         def port_acik(ip, port):

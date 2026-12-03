@@ -8,7 +8,6 @@ Baglanti kurulumu (yalnizca bu bilgisayarda):  python door_sync.py
 """
 from __future__ import annotations
 
-import csv
 import getpass
 import hashlib
 import json
@@ -23,11 +22,10 @@ from app.adapters import allowlist
 from app.adapters import credentials
 from app.adapters import database
 from app.adapters import retention
-from app.adapters.file_lock import kilitli
+from app.adapters.pass_store import GecisDeposu
 from app.paths import KLASOR
 
 KIMLIK = os.path.join(KLASOR, "data", "bulut_kimlik.bin")
-SUTUNLAR = ["plaka", "tarih", "saat", "ulke", "bariyer", "okuma_sayisi", "uyum_orani", "ortalama_guven", "olay", "dosya"]
 PARTI = 5
 ARALIK, EN_UZUN_ARALIK = 2.0, 60.0
 ZAMAN_ASIMI = 8
@@ -73,23 +71,17 @@ class Esitleyici:
     # --- tampon ---
     def bekleyenler(self) -> list[list]:
         """CSV'de olup bulutun henuz onaylamadigi satirlar (eskiden yeniye)."""
-        yol = self.panel.csv
-        if not os.path.exists(yol):
-            return []
-        d = os.stat(yol)
-        if self._csv_izi == (d.st_mtime_ns, d.st_size):
-            return []  # son okumada hepsi gitmisti, dosya degismedi
-        with kilitli(yol):
-            d = os.stat(yol)
-            with open(yol, encoding="utf-8-sig", newline="") as f:
-                satirlar = [[(s.get(a) or "") for a in SUTUNLAR] for s in csv.DictReader(f, delimiter=";")]
+        depo = GecisDeposu(self.panel.csv)
+        if not depo.var_mi() or self._csv_izi == depo.izi():
+            return []  # dosya yok ya da son okumada hepsi gitmisti ve degismedi
+        izi, satirlar = depo.izli_satirlar()
         ozetler = {satir_ozeti(s) for s in satirlar}
         with database.baglan(self.panel.liste.yol, yaz=True) as b:
             giden = {s[0] for s in b.execute("SELECT ozet FROM buluta_giden")}
             b.executemany("DELETE FROM buluta_giden WHERE ozet = ?", [(o,) for o in giden - ozetler])  # arsivlenenler
         bekleyen = [s for s in satirlar if satir_ozeti(s) not in giden]
         if not bekleyen:
-            self._csv_izi = (d.st_mtime_ns, d.st_size)
+            self._csv_izi = izi
         return bekleyen
 
     def _isaretle(self, satirlar):

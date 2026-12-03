@@ -23,7 +23,7 @@ Worktree'de: `PYTHONUTF8=1 ../../../.venv/Scripts/python.exe tests/test_X.py` (h
 
 ## Temizlik planı: kaldığımız yer
 - [x] 1 CLAUDE.md  [x] 2 klasörler
-- [ ] 3 `GecisDeposu`: geçiş CSV'si tek sınıfta (anpr_service, dashboard, cloud, door_sync)
+- [x] 3 `GecisDeposu` (`app/adapters/pass_store.py`)
 - [ ] 4 dashboard `_get`/`_post` → adres tablosu
 - [ ] 5 `BulutPanel` sahte değerle kalıtım yerine parçaları dışarıdan alır
 - [ ] 6 anpr_service bölünür (önce/sonra okuma sonuçları karşılaştırılır)

@@ -38,6 +38,7 @@ from app.domain.plate_rules import bicimle, gecerli, mavi_serit_orani, sinifla, 
 from app.adapters.relay import RoleKarti  # noqa: E402
 from app.edge.live_stream import CanliYayin, YayinUretici  # noqa: E402
 from app.adapters.file_lock import kilitli  # noqa: E402
+from app.adapters.pass_store import SUTUNLAR, GecisDeposu  # noqa: E402
 from app.edge.motion_gate import AracSensoru, HareketAlgilayici, IslemKapisi  # noqa: E402
 from app.domain.tracker import Takipci  # noqa: E402
 
@@ -342,7 +343,7 @@ class SonKare:
         self.cap.release()
 
 
-CSV_BASLIK = ["plaka", "tarih", "saat", "ulke", "bariyer", "okuma_sayisi", "uyum_orani", "ortalama_guven", "olay", "dosya"]
+CSV_BASLIK = SUTUNLAR
 
 
 def kayit_dosya_adi(kompakt: str, zaman: datetime) -> str:
@@ -418,23 +419,8 @@ def _kayitlari_yeni_duzene_cevir():
 
 
 def csv_yaz(satir):
-    """Gecis satirini ekler. Bakim (arsivleme) ayni dosyayi yeniden yazabildigi icin dosya kilidi altinda."""
-    with kilitli(CSV_DOSYASI):
-        _csv_yaz_kilitsiz(satir)
-
-
-def _csv_yaz_kilitsiz(satir):
-    if os.path.exists(CSV_DOSYASI):
-        with open(CSV_DOSYASI, encoding="utf-8-sig") as f:
-            baslik = f.readline().strip().split(";")
-        if baslik != CSV_BASLIK:  # eski bicimdeki dosyayi kenara al
-            os.replace(CSV_DOSYASI, CSV_DOSYASI.replace(".csv", f"_eski_{datetime.now():%Y%m%d%H%M%S}.csv"))
-    yeni = not os.path.exists(CSV_DOSYASI)
-    with open(CSV_DOSYASI, "a", newline="", encoding="utf-8-sig") as f:
-        w = csv.writer(f, delimiter=";")
-        if yeni:
-            w.writerow(CSV_BASLIK)
-        w.writerow(satir)
+    """Gecis satirini ekler."""
+    GecisDeposu(CSV_DOSYASI).ekle(satir)
 
 
 BARIYER_YAZI = {"ACILDI": ">> BARIYER ACILDI", "IZINLI_TEST": ">> izinli (test modu, acilmadi)",
@@ -596,11 +582,8 @@ def bekci():
 
 def son_kayitlari_yukle(takipci: Takipci):
     """Yeniden baslatmada ayni plakanin tekrar kaydedilmemesi icin CSV'deki son gecisleri yukler."""
-    if not os.path.exists(CSV_DOSYASI):
-        return
     try:
-        with open(CSV_DOSYASI, encoding="utf-8-sig") as f:
-            satirlar = list(csv.reader(f, delimiter=";"))[1:][-50:]
+        satirlar = GecisDeposu(CSV_DOSYASI).ham()[1:][-50:]
     except OSError:
         return
     for satir in satirlar:  # takipcinin zamani da time.time() (duvar saati) oldugu icin dogrudan kullanilir
