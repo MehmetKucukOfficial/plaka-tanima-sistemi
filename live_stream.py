@@ -11,6 +11,7 @@ from __future__ import annotations
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
 
 SINIR = b"--kare"
 
@@ -43,7 +44,8 @@ class CanliYayin:
         """Kare uretilmeli mi: yalnizca izleyen varsa (ya da yakin zamanda tek kare istendiyse) ve
         son kareden bu yana yeterli zaman gectiyse. Kimse izlemiyorken cizim/JPEG maliyeti sifir."""
         izleniyor = self._izleyici > 0 or time.time() - self._son_anlik_istegi < 5.0
-        return izleniyor and time.time() - self._zaman >= self.aralik
+        # pay birakilir: kamera karesi araliktan az once gelirse atlanip hiz yariya dusmesin
+        return izleniyor and time.time() - self._zaman >= self.aralik * 0.6
 
     def guncelle(self, jpg: bytes):
         with self._kosul:
@@ -61,16 +63,24 @@ class CanliYayin:
             def do_GET(self):
                 if self.path.startswith("/anlik.jpg"):
                     yayin._son_anlik_istegi = time.time()
-                    if time.time() - yayin._zaman > 1.0:  # bayat kare: ureticinin taze kare yapmasini bekle
-                        with yayin._kosul:
-                            yayin._kosul.wait_for(lambda: time.time() - yayin._zaman <= 1.0, timeout=1.5)
-                    jpg = yayin._jpg
-                    if jpg is None:
-                        self.send_error(503, "henuz goruntu yok")
+                    try:  # sonra=: istemcinin elindeki kare; ondan yenisi beklenir
+                        sonra = float(parse_qs(urlparse(self.path).query).get("sonra", ["0"])[0])
+                    except ValueError:
+                        sonra = 0.0
+
+                    def taze():
+                        return time.time() - yayin._zaman <= 1.0 and yayin._zaman != sonra
+
+                    with yayin._kosul:
+                        yayin._kosul.wait_for(taze, timeout=1.5)
+                        jpg, zaman, tamam = yayin._jpg, yayin._zaman, taze()
+                    if jpg is None or not tamam:  # kamera durduysa eski kare 'canli' diye verilmez
+                        self.send_error(503, "taze goruntu yok")
                         return
                     self.send_response(200)
                     self.send_header("Content-Type", "image/jpeg")
                     self.send_header("Cache-Control", "no-store")
+                    self.send_header("X-Kare", repr(zaman))
                     self.send_header("Content-Length", str(len(jpg)))
                     self.end_headers()
                     self.wfile.write(jpg)

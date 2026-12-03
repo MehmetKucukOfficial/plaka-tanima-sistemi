@@ -55,7 +55,7 @@ def test_her_adres_her_rol():
     oturum = {"": None, "yonetici": OTURUM[taban], "gorevli": kisi_ekle(p, "gorevli", auth.GOREVLI),
               "sakin": kisi_ekle(p, "sakin", auth.SAKIN)}
     beklenen = {  # tablodan bagimsiz: tablo yanlislikla genislerse test yakalasin
-        "gorevli": {"/hesabim.js", "/api/kurtarma", "/api/ben", "/api/sifre", "/api/durum", "/api/gecisler", "/kayit/", "/onizleme.jpg", "/canli.mjpg",
+        "gorevli": {"/hesabim.js", "/api/kurtarma", "/api/ben", "/api/sifre", "/api/durum", "/api/gecisler", "/kayit/", "/onizleme.jpg", "/canli.mjpg", "/kare.jpg", "/canli.js",
                     "/api/bariyer/ac", "/api/misafirler"},
         "sakin": {"/hesabim.js", "/api/kurtarma", "/api/ben", "/api/sifre", "/api/gecisler", "/kayit/", "/api/bariyer/ac",
                   "/api/sakin", "/api/sakin/istek", "/api/sakin/iptal"}, "": set()}

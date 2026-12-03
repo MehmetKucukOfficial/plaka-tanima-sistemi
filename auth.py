@@ -35,6 +35,7 @@ YETKILER = {
     ("POST", "/api/sifre_yenile"): {HERKES},
     ("POST", "/api/sifre_kurtar"): {HERKES},  # kurtarma koduyla yeni sifre
     ("GET", "/hesabim.js"): GIRISLI,
+    ("GET", "/canli.js"): {YONETICI, GOREVLI},
     ("POST", "/api/kurtarma"): GIRISLI,
     ("POST", "/api/ilk_kurulum"): {HERKES},  # yalnizca bu bilgisayardan ve hic yonetici yokken
     ("GET", "/api/ben"): GIRISLI,
@@ -45,6 +46,7 @@ YETKILER = {
     ("GET", "/kayit/"): GIRISLI,  # gorevli: son 24 saat, sakin: kendi araclari
     ("GET", "/onizleme.jpg"): {YONETICI, GOREVLI},
     ("GET", "/canli.mjpg"): {YONETICI, GOREVLI},
+    ("GET", "/kare.jpg"): {YONETICI, GOREVLI},
     ("POST", "/api/bariyer/ac"): GIRISLI,  # sakin: sinirli (requests_store.SakinKapisi)
     ("GET", "/api/sakin"): {SAKIN},
     ("POST", "/api/sakin/istek"): {SAKIN},

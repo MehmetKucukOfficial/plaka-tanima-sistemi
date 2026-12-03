@@ -57,6 +57,7 @@ SAYFA = os.path.join(KLASOR, "static", "index.html")
 GIRIS_SAYFASI = os.path.join(KLASOR, "static", "login.html")
 GOREVLI_SAYFASI = os.path.join(KLASOR, "static", "guard.html")
 SAKIN_SAYFASI = os.path.join(KLASOR, "static", "resident.html")
+CANLI_BETIGI = os.path.join(KLASOR, "static", "live.js")
 HESAP_BETIGI = os.path.join(KLASOR, "static", "account.js")
 YEREL_ANAHTAR = os.path.join(KLASOR, "data", "yerel_anahtar.txt")
 GOREVLI_SAAT = 24  # gorevli yalnizca bu kadar geriyi gorur
@@ -238,15 +239,26 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
 
     class Isleyici(BaseHTTPRequestHandler):
         server_version = "PlakaPanel/1.0"
+        protocol_version = "HTTP/1.1"  # baglanti acik kalir: her istekte yeniden HTTPS el sikismasi yapilmaz
+        disable_nagle_algorithm = True  # acik baglantida baslik+govde ~40 ms beklemesin
         timeout = 30  # yarim birakilan baglanti is parcacigini sonsuza dek tutmasin
         _cerez = None
         _kod = 0
+
+        def parse_request(self):
+            self._cerez, self._kod = None, 0  # ayni baglantinin onceki isteginden kalmasin
+            tamam = super().parse_request()
+            if tamam and (self.headers.get("Transfer-Encoding") or (self.command == "GET" and self.headers.get("Content-Length", "0") != "0")):
+                self.close_connection = True  # okunmayacak govde sonraki istek sanilmasin
+            return tamam
 
         def send_response(self, kod, mesaj=None):
             self._kod = kod
             super().send_response(kod, mesaj)
 
         def end_headers(self):
+            if self.close_connection:
+                self.send_header("Connection", "close")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("X-Frame-Options", "DENY")
             self.send_header("Referrer-Policy", "same-origin")
@@ -291,6 +303,7 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
                 self.send_response(200)
                 self.send_header("Content-Type", kaynak.headers.get("Content-Type", "multipart/x-mixed-replace; boundary=kare"))
                 self.send_header("Cache-Control", "no-store")
+                self.close_connection = True  # uzunlugu belli olmayan akis
                 self.end_headers()
                 try:
                     son_kontrol = time.monotonic()
@@ -306,6 +319,22 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
                         self.wfile.write(parca)
                 except (OSError, sqlite3.Error):
                     pass  # izleyici sayfayi kapatti ya da yayin durdu
+
+        def _kare(self, sonra):
+            """Tek taze kare. Sayfa bir kareyi gosterince sonrakini ister: yavas telefonda eski kare birikmez."""
+            try:
+                sonra = float(sonra)
+                with urllib.request.urlopen(f"{panel.canli_url.rsplit('/', 1)[0]}/anlik.jpg?sonra={sonra!r}", timeout=3) as k:
+                    veri, no = k.read(), k.headers.get("X-Kare", "0")
+            except (OSError, ValueError):
+                return self._json({"hata": "canli goruntu yok"}, 503)
+            self.send_response(200)
+            self.send_header("Content-Type", "image/jpeg")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Kare", no)
+            self.send_header("Content-Length", str(len(veri)))
+            self.end_headers()
+            self.wfile.write(veri)
 
         def _cerez_yaz(self, anahtar, sure):
             self._cerez = (f"{cerez_adi}={anahtar}; Path=/; HttpOnly; SameSite=Strict; Max-Age={sure}"
@@ -422,6 +451,10 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
                 return self._json(panel.durum())
             if u.path == "/onizleme.jpg":
                 return self._dosya(panel.onizleme, "image/jpeg")
+            if u.path == "/canli.js":
+                return self._dosya(CANLI_BETIGI, "text/javascript; charset=utf-8")
+            if u.path == "/kare.jpg":
+                return self._kare((q.get("sonra") or ["0"])[0])
             if u.path == "/canli.mjpg":
                 return self._canli_aktar()
             if u.path == "/api/depolama":

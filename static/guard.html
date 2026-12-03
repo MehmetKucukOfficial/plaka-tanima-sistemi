@@ -58,6 +58,7 @@
   </section>
 </main>
 <script src="/hesabim.js"></script>
+<script src="/canli.js"></script>
 <script>
 const $ = (s) => document.querySelector(s);
 const YAZI = { ACILDI: ["Açıldı", "iyi"], IZINSIZ: ["İzinsiz", "kotu"], HATA: ["Hata", "kotu"],
@@ -73,32 +74,18 @@ function mesaj(metin, hata) { $("#mesaj").textContent = metin; $("#mesaj").style
 function rozet(id, ad, iyi, evet, hayir) { $(id).className = "rozet " + (iyi ? "iyi" : "kotu"); $(id).textContent = `${ad}: ${iyi ? evet : hayir}`; }
 function hucre(icerik) { const t = document.createElement("td"); t.append(icerik); return t; }
 
-let canli = false;
-function canliAc() {
-  if (canli) return;
-  canli = true;
-  const k = $("#kamera");
-  k.onload = () => { k.classList.remove("eski"); $("#kamera-not").textContent = "Canlı görüntü"; };
-  k.onerror = () => { canliKapat("Canlı görüntü alınamadı, yeniden denenecek."); };
-  k.src = "/canli.mjpg?t=" + Date.now();
-}
-function canliKapat(not) {
-  const k = $("#kamera");
-  k.onload = k.onerror = null; k.classList.add("eski"); $("#kamera-not").textContent = not;
-  if (canli) k.removeAttribute("src");
-  canli = false;
-}
-let kopuk = 0;
+const canli = canliIzleyici($("#kamera"), (iyi) => {
+  $("#kamera").classList.toggle("eski", !iyi);
+  $("#kamera-not").textContent = iyi ? "Canlı görüntü" : "Görüntü koptu, yeniden bağlanılıyor…";
+});
+function canliKapat(not) { canli.durdur(); $("#kamera").classList.add("eski"); $("#kamera-not").textContent = not; }
 async function durum() {
   try {
     const d = await api("/api/durum");
     rozet("#d-kamera", "Kamera", d.kamera, "bağlı", "bağlı değil");
     rozet("#d-role", "Röle kartı", d.role, "bağlı", "bağlı değil");
     rozet("#d-okuma", "Plaka okuma", d.okuma_programi, "çalışıyor", "çalışmıyor");
-    // sunucu izleyici gormuyorsa baglanti kopmustur: donmus goruntu 'canli' sanilmasin
-    kopuk = canli && d.performans && d.performans.izleyici === 0 ? kopuk + 1 : 0;
-    if (kopuk >= 2) { kopuk = 0; canliKapat("Yeniden bağlanılıyor…"); }
-    if (d.okuma_programi) canliAc(); else canliKapat("Plaka okuma çalışmıyor, canlı görüntü yok.");
+    if (d.okuma_programi) canli.baslat(); else canliKapat("Plaka okuma çalışmıyor, canlı görüntü yok.");
   } catch {
     rozet("#d-kamera", "Kamera", false, "", "bilinmiyor"); rozet("#d-role", "Röle kartı", false, "", "bilinmiyor");
     rozet("#d-okuma", "Plaka okuma", false, "", "bilinmiyor"); canliKapat("Sisteme ulaşılamıyor.");
