@@ -279,6 +279,7 @@
 <div id="bildirim"></div>
 
 <script src="/hesabim.js"></script>
+<script src="/canli.js"></script>
 <script>
 const $ = (s) => document.querySelector(s);
 const BARIYER_YAZI = { ACILDI: "Açıldı", IZINSIZ: "İzinsiz", HATA: "Hata", IZINLI_TEST: "İzinli (test)",
@@ -327,14 +328,8 @@ async function durumYenile() {
     rozet("#d-role", "Röle kartı", d.role);
     rozet("#d-okuma", "Plaka okuma", d.okuma_programi, "çalışıyor", "çalışmıyor");
     performansGoster(d.performans);
-    // Kopuk canli yayini fark et: sayfa 'canli' sanirken sunucu hic izleyici gormuyorsa (ornegin plaka okuma
-    // yeniden basladi ve eski MJPEG baglantisi dustu) iki kontrolde bir yeniden baglan.
-    if (canliAktif && d.performans && d.performans.izleyici === 0) {
-      kopukSayac += 1;
-      if (kopukSayac >= 2) { kopukSayac = 0; canliYenidenBaglan(); }
-    } else kopukSayac = 0;
-    if (d.okuma_programi) canliBaslat(); else if (canliAktif || canliDeneniyor) canliDurdur();
-    if (canliAktif) return;
+    if (d.okuma_programi) canli.baslat(); else if (canli.calisiyor) canliDurdur();
+    if (canli.calisiyor) return;
     $("#onizleme").classList.toggle("eski", !d.okuma_programi);
     const yas = d.onizleme_yasi_sn;
     $("#onizleme-not").textContent = d.okuma_programi ? "Canlı görüntüye bağlanılıyor…"
@@ -344,7 +339,7 @@ async function durumYenile() {
     rozet("#d-kamera", "Kamera", false); rozet("#d-role", "Röle kartı", false);
     rozet("#d-okuma", "Plaka okuma", false, "çalışıyor", "çalışmıyor");
     performansGoster(null);
-    if (canliAktif || canliDeneniyor) canliDurdur();
+    if (canli.calisiyor) canliDurdur();
     $("#onizleme").classList.add("eski");
     $("#onizleme-not").textContent = "Panele ulaşılamıyor. Sistem kapalı olabilir.";
   }
@@ -364,35 +359,16 @@ function performansGoster(p) {
     kutu("durum", KAPI_DURUM[p.durum] || p.durum));
 }
 
-// Canli goruntu: plaka okuma calisirken /canli.mjpg akisi; yoksa 3 sn'de bir yenilenen resim
-let canliAktif = false, canliDeneniyor = false, kopukSayac = 0, sonBaslama = null;
-function canliYenidenBaglan() {
-  const img = $("#onizleme");
-  img.onload = img.onerror = null; img.removeAttribute("src");
-  canliAktif = canliDeneniyor = false;
-  canliBaslat();
-}
-function canliBaslat() {
-  if (canliAktif || canliDeneniyor) return;
-  canliDeneniyor = true;
-  const img = $("#onizleme");
-  img.onload = () => {  // MJPEG'de ilk kare gelince bir kez tetiklenir
-    canliDeneniyor = false; canliAktif = true; img.hidden = false; $("#onizleme-yok").hidden = true;
-    img.classList.remove("eski"); $("#canli-etiket").hidden = false;
-    $("#onizleme-not").textContent = "Canlı görüntü (plaka kutularıyla birlikte).";
-  };
-  img.onerror = () => { canliDeneniyor = false; canliDurdur(); };
-  img.src = "/canli.mjpg?t=" + Date.now();
-}
-function canliDurdur() {
-  const img = $("#onizleme");
-  if (canliAktif || canliDeneniyor) { img.onload = img.onerror = null; img.removeAttribute("src"); }
-  canliAktif = canliDeneniyor = false; $("#canli-etiket").hidden = true;
-  onizlemeYenile();
-}
+// Canli goruntu: plaka okuma calisirken kare kare (live.js); yoksa 3 sn'de bir yenilenen resim
+const canli = canliIzleyici($("#onizleme"), (iyi) => {
+  $("#onizleme").classList.toggle("eski", !iyi); $("#canli-etiket").hidden = !iyi;
+  if (iyi) { $("#onizleme").hidden = false; $("#onizleme-yok").hidden = true; }
+  $("#onizleme-not").textContent = iyi ? "Canlı görüntü (plaka kutularıyla birlikte)." : "Görüntü koptu, yeniden bağlanılıyor…";
+});
+function canliDurdur() { canli.durdur(); $("#canli-etiket").hidden = true; onizlemeYenile(); }
 
 function onizlemeYenile() {
-  if (canliAktif || canliDeneniyor) return;
+  if (canli.calisiyor) return;
   const img = $("#onizleme"); const yeni = new Image();
   yeni.onload = () => { img.src = yeni.src; img.hidden = false; $("#onizleme-yok").hidden = true; };
   yeni.onerror = () => { img.hidden = true; $("#onizleme-yok").hidden = false; };
@@ -490,9 +466,6 @@ async function okumaYenile() {
   if (o.durum === "baglanamadi" && o.sebep) yazi = o.sebep;
   const r = $("#okuma-rozet"); r.textContent = yazi; r.className = "rozet " + sinif;
   const aktif = ["calisiyor", "baslatiliyor", "yeniden_baslatiliyor"].includes(o.durum);
-  // Plaka okuma yeniden basladiysa (elle ya da cokme sonrasi) eski canli yayin baglantisi olmustur
-  if (o.durum === "calisiyor" && sonBaslama && o.baslama !== sonBaslama && (canliAktif || canliDeneniyor)) canliYenidenBaglan();
-  if (o.durum === "calisiyor") sonBaslama = o.baslama;
   $("#okuma-form").hidden = aktif; $("#okuma-calisiyor").hidden = !aktif;
   $("#kimlik-satiri").hidden = !o.kayitli_kimlik;
   const f = $("#okuma-form");

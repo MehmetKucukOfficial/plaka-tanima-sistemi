@@ -211,6 +211,40 @@ def test_canli_yayin_kare_gonderir():
     dur.set(); y.durdur()
 
 
+def test_kare_ve_acik_baglanti():
+    import http.client
+    from live_stream import CanliYayin
+    taban, p, s, r = kur()
+    y = CanliYayin(0)
+    assert y.baslat()
+    p.canli_url = f"http://127.0.0.1:{y._sunucu.server_address[1]}/canli.mjpg"
+    h = http.client.HTTPConnection(taban[7:], timeout=5)
+    cerez = {"Cookie": "oturum=" + OTURUM[taban]}
+
+    def al(yol, yontem="GET", govde=None, **ek):
+        h.request(yontem, yol, govde, {**cerez, **ek})
+        c = h.getresponse()
+        return c, c.read()
+
+    y.guncelle(b"\xff\xd8bir")
+    c, veri = al("/kare.jpg")
+    soket = h.sock
+    assert c.status == 200 and veri == b"\xff\xd8bir" and soket is not None, "baglanti acik kalmali"
+    threading.Timer(0.3, y.guncelle, (b"\xff\xd8iki",)).start()
+    c, veri = al("/kare.jpg?sonra=" + c.headers["X-Kare"])  # ayni kare iki kez gelmez, yenisi beklenir
+    assert veri == b"\xff\xd8iki" and h.sock is soket
+    time.sleep(1.1)
+    assert al("/kare.jpg")[0].status == 503, "bayat kare canli diye verilmemeli"
+    assert al("/kare.jpg?sonra=abc")[0].status == 503 and h.sock is soket
+    c, _ = al("/api/giris", "POST", json.dumps({"kullanici": "yonetici", "sifre": "Gizli-12345"}), Origin=taban)
+    assert c.headers["Set-Cookie"]
+    c, _ = al("/api/ben")
+    assert h.sock is soket and c.headers["Set-Cookie"] is None, "cerez sonraki cevaba sizmamali"
+    al("/api/ben", "GET", "GET /x HTTP/1.1")
+    assert h.sock is None, "okunmayan govde baglantiyi kapatmali"
+    h.close(); y.durdur(); s.shutdown(); r.shutdown()
+
+
 def test_panel_canli_yayini_aktarir():
     y, port, dur = _yayin_kur()
     taban, p, s, r = kur()
