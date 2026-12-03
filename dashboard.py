@@ -37,6 +37,7 @@ from live_stream import TekSunucu
 import auth
 import door_sync
 import mailer
+import residents
 import retention
 import tls
 import credentials
@@ -53,6 +54,8 @@ CSV_DOSYASI = os.path.join(KAYIT_KLASORU, "gecisler.csv")
 ONIZLEME = os.path.join(KLASOR, "onizleme", "son_kare.jpg")
 SAYFA = os.path.join(KLASOR, "static", "index.html")
 GIRIS_SAYFASI = os.path.join(KLASOR, "static", "login.html")
+GOREVLI_SAYFASI = os.path.join(KLASOR, "static", "guard.html")
+HESAP_BETIGI = os.path.join(KLASOR, "static", "account.js")
 YEREL_ANAHTAR = os.path.join(KLASOR, "data", "yerel_anahtar.txt")
 GOREVLI_SAAT = 24  # gorevli yalnizca bu kadar geriyi gorur
 IZINLI_DOSYASI = os.path.join(KLASOR, "data", "anpr.db")
@@ -76,6 +79,7 @@ class Panel:
         self.onizleme = onizleme
         self.postaci = mailer.Postaci(self.liste.yol)
         self.hesaplar = auth.Hesaplar(self.liste.yol, lambda: self.postaci.kurulu_mu())
+        self.daireler = residents.Daireler(self.liste.yol)
         self.islemler = IslemKaydi(self.liste.yol)
         self.yerel_anahtar = secrets.token_urlsafe(32)
         self.canli_url = canli_url
@@ -356,7 +360,9 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
             q = parse_qs(u.query)
             rol = self._kisi["rol"] if self._kisi else None
             if u.path == "/":
-                return self._dosya(SAYFA if rol == auth.YONETICI else GIRIS_SAYFASI, "text/html; charset=utf-8")
+                return self._dosya({auth.YONETICI: SAYFA, auth.GOREVLI: GOREVLI_SAYFASI}.get(rol, GIRIS_SAYFASI), "text/html; charset=utf-8")
+            if u.path == "/hesabim.js":
+                return self._dosya(HESAP_BETIGI, "text/javascript; charset=utf-8")
             if u.path == "/api/saglik":
                 return self._json({"tamam": True})
             if u.path == "/api/giris":  # giris sayfasi hangi formu gosterecek
@@ -364,9 +370,9 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
                 return self._json({"kurulum": self._bu_bilgisayar() and not panel.hesaplar.yonetici_var_mi(), "kisi": kisi,
                                    "eposta": panel.postaci.kurulu_mu()})
             if u.path == "/api/ben":
-                return self._json({a: self._kisi[a] for a in ("kullanici", "ad", "rol")})
+                return self._json({a: self._kisi[a] for a in ("kullanici", "ad", "rol")} | {"kurtarma": bool(self._kisi.get("kurtarma"))})
             if u.path == "/api/hesaplar":
-                return self._json({"dosya": os.path.abspath(panel.liste.yol), "kisiler": panel.hesaplar.listele(),
+                return self._json({"dosya": os.path.abspath(panel.liste.yol), "kisiler": panel.hesaplar.listele(), "daireler": panel.daireler.listele(),
                                    "eposta": panel.postaci.bilgi()})
             if u.path == "/api/islemler":
                 return self._json(panel.islemler.listele(max(1, min(500, int((q.get("adet") or ["100"])[0])))))
@@ -432,8 +438,8 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
                 except ValueError as e:
                     return self._json({"hata": str(e)}, 400)
                 # Kayit islemden ONCE acilir: yazilamiyorsa islem de yapilmaz (bariyer dahil).
-                ayrinti = " -> ".join(str(veri[a]) for a in ("eski_plaka", "plaka", "hedef", "rol") if veri.get(a))
-                adsiz = ("/api/giris", "/api/ilk_kurulum", "/api/kayit_ol", "/api/sifre_unuttum", "/api/sifre_yenile")
+                ayrinti = " -> ".join(str(veri[a]) for a in ("eski_plaka", "plaka", "hedef", "rol", "daire") if veri.get(a))
+                adsiz = ("/api/giris", "/api/ilk_kurulum", "/api/kayit_ol", "/api/sifre_unuttum", "/api/sifre_yenile", "/api/sifre_kurtar")
                 kim = str(veri.get("kullanici") or "").strip() if yol in adsiz else None
                 no = self._kaydet(yol.removeprefix("/api/"), ayrinti, kullanici=kim)
                 self._post(yol, veri)
@@ -469,6 +475,20 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
                     return self._json({"tamam": True})
                 if yol == "/api/sifre_yenile":
                     panel.hesaplar.kodla_yenile(veri.get("kullanici"), veri.get("kod"), veri.get("sifre"), ip)
+                    return self._json({"tamam": True})
+                if yol == "/api/sifre_kurtar":
+                    panel.hesaplar.kurtar(veri.get("kullanici"), veri.get("kod"), veri.get("sifre"), ip)
+                    return self._json({"tamam": True})
+                if yol == "/api/kurtarma":
+                    return self._json({"kod": panel.hesaplar.kurtarma_uret(self._kisi, veri.get("sifre"), ip)})
+                if yol == "/api/daireler":
+                    panel.daireler.ekle(veri.get("hedef"))
+                    return self._json({"tamam": True})
+                if yol == "/api/daireler/sil":
+                    panel.daireler.sil(veri.get("hedef"))
+                    return self._json({"tamam": True})
+                if yol == "/api/hesaplar/daire":
+                    panel.daireler.kisiyi_yerlestir(veri.get("hedef"), veri.get("daire"))
                     return self._json({"tamam": True})
                 if yol == "/api/ilk_kurulum":
                     if not self._bu_bilgisayar():

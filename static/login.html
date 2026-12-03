@@ -37,12 +37,22 @@
     <label id="eposta-alani" hidden>E-posta (isteğe bağlı)<input name="eposta" type="email" autocomplete="email" maxlength="120"></label>
     <p id="kvkk" hidden>E-postanız yalnızca hesap bildirimleri ve şifre yenileme için kullanılır. Bildirimler Google (Gmail) ile gönderilir. Kaydınız silinirse adresiniz de silinir.</p>
     <label>Kullanıcı adı<input name="kullanici" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus></label>
-    <label id="kod-alani" hidden>E-postadaki 8 haneli kod<input name="kod" inputmode="numeric" autocomplete="one-time-code" maxlength="12"></label>
+    <label id="kod-alani" hidden><span id="kod-yazi"></span><input name="kod" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="40"></label>
     <label id="sifre-alani"><span id="sifre-yazi">Şifre</span><input name="sifre" type="password" autocomplete="current-password" required></label>
     <label id="tekrar-alani" hidden>Şifre tekrar<input name="tekrar" type="password" autocomplete="new-password"></label>
     <button id="gonder">Giriş yap</button>
   </form>
-  <p id="unuttum" style="margin-top:14px" hidden><a href="#unuttum">Şifremi unuttum</a></p>
+  <p id="unuttum" style="margin-top:14px" hidden><a href="#kurtar">Şifremi unuttum</a></p>
+  <details id="kod-yok" style="margin-top:14px" hidden>
+    <summary>Kurtarma kodum nerede?</summary>
+    <ul>
+      <li>Kod, panele girdikten sonra sağ üstteki <b>Hesabım → Yeni kod oluştur</b> ile alınır ve yalnızca bir kez gösterilir.</li>
+      <li>Şifre unutulduktan sonra kod alınamaz.</li>
+      <li>Kodu olmayan görevli ve sakine yönetici panelden yeni şifre verir.</li>
+      <li>Kodu olmayan yönetici, sistemin kurulu olduğu bilgisayarda <b>Plaka Tanıma Şifre Sıfırla</b> kısayolunu kullanır.</li>
+    </ul>
+  </details>
+  <p id="eposta-yolu" style="margin-top:14px" hidden><a href="#unuttum">Kodum yok, e-postama kod gönder</a></p>
   <p id="geri" style="margin-top:14px" hidden><a href="#giris">Giriş ekranına dön</a></p>
   <button id="cikis" type="button" hidden>Çıkış</button>
   <p id="hata" role="alert"></p>
@@ -51,9 +61,10 @@
     <ul>
       <li>Kullanıcı adı, adınızdan farklı olabilir.</li>
       <li>5 yanlış denemeden sonra 1 dakika beklemeniz gerekir.</li>
-      <li>Görevli ya da sakinseniz yöneticinize başvurun.</li>
-      <li>Yöneticiyseniz sistemin kurulu olduğu bilgisayarda <b>Plaka Tanıma Şifre Sıfırla</b> kısayolunu açın.
-        Kullanıcı adınızı da orada görürsünüz.</li>
+      <li>Kurtarma kodunuz varsa <b>Şifremi unuttum</b> ile yeni şifre belirleyin.</li>
+      <li>Kodunuz yoksa ve görevli ya da sakinseniz yöneticinize başvurun.</li>
+      <li>Kodu olmayan yönetici, sistemin kurulu olduğu bilgisayarda <b>Plaka Tanıma Şifre Sıfırla</b> kısayolunu açar.
+        Kullanıcı adını da orada görür.</li>
     </ul>
   </details>
 </main>
@@ -63,7 +74,9 @@ const EKRAN = {
   giris: { baslik: "Giriş yap", aciklama: "Hesabınızla giriş yapın.", dugme: "Giriş yap", yol: "/api/giris" },
   kayit: { baslik: "Kayıt ol", aciklama: "Kaydınızı yönetici onayladıktan sonra girebilirsiniz. Şifre en az 8 karakter olmalı.",
            dugme: "Kayıt ol", yol: "/api/kayit_ol" },
-  unuttum: { baslik: "Şifremi unuttum", aciklama: "Kullanıcı adınızı yazın. Hesabınızda e-posta varsa 15 dakika geçerli bir kod gider. Yönetici hesabı buradan yenilenmez.",
+  kurtar: { baslik: "Şifremi unuttum", aciklama: "Daha önce kâğıda yazdığınız kurtarma kodunu ve yeni şifrenizi girin.",
+            dugme: "Şifreyi değiştir", yol: "/api/sifre_kurtar" },
+  unuttum: { baslik: "E-postayla yenile", aciklama: "Kullanıcı adınızı yazın. Hesabınızda e-posta varsa 15 dakika geçerli bir kod gider. Yönetici hesabı buradan yenilenmez.",
              dugme: "Kod gönder", yol: "/api/sifre_unuttum" },
   yenile: { baslik: "Yeni şifre", aciklama: "E-postanıza gelen kodu ve yeni şifrenizi yazın. Şifre en az 8 karakter olmalı.",
             dugme: "Şifreyi değiştir", yol: "/api/sifre_yenile" },
@@ -73,20 +86,20 @@ const EKRAN = {
 let ekran = "giris", kurulum = false, eposta = false;
 function goster(ad) {
   ekran = ad;
-  const e = EKRAN[ad], f = $("#form").elements, yeni = ["kayit", "kurulum", "yenile"].includes(ad);
+  const e = EKRAN[ad], f = $("#form").elements, yeni = ["kayit", "kurulum", "yenile", "kurtar"].includes(ad), kodlu = ad === "yenile" || ad === "kurtar";
   $("#baslik").textContent = e.baslik; $("#aciklama").textContent = e.aciklama; $("#gonder").textContent = e.dugme;
   $("#ad-alani").hidden = !["kayit", "kurulum"].includes(ad); $("#tekrar-alani").hidden = !yeni;
   $("#eposta-alani").hidden = $("#ad-alani").hidden; $("#kvkk").hidden = ad !== "kayit";
-  $("#kod-alani").hidden = ad !== "yenile"; f.kod.required = ad === "yenile"; f.kod.value = "";
-  $("#sifre-alani").hidden = ad === "unuttum"; f.sifre.required = ad !== "unuttum"; $("#sifre-yazi").textContent = ad === "yenile" ? "Yeni şifre" : "Şifre";
-  $("#unuttum").hidden = ad !== "giris" || !eposta; $("#geri").hidden = !["unuttum", "yenile"].includes(ad);
+  $("#kod-alani").hidden = !kodlu; f.kod.required = kodlu; $("#kod-yazi").textContent = ad === "kurtar" ? "Kurtarma kodu" : "E-postadaki 8 haneli kod"; f.kod.value = "";
+  $("#sifre-alani").hidden = ad === "unuttum"; f.sifre.required = ad !== "unuttum"; $("#sifre-yazi").textContent = kodlu ? "Yeni şifre" : "Şifre";
+  $("#unuttum").hidden = ad !== "giris"; $("#kod-yok").hidden = ad !== "kurtar"; $("#eposta-yolu").hidden = ad !== "kurtar" || !eposta; $("#geri").hidden = !["unuttum", "yenile", "kurtar"].includes(ad);
   $("#daire-alani").hidden = ad !== "kayit";
   f.ad.required = f.daire.required = ad === "kayit"; f.tekrar.required = yeni;
   f.sifre.value = f.tekrar.value = ""; f.sifre.autocomplete = yeni ? "new-password" : "current-password";
   $("#hata").textContent = ""; $("#yardim").hidden = ad !== "giris"; $("#sekmeler").hidden = ad === "kurulum";
   document.querySelectorAll("nav a").forEach((a) => a.getAttribute("href") === "#" + ad ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
 }
-const adres = () => { if (!kurulum) { const a = location.hash.slice(1); goster(a === "kayit" || (a === "unuttum" && eposta) ? a : "giris"); $("#tamam").hidden = true; } };
+const adres = () => { if (!kurulum) { const a = location.hash.slice(1); goster(a === "kayit" || a === "kurtar" || (a === "unuttum" && eposta) ? a : "giris"); $("#tamam").hidden = true; } };
 async function gonder(yol, govde) {
   const c = await fetch(yol, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(govde) });
   const v = await c.json().catch(() => ({}));
@@ -95,7 +108,7 @@ async function gonder(yol, govde) {
 fetch("/api/giris").then((c) => c.json()).then((d) => {
   eposta = d.eposta;
   if (d.hata) throw new Error(d.hata);
-  if (d.kisi && d.kisi.rol === "yonetici") return location.reload();
+  if (d.kisi && d.kisi.rol !== "sakin") return location.reload();
   if (d.kisi) {
     $("#baslik").textContent = "Merhaba " + (d.kisi.ad || d.kisi.kullanici);
     $("#aciklama").textContent = "Giriş yaptınız. Ekranınız henüz hazırlanıyor.";
@@ -112,7 +125,7 @@ $("#form").addEventListener("submit", async (ev) => {
   try {
     const g = { kullanici: f.kullanici.value, sifre: f.sifre.value };
     if (ekran === "kayit" || ekran === "kurulum") { g.ad = f.ad.value; g.eposta = f.eposta.value; }
-    if (ekran === "yenile") g.kod = f.kod.value;
+    if (ekran === "yenile" || ekran === "kurtar") g.kod = f.kod.value;
     if (ekran === "unuttum") delete g.sifre;
     if (ekran === "kayit") g.daire = f.daire.value;
     await gonder(EKRAN[ekran].yol, g);
@@ -122,7 +135,7 @@ $("#form").addEventListener("submit", async (ev) => {
       $("#gonder").disabled = false;
       return;
     }
-    if (ekran === "yenile") {
+    if (ekran === "yenile" || ekran === "kurtar") {
       history.replaceState(null, "", "#giris"); adres();
       $("#tamam").textContent = "Şifreniz değişti. Yeni şifrenizle girin."; $("#tamam").hidden = false; $("#gonder").disabled = false;
       return;

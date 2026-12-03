@@ -33,6 +33,9 @@ YETKILER = {
     ("POST", "/api/kayit_ol"): {HERKES},  # hesap yonetici onaylayana kadar hicbir yere giremez
     ("POST", "/api/sifre_unuttum"): {HERKES},  # cevap hesap olsa da olmasa da ayni
     ("POST", "/api/sifre_yenile"): {HERKES},
+    ("POST", "/api/sifre_kurtar"): {HERKES},  # kurtarma koduyla yeni sifre
+    ("GET", "/hesabim.js"): GIRISLI,
+    ("POST", "/api/kurtarma"): GIRISLI,
     ("POST", "/api/ilk_kurulum"): {HERKES},  # yalnizca bu bilgisayardan ve hic yonetici yokken
     ("GET", "/api/ben"): GIRISLI,
     ("POST", "/api/cikis"): GIRISLI,
@@ -57,6 +60,9 @@ YETKILER = {
     ("GET", "/api/hesaplar"): {YONETICI},
     ("POST", "/api/hesaplar"): {YONETICI},
     ("POST", "/api/hesaplar/sifre"): {YONETICI},
+    ("POST", "/api/hesaplar/daire"): {YONETICI},
+    ("POST", "/api/daireler"): {YONETICI},
+    ("POST", "/api/daireler/sil"): {YONETICI},
     ("POST", "/api/hesaplar/eposta"): {YONETICI},
     ("POST", "/api/hesaplar/durum"): {YONETICI},
     ("POST", "/api/hesaplar/onayla"): {YONETICI},
@@ -217,7 +223,9 @@ class Hesaplar:
 
     def listele(self) -> list[dict]:
         with database.baglan(self.yol) as b:
-            return [dict(s) for s in b.execute("SELECT id, kullanici, ad, rol, aktif, onay, daire_notu, eposta, eklenme FROM kisiler ORDER BY id")]
+            return [dict(s) for s in b.execute(
+                "SELECT k.id, k.kullanici, k.ad, k.rol, k.aktif, k.onay, k.daire_notu, k.eposta, k.eklenme, COALESCE(d.ad, '') AS daire, "
+                "k.kurtarma <> '' AS kurtarma FROM kisiler k LEFT JOIN daireler d ON d.id = k.daire_id ORDER BY k.id")]
 
     def kayit_ol(self, kullanici, sifre, ad, daire, ip: str, eposta=""):
         """Onay bekleyen sakin hesabi acar; rolu yonetici onaylarken belirler."""
@@ -321,6 +329,42 @@ class Hesaplar:
         if not tamam:
             raise ValueError("Kod yanlış ya da süresi dolmuş. 5 yanlış denemeden sonra yeni kod isteyin.")
 
+    # --- kurtarma kodu: e-posta kurulu olmasa da, yonetici icin de calisir ---
+    _KOD_HARF = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # karisan harfler yok (I, L, O, 0, 1)
+
+    def kurtarma_uret(self, kisi: dict, sifre, ip: str) -> str:
+        """Sifreyi yeniden ister (acik birakilan ekrandan kod alinmasin). Kod yalnizca burada gorunur."""
+        self._kisi_sayaci.say((ip, kisi["kullanici"]))
+        with database.baglan(self.yol) as b:
+            kayit = b.execute("SELECT sifre FROM kisiler WHERE id = ?", (kisi["id"],)).fetchone()[0]
+        if not isinstance(sifre, str) or len(sifre) > 128 or not sifre_dogru_mu(sifre, kayit):
+            raise ValueError("Şu anki şifre yanlış")
+        self._kisi_sayaci.sifirla((ip, kisi["kullanici"]))
+        kod = "".join(secrets.choice(self._KOD_HARF) for _ in range(20))
+        with database.baglan(self.yol, yaz=True) as b:
+            # sifre bu arada degistiyse kod yazilmaz
+            if not b.execute("UPDATE kisiler SET kurtarma = ? WHERE id = ? AND sifre = ? AND aktif = 1",
+                             (self._ozet(f"kurtarma:{kisi['id']}:{kod}"), kisi["id"], kayit)).rowcount:
+                raise ValueError("Şifre değişmiş; yeniden deneyin")
+        return "-".join(kod[i:i + 4] for i in range(0, 20, 4))
+
+    def kurtar(self, kullanici, kod, yeni, ip: str):
+        """Kurtarma koduyla yeni sifre. Kod bir kez kullanilir, butun oturumlar kapanir."""
+        _sifre_denetle(yeni)
+        k = kullanici.strip().lower()[:64] if isinstance(kullanici, str) else ""
+        kod = re.sub(r"[^A-Z0-9]", "", kod.upper()) if isinstance(kod, str) and len(kod) <= 100 else ""
+        self._yenile_sayaci.say(ip)
+        ozet = sifre_ozeti(yeni)  # her durumda: sure hesabin varligini belli etmesin
+        tamam = False
+        with database.baglan(self.yol, yaz=True) as b:
+            s = b.execute("SELECT id, kurtarma FROM kisiler WHERE kullanici = ? AND aktif = 1 AND onay = 1 AND kurtarma <> ''", (k,)).fetchone()
+            if s and hmac.compare_digest(s["kurtarma"], self._ozet(f"kurtarma:{s['id']}:{kod}")):
+                tamam = True
+                self._sifre_kaydet(b, s["id"], ozet)
+                self._bildir(b, k, "Şifreniz değişti", "Şifreniz kurtarma koduyla değiştirildi. Siz yapmadıysanız yöneticinize haber verin.")
+        if not tamam:
+            raise ValueError("Kullanıcı adı ya da kurtarma kodu yanlış")
+
     def reddet(self, kullanici):
         with database.baglan(self.yol, yaz=True) as b:
             if not b.execute("SELECT 1 FROM kisiler WHERE kullanici = ? AND onay = 0", (str(kullanici),)).fetchone():
@@ -355,7 +399,7 @@ class Hesaplar:
         if not anahtar:
             return None
         with database.baglan(self.yol) as b:
-            s = b.execute("SELECT k.id, k.kullanici, k.ad, k.rol, k.daire_id FROM oturumlar o JOIN kisiler k ON k.id = o.kisi_id "
+            s = b.execute("SELECT k.id, k.kullanici, k.ad, k.rol, k.daire_id, k.kurtarma <> '' AS kurtarma FROM oturumlar o JOIN kisiler k ON k.id = o.kisi_id "
                           "WHERE o.ozet = ? AND o.bitis > ? AND k.aktif = 1 AND k.onay = 1", (self._ozet(anahtar), time.time())).fetchone()
         return dict(s) if s else None
 
@@ -381,7 +425,8 @@ class Hesaplar:
 
     @staticmethod
     def _sifre_kaydet(b, kisi_id: int, ozet: str, koru: str = ""):
-        b.execute("UPDATE kisiler SET sifre = ? WHERE id = ?", (ozet, kisi_id))
+        # kurtarma kodu da duser: sifreyi degistiren, baskasinin urettigi koddan da kurtulsun
+        b.execute("UPDATE kisiler SET sifre = ?, kurtarma = '' WHERE id = ?", (ozet, kisi_id))
         b.execute("DELETE FROM oturumlar WHERE kisi_id = ? AND ozet <> ?", (kisi_id, koru))
         b.execute("DELETE FROM sifre_kodlari WHERE kisi_id = ?", (kisi_id,))
 
