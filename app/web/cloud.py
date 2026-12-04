@@ -125,33 +125,36 @@ class UzakOkuma:
         raise ValueError("Plaka okuma kapıdaki bilgisayardan durdurulur")
 
 
-class BulutPanel(dashboard.Panel):
+def kapi_durumu(kapi: Kapi) -> dict:
+    """Panelin durum kutulari; kapinin son bildirdiginden. Baglanti koptuysa hepsi kirmizi."""
+    bagli, d = kapi.bagli_mi(), kapi.durum
+    return {"kapi": bagli, "performans": d.get("performans") if bagli and isinstance(d.get("performans"), dict) else None,
+            "kamera": bagli and d.get("kamera") is True, "role": bagli and d.get("role") is True,
+            "okuma_programi": bagli and d.get("okuma_programi") is True, "onizleme_yasi_sn": None}
+
+
+class Bulut:
+    """Bulut tarafi: ortak panel + kapinin temsili + kapidan gelen verinin yazilmasi.
+
+    Panel kalitimla degil, kendi parcalariyla kurulur: role yerine Kapi, okuma yerine UzakOkuma.
+    Kamera burada olmadigi icin onizleme, canli yayin ve kamera sifresi yoktur (None).
+    """
+
     def __init__(self, liste, kayit_klasoru):
-        kapi = Kapi()
-        super().__init__(liste, kapi, kayit_klasoru, os.path.join(kayit_klasoru, "onizleme-yok.jpg"), "http://127.0.0.1:1/",
-                         UzakOkuma(kapi), os.path.join(kayit_klasoru, "kimlik-yok.bin"))
-        self.kapi = kapi
-        self.sakin_acabilir = False
-
-    def okumayi_baslat(self, *a, **k):
-        self.yonetici.baslat()
-
-    def manuel_gecis_yaz(self, sonuc):
-        pass  # kapi kendi kaydini yazip gonderir; iki kez yazilmasin
-
-    def durum(self):
-        bagli, d = self.kapi.bagli_mi(), self.kapi.durum
-        return {"kapi": bagli, "performans": d.get("performans") if bagli and isinstance(d.get("performans"), dict) else None,
-                "kamera": bagli and d.get("kamera") is True, "role": bagli and d.get("role") is True,
-                "okuma_programi": bagli and d.get("okuma_programi") is True, "onizleme_yasi_sn": None,
-                "izinli_sayisi": len(self.liste.hepsi()), "saat": time.strftime("%H:%M:%S")}
+        self.kapi = Kapi()
+        self.panel = dashboard.Panel(liste, self.kapi, kayit_klasoru, None, None, UzakOkuma(self.kapi), None,
+                                     saha_durumu=lambda: kapi_durumu(self.kapi),
+                                     manuel_kayit=False,     # kapi kendi kaydini yazip gonderir; iki kez yazilmasin
+                                     sakin_acabilir=False)   # sakin kapiyi yalnizca binanin agindan acar
+        self.liste = liste
+        self.kayit_klasoru = kayit_klasoru
 
     # --- kapidan gelenler ---
     def gecisleri_ekle(self, satirlar) -> int:
         """Ayni satir yeniden gelirse (cevap yolda kaybolmussa) ikinci kez yazilmaz."""
         temiz = [satir_denetle(s) for s in satirlar]
         os.makedirs(self.kayit_klasoru, exist_ok=True)
-        return self.gecis_deposu.ekle_yeniler(temiz)
+        return self.panel.gecis_deposu.ekle_yeniler(temiz)
 
     def foto_yaz(self, ad: str, veri: bytes):
         if not retention._FOTO_AD.match(ad) or not veri.startswith(b"\xff\xd8\xff"):
@@ -199,7 +202,7 @@ def satir_denetle(s) -> tuple:
     return tuple(s)
 
 
-def kapi_ucu(panel: BulutPanel):
+def kapi_ucu(bulut: Bulut):
     class Isleyici(BaseHTTPRequestHandler):
         timeout = 30
 
@@ -216,7 +219,7 @@ def kapi_ucu(panel: BulutPanel):
 
         def do_POST(self):
             try:
-                if not anahtar_dogru_mu(panel.liste.yol, self.headers.get("X-Kapi-Anahtar", "")):
+                if not anahtar_dogru_mu(bulut.liste.yol, self.headers.get("X-Kapi-Anahtar", "")):
                     self.close_connection = True  # govde hic okunmaz
                     return self._json({"hata": "kapi anahtari gecersiz"}, 401)
                 n = int(self.headers.get("Content-Length") or 0)
@@ -230,9 +233,9 @@ def kapi_ucu(panel: BulutPanel):
                     veri = json.loads(ham)
                     if not isinstance(veri, dict):
                         raise ValueError("gecersiz istek")
-                    return self._json(panel.esitle(veri))
+                    return self._json(bulut.esitle(veri))
                 if self.path.startswith("/kapi/foto/"):
-                    panel.foto_yaz(self.path[len("/kapi/foto/"):], ham)
+                    bulut.foto_yaz(self.path[len("/kapi/foto/"):], ham)
                     return self._json({"tamam": True})
                 return self._json({"hata": "bulunamadi"}, 404)
             except ValueError as e:
@@ -244,8 +247,8 @@ def kapi_ucu(panel: BulutPanel):
     return Isleyici
 
 
-def kapi_sunucusu(panel: BulutPanel, port: int):
-    return dashboard.PanelSunucu(("127.0.0.1", port), kapi_ucu(panel))
+def kapi_sunucusu(bulut: Bulut, port: int):
+    return dashboard.PanelSunucu(("127.0.0.1", port), kapi_ucu(bulut))
 
 
 def main():
@@ -259,9 +262,10 @@ def main():
     if a.kapi_anahtari:
         print("Kapi anahtari (bir daha gosterilmez):", anahtar_uret(liste.yol))
         return
-    panel = BulutPanel(liste, os.path.join(a.veri, "kayitlar"))
+    bulut = Bulut(liste, os.path.join(a.veri, "kayitlar"))
+    panel = bulut.panel
     panel.postaci.kimlik_dosyasi = os.path.join(a.veri, "eposta_kimlik.bin")
-    threading.Thread(target=kapi_sunucusu(panel, a.kapi_port).serve_forever, daemon=True, name="kapi").start()
+    threading.Thread(target=kapi_sunucusu(bulut, a.kapi_port).serve_forever, daemon=True, name="kapi").start()
     sunucu = dashboard.sunucu_kur(panel, port=a.port)
     threading.Thread(target=panel.postaci.dongu, daemon=True, name="eposta").start()
 

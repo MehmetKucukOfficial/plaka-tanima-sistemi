@@ -25,6 +25,6 @@ Worktree'de: `PYTHONUTF8=1 ../../../.venv/Scripts/python.exe tests/test_X.py` (h
 - [x] 1 CLAUDE.md  [x] 2 klasörler
 - [x] 3 `GecisDeposu` (`app/adapters/pass_store.py`)
 - [x] 4 panel adres tablosu (`GET_YOLLARI`, `POST_YOLLARI`)
-- [ ] 5 `BulutPanel` sahte değerle kalıtım yerine parçaları dışarıdan alır
+- [x] 5 `cloud.Bulut` paneli kalıtımsız, parçaları dışarıdan vererek kurar
 - [ ] 6 anpr_service bölünür (önce/sonra okuma sonuçları karşılaştırılır)
 - [ ] 7 index.html CSS/JS ayrı dosya

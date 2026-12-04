@@ -73,10 +73,15 @@ LISTE_YOLLARI = ("/api/izinli", "/api/izinli/sil", "/api/sakin/istek", "/api/sak
 
 
 class Panel:
-    """Panelin durumu (testlerde sahte role/klasorle degistirilebilir)."""
+    """Panelin durumu (testlerde sahte role/klasorle degistirilebilir).
+
+    Bulut paneli (cloud.py) ayni sinifi kendi parcalariyla kurar: kamera orada olmadigi icin
+    onizleme, canli_url ve kimlik_dosyasi None olur; saha_durumu kapinin bildirdigi durumdur.
+    """
 
     def __init__(self, liste=None, role=None, kayit_klasoru=KAYIT_KLASORU, onizleme=ONIZLEME,
-                 canli_url=CANLI_URL, yonetici=None, kimlik_dosyasi=credentials.DOSYA):
+                 canli_url=CANLI_URL, yonetici=None, kimlik_dosyasi=credentials.DOSYA, *,
+                 saha_durumu=None, manuel_kayit=True, sakin_acabilir=True):
         # 'is None' kontrolu sart: bos bir IzinliListe len()==0 oldugu icin 'or' ile yanlislikla
         # gercek dosyaya dusulur (testler gercek listeyi degistirmisti).
         self.liste = liste if liste is not None else IzinliListe(IZINLI_DOSYASI, IZINLI_CSV)
@@ -89,7 +94,9 @@ class Panel:
         self.daireler = residents.Daireler(self.liste.yol)
         self.istekler = requests_store.Istekler(self.liste.yol)
         self.sakin_kapisi = requests_store.SakinKapisi(self.liste.yol)
-        self.sakin_acabilir = True  # bulut panelinde kapali: sakin kapiyi yalnizca binanin agindan acar
+        self.sakin_acabilir = sakin_acabilir  # bulut panelinde kapali: sakin kapiyi yalnizca binanin agindan acar
+        self.manuel_kayit = manuel_kayit  # bulutta kapali: kapi kendi kaydini yazip gonderir
+        self.saha_durumu = saha_durumu or self._yerel_durum
         self.islemler = IslemKaydi(self.liste.yol)
         self.yerel_anahtar = secrets.token_urlsafe(32)
         self.canli_url = canli_url
@@ -101,13 +108,15 @@ class Panel:
 
     def okuma_bilgisi(self):
         b = self.yonetici.bilgi()
-        b["kayitli_kimlik"] = credentials.var_mi(self.kimlik_dosyasi)
+        b["kayitli_kimlik"] = self.kimlik_dosyasi is not None and credentials.var_mi(self.kimlik_dosyasi)
         if b["kayitli_kimlik"] and not b["kullanici"]:
             kayitli = credentials.yukle(self.kimlik_dosyasi)
             b["kullanici"] = kayitli[0] if kayitli else ""
         return b
 
     def okumayi_baslat(self, kullanici="", sifre="", hatirla=False, bariyer_kapali=False):
+        if self.kimlik_dosyasi is None:  # bulut: sifre burada tutulmaz, cevabi okuma yoneticisi verir
+            return self.yonetici.baslat(kullanici, sifre, bariyer_kapali)
         if not sifre:  # sifre girilmediyse kayitli olani kullan
             kayitli = credentials.yukle(self.kimlik_dosyasi)
             if not kayitli:
@@ -180,6 +189,8 @@ class Panel:
         return self.role.darbe(BARIYER_KANAL, BARIYER_DARBE_MS)
 
     def manuel_gecis_yaz(self, sonuc: str):
+        if not self.manuel_kayit:  # iki kez yazilmasin
+            return
         os.makedirs(self.kayit_klasoru, exist_ok=True)
         simdi = datetime.now()
         satir = {"plaka": "-", "tarih": f"{simdi:%Y-%m-%d}", "saat": f"{simdi:%H:%M:%S}", "bariyer": sonuc,
@@ -187,6 +198,10 @@ class Panel:
         self.gecis_deposu.ekle_sozluk(satir)
 
     def durum(self):
+        return self.saha_durumu() | {"izinli_sayisi": len(self.liste.hepsi()), "saat": f"{datetime.now():%H:%M:%S}"}
+
+    def _yerel_durum(self):
+        """Kamera, role ve okuma programi; bu bilgisayardan bakilir."""
         def port_acik(ip, port):
             try:
                 with socket.create_connection((ip, port), timeout=0.8):
@@ -209,8 +224,6 @@ class Panel:
             "role": self.role.baglanti_var_mi(),
             "okuma_programi": yas is not None and yas < 10,
             "onizleme_yasi_sn": None if yas is None else round(yas),
-            "izinli_sayisi": len(self.liste.hepsi()),
-            "saat": f"{datetime.now():%H:%M:%S}",
         }
 
 
@@ -307,6 +320,8 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
             """Plaka okuma programinin canli yayinini (127.0.0.1) panelin kendi adresinden aktarir:
             boylece panel sifresi/ag kurallari canli goruntu icin de gecerli olur."""
             try:
+                if not panel.canli_url:  # bulut: kamera kapida
+                    raise OSError
                 kaynak = urllib.request.urlopen(panel.canli_url, timeout=3)
             except OSError:
                 return self._json({"hata": "canli yayin yok (plaka okuma programi calismiyor)"}, 503)
@@ -335,6 +350,8 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
             """Tek taze kare. Sayfa bir kareyi gosterince sonrakini ister: yavas telefonda eski kare birikmez."""
             try:
                 sonra = float(sonra)
+                if not panel.canli_url:
+                    raise OSError
                 with urllib.request.urlopen(f"{panel.canli_url.rsplit('/', 1)[0]}/anlik.jpg?sonra={sonra!r}", timeout=3) as k:
                     veri, no = k.read(), k.headers.get("X-Kare", "0")
             except (OSError, ValueError):
@@ -490,6 +507,8 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
             return self._json(panel.depolama())
 
         def _g_onizleme(self, q, rol):
+            if not panel.onizleme:
+                return self._json({"hata": "bulunamadi"}, 404)
             return self._dosya(panel.onizleme, "image/jpeg")
 
         def _g_kare(self, q, rol):
@@ -686,7 +705,8 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
             panel.yonetici.durdur()
 
         def _p_kimlik_sil(self, veri, ip):
-            credentials.sil(panel.kimlik_dosyasi)
+            if panel.kimlik_dosyasi:
+                credentials.sil(panel.kimlik_dosyasi)
 
         def _p_bakim(self, veri, ip):
             return self._json(panel.bakim_calistir())

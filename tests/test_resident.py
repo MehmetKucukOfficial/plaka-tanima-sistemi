@@ -263,7 +263,7 @@ def test_bina_agi_sarti():
         e.p.liste_bulutta = True
         assert e.istek() == 400 and e.yonetici("/api/istekler/onayla", no=1) == 400
     d = tempfile.mkdtemp()
-    assert cloud.BulutPanel(IzinliListe(os.path.join(d, "b.db")), d).sakin_acabilir is False
+    assert cloud.Bulut(IzinliListe(os.path.join(d, "b.db")), d).panel.sakin_acabilir is False
 
 
 def test_yonetici_aracin_dairesini_belirler():
