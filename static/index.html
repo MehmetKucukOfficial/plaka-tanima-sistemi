@@ -513,6 +513,7 @@ function duzenle(k) {
   document.querySelectorAll("tr.duzenleniyor").forEach((t) => t.classList.remove("duzenleniyor"));
   document.querySelector(`tr[data-plaka="${CSS.escape(k.plaka)}"]`)?.classList.add("duzenleniyor");
   f.plaka.focus(); f.scrollIntoView({ behavior: "smooth", block: "center" });
+  if (k.supheli) bildir("Bu plaka biçime uymuyor: eksik harfi ya da rakamı ekleyin. Boşluk eklemek düzeltmez.", true);
 }
 async function sil(k) {
   if (!confirm(`${k.gorunen} izinli listeden silinsin mi? Bu araç için bariyer artık açılmaz.`)) return;
@@ -528,7 +529,8 @@ $("#izinli-form").addEventListener("submit", async (ev) => {
     if (!s) return;  // kullanici vazgecti, form oldugu gibi kalir
     // yalnizca bosluklar degistiyse plaka ayni kalir; kullanici "kaydetmedi" sanmasin
     const sadeceBosluk = veri.eski_plaka && s.plaka === veri.eski_plaka && veri.plaka.trim().toUpperCase() !== f.dataset.gorunen;
-    bildir(sadeceBosluk ? "Kaydedildi. Plaka değişmedi: boşluklar önemli değil, plaka hep boşluksuz saklanır."
+    if (sadeceBosluk && s.uyari) bildir("Plaka değişmedi: boşluk eklemek düzeltmez. Plakada bir harf ya da rakam eksik; onu ekleyip kaydedin.", true);
+    else bildir(sadeceBosluk ? "Kaydedildi. Plaka değişmedi: boşluklar önemli değil, plaka hep boşluksuz saklanır."
          : s.uyari ? `Kaydedildi. Not: ${s.uyari}` : `Kaydedildi: ${f.plaka.value.toUpperCase()}`);
     formTemizle(); izinliYenile(); gecisYenile();
   } catch (e) { bildir(e.message, true); }
