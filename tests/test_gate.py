@@ -13,9 +13,9 @@ import threading
 import time
 from datetime import datetime
 
-from gate import Bariyer
-from allowlist import IzinliListe
-from relay import RoleKarti
+from app.domain.gate import Bariyer
+from app.adapters.allowlist import IzinliListe
+from app.adapters.relay import RoleKarti
 
 
 # --- Sahte Waveshare role karti (Modbus TCP) ---
@@ -71,7 +71,7 @@ def test_darbe_arka_planda_ve_kendiliginden_kapanir():
 
 def test_darbe_suresi_sinirli():
     sunucu, k = sahte_kart()
-    import relay
+    from app.adapters import relay
     eski = relay.MAKS_DARBE_MS
     relay.MAKS_DARBE_MS = 300
     try:
@@ -153,8 +153,8 @@ def test_bariyer_kart_yoksa_hata_kaydi():
 
 
 def test_olay_isle_bariyeri_acip_kaydeder():
-    import anpr_service as p
-    from tracker import Iz
+    from app.edge import anpr_service as p
+    from app.domain.tracker import Iz
 
     sunucu, k = sahte_kart()
     liste, _ = _liste("plaka;ad;baslangic;bitis;not\n35BPT630;Mehmet;;;\n")

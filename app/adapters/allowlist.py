@@ -16,8 +16,8 @@ import sqlite3
 import time
 from datetime import date, datetime, timedelta
 
-import database
-from plate_rules import temizle
+from app.adapters import database
+from app.domain.plate_rules import temizle
 
 ALANLAR = ["plaka", "ad", "baslangic", "bitis", "not"]
 _OKUMA_HATALARI = (sqlite3.Error, OSError)

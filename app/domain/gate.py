@@ -10,8 +10,11 @@ Kurallar:
 from __future__ import annotations
 
 
+from app.ports import IzinKontrol, Role
+
+
 class Bariyer:
-    def __init__(self, role, liste, kanal: int = 1, darbe_ms: int = 1000, aktif: bool = True):
+    def __init__(self, role: Role | None, liste: IzinKontrol, kanal: int = 1, darbe_ms: int = 1000, aktif: bool = True):
         self.role, self.liste, self.kanal, self.darbe_ms, self.aktif = role, liste, kanal, darbe_ms, aktif
         self._acilan_izler: set[int] = set()
 

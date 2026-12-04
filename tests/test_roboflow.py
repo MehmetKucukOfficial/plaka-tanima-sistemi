@@ -7,7 +7,7 @@ import os
 
 import numpy as np
 
-import roboflow_detector as rd
+from app.adapters import roboflow_detector as rd
 
 ORNEK_YANIT = {
     "image": {"width": 1280, "height": 720},
@@ -70,7 +70,7 @@ def test_anahtar_basliga_konur_ve_hata_mesajinda_gizlenir():
 
 
 def test_plaka_oku_entegrasyonu_sahte_istemciyle():
-    import anpr_service as p
+    from app.edge import anpr_service as p
 
     class Sahte:
         def __init__(self):

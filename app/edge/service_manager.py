@@ -16,7 +16,7 @@ import threading
 import time
 from collections import deque
 
-KLASOR = os.path.dirname(os.path.abspath(__file__))
+from app.paths import KLASOR
 CIKIS_BAGLANAMADI = 3
 _RTSP_KIMLIK = re.compile(r"(rtsps?://)[^/@\s]+@", re.I)
 

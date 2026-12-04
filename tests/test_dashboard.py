@@ -13,10 +13,10 @@ import time
 import urllib.error
 import urllib.request
 
-import auth
-import dashboard as P
-from allowlist import IzinliListe
-from relay import RoleKarti
+from app.web import auth
+from app.web import dashboard as P
+from app.adapters.allowlist import IzinliListe
+from app.adapters.relay import RoleKarti
 from tests.test_gate import sahte_kart
 
 
@@ -164,7 +164,7 @@ def test_ag_https_siz_acilmaz():
 
 
 def _yayin_kur():
-    from live_stream import CanliYayin
+    from app.edge.live_stream import CanliYayin
     y = CanliYayin(port=0, fps=50)
     assert y.baslat()
     port = y._sunucu.server_address[1]
@@ -213,7 +213,7 @@ def test_canli_yayin_kare_gonderir():
 
 def test_kare_ve_acik_baglanti():
     import http.client
-    from live_stream import CanliYayin
+    from app.edge.live_stream import CanliYayin
     taban, p, s, r = kur()
     y = CanliYayin(0)
     assert y.baslat()
@@ -262,7 +262,7 @@ def test_panel_yayin_yoksa_503():
 
 
 def test_yayin_portu_doluysa_cokmez():
-    from live_stream import CanliYayin
+    from app.edge.live_stream import CanliYayin
     y1 = CanliYayin(port=0)
     assert y1.baslat()
     y2 = CanliYayin(port=y1._sunucu.server_address[1])

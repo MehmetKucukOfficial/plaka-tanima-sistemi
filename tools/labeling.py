@@ -56,9 +56,9 @@ def main():
         return
 
     logging.disable(logging.INFO)
-    import anpr_service as p
-    from evaluate import en_iyi_tahmin
-    from plate_rules import tr_bicimle
+    from app.edge import anpr_service as p
+    from tools.evaluate import en_iyi_tahmin
+    from app.domain.plate_rules import tr_bicimle
 
     print(f"{len(yeni)} yeni fotograf okunuyor...")
     alpr = p.alpr_olustur()

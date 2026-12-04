@@ -12,8 +12,8 @@ import tempfile
 import textwrap
 import time
 
-import credentials
-from service_manager import OkumaYoneticisi
+from app.adapters import credentials
+from app.edge.service_manager import OkumaYoneticisi
 
 SAHTE = textwrap.dedent('''
     import os, sys, time
@@ -124,7 +124,7 @@ def test_test_modu_aktarilir():
 
 
 def test_panel_api_sifre_kaydet_kullan_sil():
-    import dashboard as P
+    from app.web import dashboard as P
     from tests.test_dashboard import iste, kur as panel_kur
 
     taban, p, s, r = panel_kur()

@@ -12,8 +12,8 @@ import subprocess
 import sys
 import tempfile
 
-import database
-from allowlist import IzinliListe
+from app.adapters import database
+from app.adapters.allowlist import IzinliListe
 
 KOK = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 CSV = "plaka;ad;baslangic;bitis;not\n35 BPT 630;Mehmet;;;a notu\n06XY4567;Misafir;2026-12-01;2026-12-03;\n"
@@ -66,7 +66,7 @@ def test_bozuk_csv_tasinmaz_yerinde_kalir_sonra_tasinabilir():
 
 def test_iki_surec_ayni_anda_acilsa_da_bir_kez_tasinir():
     d, yol, c = kur()
-    kod = f"import sys; sys.path.insert(0, {KOK!r}); from allowlist import IzinliListe; print(len(IzinliListe({yol!r}, {c!r})))"
+    kod = f"import sys; sys.path.insert(0, {KOK!r}); from app.adapters.allowlist import IzinliListe; print(len(IzinliListe({yol!r}, {c!r})))"
     ps = [subprocess.Popen([sys.executable, "-c", kod], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                            env=dict(os.environ, PYTHONIOENCODING="utf-8")) for _ in range(4)]
     for p in ps:

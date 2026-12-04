@@ -13,11 +13,11 @@ import threading
 import time
 import urllib.error
 
-import cloud
-import credentials
-import dashboard
-import door_sync
-from allowlist import IzinliListe
+from app.web import cloud
+from app.adapters import credentials
+from app.web import dashboard
+from app.adapters import door_sync
+from app.adapters.allowlist import IzinliListe
 
 FOTO = "34ABC123_2026-12-01_10-00-00.jpg"
 
@@ -46,7 +46,7 @@ def satir_ekle(panel, plaka="34 ABC 123", saat="10:00:00", dosya=""):
 
 def kur(kapi_listesi=("34ABC123",), bulut_listesi=()):
     d = tempfile.mkdtemp()
-    b = cloud.BulutPanel(IzinliListe(os.path.join(d, "bulut.db")), os.path.join(d, "bulut_kayit"))
+    b = cloud.Bulut(IzinliListe(os.path.join(d, "bulut.db")), os.path.join(d, "bulut_kayit"))
     k = dashboard.Panel(IzinliListe(os.path.join(d, "kapi.db")), Role(), os.path.join(d, "kapi_kayit"), os.path.join(d, "yok.jpg"))
     os.makedirs(k.kayit_klasoru)
     k.durum = lambda: {"role": True, "kamera": True, "okuma_programi": True}
@@ -72,7 +72,7 @@ def plakalar(liste):
 
 
 def bulutta(b):
-    return [x["plaka"] + x["saat"] for x in b.gecisler()]
+    return [x["plaka"] + x["saat"] for x in b.panel.gecisler()]
 
 
 def test_ilk_baglantida_kapi_listesi_silinmez():
@@ -175,7 +175,7 @@ def test_cevap_kaybolursa_iki_kez_yazilmaz():
 def ac(b, e, turlar=True):
     """Bulut panelinden 'bariyeri ac'; kapi bu sirada esitler."""
     sonuc = []
-    t = threading.Thread(target=lambda: sonuc.append(b.bariyeri_ac()))
+    t = threading.Thread(target=lambda: sonuc.append(b.panel.bariyeri_ac()))
     t.start()
     son = time.time() + 5
     while turlar and t.is_alive() and time.time() < son:
@@ -187,15 +187,15 @@ def ac(b, e, turlar=True):
 
 def test_uzaktan_bariyer():
     b, k, e, s = kur()
-    assert not b.bariyeri_ac() and "ulaşılamıyor" in b.role.son_hata and k.role.acilma == 0
+    assert not b.panel.bariyeri_ac() and "ulaşılamıyor" in b.panel.role.son_hata and k.role.acilma == 0
     esitle(e)
     assert ac(b, e) and k.role.acilma == 1
     esitle(e)
     assert k.role.acilma == 1, "bir istek bariyeri bir kez acar"
     assert k.islemler.listele()[0]["kullanici"] == "bulut"
-    assert [x["bariyer"] for x in b.gecisler()] == ["ACILDI"], "acilma buluta bir kez yazilir"
+    assert [x["bariyer"] for x in b.panel.gecisler()] == ["ACILDI"], "acilma buluta bir kez yazilir"
     k.role.calisir = False
-    assert not ac(b, e) and "kart yok" in b.role.son_hata
+    assert not ac(b, e) and "kart yok" in b.panel.role.son_hata
     s.shutdown()
 
 
@@ -204,7 +204,7 @@ def test_bariyer_istegi_eskir():
     esitle(e)
     eski, cloud.KOMUT_OMRU = cloud.KOMUT_OMRU, 0.3
     try:
-        assert not ac(b, e, turlar=False) and "açılmadı" in b.role.son_hata
+        assert not ac(b, e, turlar=False) and "açılmadı" in b.panel.role.son_hata
     finally:
         cloud.KOMUT_OMRU = eski
     esitle(e)
@@ -247,7 +247,7 @@ def test_yanlis_anahtar_ve_bozuk_istek():
         assert kod("/kapi/esitle", json.dumps({"gecisler": [satir]}).encode()) == 400, satir
     for govde in (b"[]", b"{", b'{"gecisler": 5}'):
         assert kod("/kapi/esitle", govde) == 400, govde
-    assert kod("/baska", b"{}") == 404 and b.gecisler() == []
+    assert kod("/baska", b"{}") == 404 and b.panel.gecisler() == []
     eski = e.anahtar
     cloud.anahtar_uret(b.liste.yol)
     assert kod("/kapi/esitle", b"{}", eski) == 401, "yeni anahtar eskisini gecersiz kilar"
@@ -257,10 +257,27 @@ def test_yanlis_anahtar_ve_bozuk_istek():
 def test_baglanti_kopunca_durum_kirmizi():
     b, k, e, s = kur()
     esitle(e)
-    assert b.durum()["kapi"] and b.durum()["kamera"] and b.yonetici.bilgi()["durum"] == "calisiyor"
+    assert b.panel.durum()["kapi"] and b.panel.durum()["kamera"] and b.panel.yonetici.bilgi()["durum"] == "calisiyor"
     b.kapi._son -= 60
-    d = b.durum()
+    d = b.panel.durum()
     assert not (d["kapi"] or d["kamera"] or d["role"] or d["okuma_programi"])
+    s.shutdown()
+
+
+def test_bulut_panelinde_kamera_yok():
+    """Bulut paneli kamera sifresi tutmaz, okumayi baslatmaz, manuel gecisi ikinci kez yazmaz."""
+    b, k, e, s = kur()
+    p = b.panel
+    assert p.okuma_bilgisi()["kayitli_kimlik"] is False and p.onizleme is None and p.canli_url is None
+    try:
+        p.okumayi_baslat("kullanici", "sifre")
+        assert False
+    except RuntimeError:
+        pass
+    p.manuel_gecis_yaz("ACILDI")
+    assert p.gecisler() == []
+    d = p.durum()
+    assert d["kapi"] is False and d["izinli_sayisi"] == 0 and "saat" in d
     s.shutdown()
 
 

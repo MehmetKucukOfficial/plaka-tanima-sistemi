@@ -17,9 +17,9 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timedelta
 
-import auth
-import dashboard as P
-import tls
+from app.web import auth
+from app.web import dashboard as P
+from app.adapters import tls
 from tests.test_dashboard import OTURUM, iste, kur
 
 SIFRE = "Gizli-12345"
@@ -74,10 +74,8 @@ def test_her_adres_her_rol():
 
 
 def test_koddaki_her_adres_tabloda():
-    with open(P.__file__, encoding="utf-8") as f:
-        kod = f.read()
-    yollar = set(re.findall(r'(?:u\.path|yol) == "([^"]+)"', kod)) | set(re.findall(r'path\.startswith\("([^"]+)"', kod))
-    assert yollar == {y for _, y in auth.YETKILER}, yollar ^ {y for _, y in auth.YETKILER}
+    yollar = {("GET", y) for y in P.GET_YOLLARI} | {("POST", y) for y in P.POST_YOLLARI} | {("GET", "/arsiv/"), ("GET", "/kayit/")}
+    assert yollar == set(auth.YETKILER), yollar ^ set(auth.YETKILER)
 
 
 def test_girissiz_yalnizca_giris_sayfasi():
@@ -289,7 +287,7 @@ def test_yonetici_yokken_kayit_alinmaz():
 
 
 def test_eski_hesaplar_onayli_tasinir():
-    import database
+    from app.adapters import database
     yol = os.path.join(tempfile.mkdtemp(), "a.db")
     tam = database.SEMALAR
     try:

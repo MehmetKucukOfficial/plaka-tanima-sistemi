@@ -11,7 +11,7 @@ import ctypes.wintypes as wt
 import json
 import os
 
-KLASOR = os.path.dirname(os.path.abspath(__file__))
+from app.paths import KLASOR
 DOSYA = os.path.join(KLASOR, "kamera_kimlik.bin")
 _EK_ENTROPI = b"plaka-tanima-kamera-v1"  # ayni kullanicinin baska programlari kolayca cozemesin
 

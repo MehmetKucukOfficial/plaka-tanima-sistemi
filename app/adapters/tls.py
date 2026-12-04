@@ -7,8 +7,9 @@ import socket
 import ssl
 import subprocess
 import time
+from app.paths import KLASOR
 
-BETIK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "scripts", "create_cert.ps1")
+BETIK = os.path.join(KLASOR, "scripts", "create_cert.ps1")
 
 
 def sadece_bu_kullanici(yol: str):

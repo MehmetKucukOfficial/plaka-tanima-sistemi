@@ -1,0 +1,1 @@
+"""Kapidaki plaka okuma programi."""
