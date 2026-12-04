@@ -85,7 +85,7 @@ async function api(yol, govde) {
   const c = await fetch(yol, govde ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(govde) } : {});
   const v = await c.json().catch(() => ({}));
   if (c.status === 401) location.reload();
-  if (!c.ok) throw Object.assign(new Error(v.hata || `Sunucu hatası (${c.status})`), { veri: v });
+  if (!c.ok) throw new Error(v.hata || `Sunucu hatası (${c.status})`);
   return v;
 }
 let mesajZamani;
@@ -148,15 +148,8 @@ document.querySelectorAll("form[data-tur]").forEach((f) => f.addEventListener("s
   ev.preventDefault();
   const b = f.querySelector("button"); b.disabled = true;
   try {
-    const istek = { tur: f.dataset.tur, ...Object.fromEntries(new FormData(f)) };
-    let gitti = true;
-    try { await api("/api/sakin/istek", istek); }
-    catch (e) {  // plaka bicime uymuyorsa sunucu once sorar
-      if (!e.veri?.onay_gerekli) throw e;
-      gitti = confirm(e.message + "\n\nPlakayı kontrol edin. Yine de gönderilsin mi?");
-      if (gitti) await api("/api/sakin/istek", { ...istek, onay: true });
-    }
-    if (gitti) { f.reset(); f.closest("details").open = false; mesaj("İsteğiniz yöneticiye gönderildi"); }
+    await api("/api/sakin/istek", { tur: f.dataset.tur, ...Object.fromEntries(new FormData(f)) });
+    f.reset(); f.closest("details").open = false; mesaj("İsteğiniz yöneticiye gönderildi");
   } catch (e) { mesaj(e.message, true); }
   b.disabled = false; yenile();
 }));
