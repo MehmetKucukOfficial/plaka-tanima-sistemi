@@ -56,7 +56,7 @@ def test_her_adres_her_rol():
               "sakin": kisi_ekle(p, "sakin", auth.SAKIN)}
     beklenen = {  # tablodan bagimsiz: tablo yanlislikla genislerse test yakalasin
         "gorevli": {"/hesabim.js", "/api/kurtarma", "/api/ben", "/api/sifre", "/api/durum", "/api/gecisler", "/kayit/", "/onizleme.jpg", "/canli.mjpg", "/kare.jpg", "/canli.js",
-                    "/api/bariyer/ac", "/api/misafirler"},
+                    "/api/bariyer/ac", "/api/misafirler", "/api/istatistik"},
         "sakin": {"/hesabim.js", "/api/kurtarma", "/api/ben", "/api/sifre", "/api/gecisler", "/kayit/", "/api/bariyer/ac",
                   "/api/sakin", "/api/sakin/istek", "/api/sakin/iptal"}, "": set()}
     for (yontem, yol), roller in auth.YETKILER.items():

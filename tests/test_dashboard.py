@@ -134,6 +134,17 @@ def test_arayuz_kiti_oturumsuz_ve_yalnizca_kendi_klasoru():
     s.shutdown(); r.shutdown()
 
 
+def test_istatistik_yetkisi_ve_bicimi():
+    taban, p, s, r = kur()
+    kod, o = iste(taban, "/api/istatistik")
+    assert kod == 200 and set(o) >= {"bugun", "saatlik", "gunluk", "kalite"} and len(o["saatlik"]["bugun"]) == 24, o
+    p.hesaplar.ekle("sakin1", "Gizli-12345", auth.SAKIN)
+    sakin = p.hesaplar.giris("sakin1", "Gizli-12345", "test")[0]
+    assert iste(taban, "/api/istatistik", oturum=sakin)[0] == 403
+    assert iste(taban, "/api/istatistik", oturum=None)[0] == 401
+    s.shutdown(); r.shutdown()
+
+
 def test_gecisler_arama_ve_listede_isareti():
     taban, p, s, r = kur()
     iste(taban, "/api/izinli", {"plaka": "35BPT630"})

@@ -44,6 +44,7 @@ YETKILER = {
     ("POST", "/api/cikis"): GIRISLI,
     ("POST", "/api/sifre"): GIRISLI,
     ("GET", "/api/durum"): {YONETICI, GOREVLI},
+    ("GET", "/api/istatistik"): {YONETICI, GOREVLI},
     ("GET", "/api/gecisler"): GIRISLI,  # gorevli: son 24 saat, sakin: kendi araclari
     ("GET", "/kayit/"): GIRISLI,  # gorevli: son 24 saat, sakin: kendi araclari
     ("GET", "/onizleme.jpg"): {YONETICI, GOREVLI},

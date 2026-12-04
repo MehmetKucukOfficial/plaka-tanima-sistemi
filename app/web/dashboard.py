@@ -46,6 +46,7 @@ from app.adapters.audit import IslemKaydi
 from app.adapters.pass_store import GecisDeposu
 from app.adapters.allowlist import IzinliListe
 from app.edge.service_manager import OkumaYoneticisi
+from app.domain import stats
 from app.domain.plate_rules import bicimle, temizle, tr_gecerli
 from app.adapters.relay import RoleKarti
 
@@ -244,6 +245,7 @@ GET_YOLLARI = {
     "/api/giris": "_g_giris", "/api/ben": "_g_ben", "/api/hesaplar": "_g_hesaplar", "/api/islemler": "_g_islemler",
     "/api/izinli": "_g_izinli", "/api/gecisler": "_g_gecisler", "/api/sakin": "_g_sakin", "/api/istekler": "_g_istekler",
     "/api/misafirler": "_g_misafirler", "/api/okuma": "_g_okuma", "/api/durum": "_g_durum", "/api/depolama": "_g_depolama",
+    "/api/istatistik": "_g_istatistik",
     "/onizleme.jpg": "_g_onizleme", "/kare.jpg": "_g_kare", "/canli.mjpg": "_g_canli",
 }
 # On ekli adresler: ek sonrasi dosya adi isleyiciye verilir
@@ -514,6 +516,9 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
 
         def _g_durum(self, q, rol):
             return self._json(panel.durum())
+
+        def _g_istatistik(self, q, rol):
+            return self._json(stats.ozet(panel.gecis_satirlari(), datetime.now()))
 
         def _g_depolama(self, q, rol):
             return self._json(panel.depolama())
