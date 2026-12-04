@@ -46,6 +46,17 @@ def test_baslaticilar_dogru_modulu_calistirir():
         assert os.path.isfile(os.path.join(KOK, *modul.split(".")) + ".py"), modul
 
 
+def test_panel_adresleri_tanimli():
+    """Tablodaki her adresin fonksiyonu ve auth.YETKILER'de yetkisi olmali (yetkisiz adres herkese kapali kalir)."""
+    from app.web import auth
+    isleyici = dashboard.isleyici_sinifi(dashboard.Panel.__new__(dashboard.Panel))
+    for yontem, tablo in (("GET", dashboard.GET_YOLLARI), ("POST", dashboard.POST_YOLLARI)):
+        for yol, ad in tablo.items():
+            assert callable(getattr(isleyici, ad, None)), (yol, ad)
+            assert auth.izinli_roller(yontem, yol), (yontem, yol)
+    assert set(dashboard.LISTE_YOLLARI) <= set(dashboard.POST_YOLLARI)
+
+
 if __name__ == "__main__":
     testler = [(a, f) for a, f in list(globals().items()) if a.startswith("test_")]
     for a, f in testler:
