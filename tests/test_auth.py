@@ -74,7 +74,7 @@ def test_her_adres_her_rol():
 
 
 def test_koddaki_her_adres_tabloda():
-    yollar = {("GET", y) for y in P.GET_YOLLARI} | {("POST", y) for y in P.POST_YOLLARI} | {("GET", "/arsiv/"), ("GET", "/kayit/")}
+    yollar = {("GET", y) for y in P.GET_YOLLARI} | {("POST", y) for y in P.POST_YOLLARI} | {("GET", y) for y in P.ONEKLI_YOLLARI}
     assert yollar == set(auth.YETKILER), yollar ^ set(auth.YETKILER)
 
 

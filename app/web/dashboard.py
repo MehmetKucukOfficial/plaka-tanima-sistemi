@@ -59,6 +59,9 @@ GOREVLI_SAYFASI = os.path.join(KLASOR, "static", "guard.html")
 SAKIN_SAYFASI = os.path.join(KLASOR, "static", "resident.html")
 CANLI_BETIGI = os.path.join(KLASOR, "static", "live.js")
 HESAP_BETIGI = os.path.join(KLASOR, "static", "account.js")
+# Arayuz kiti (Bootstrap 5.3.2, MIT): projeyle gelir, sahada internet gerekmez
+UI_KLASORU = os.path.join(KLASOR, "static", "vendor")
+UI_TURLERI = {".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml"}
 YEREL_ANAHTAR = os.path.join(KLASOR, "data", "yerel_anahtar.txt")
 GOREVLI_SAAT = 24  # gorevli yalnizca bu kadar geriyi gorur
 IZINLI_DOSYASI = os.path.join(KLASOR, "data", "anpr.db")
@@ -243,6 +246,8 @@ GET_YOLLARI = {
     "/api/misafirler": "_g_misafirler", "/api/okuma": "_g_okuma", "/api/durum": "_g_durum", "/api/depolama": "_g_depolama",
     "/onizleme.jpg": "_g_onizleme", "/kare.jpg": "_g_kare", "/canli.mjpg": "_g_canli",
 }
+# On ekli adresler: ek sonrasi dosya adi isleyiciye verilir
+ONEKLI_YOLLARI = {"/arsiv/": "_g_arsiv", "/kayit/": "_g_kayit", "/ui/": "_g_ui"}
 POST_YOLLARI = {
     "/api/giris": "_p_giris", "/api/kayit_ol": "_p_kayit_ol", "/api/sifre_unuttum": "_p_sifre_unuttum",
     "/api/sifre_yenile": "_p_sifre_yenile", "/api/sifre_kurtar": "_p_sifre_kurtar", "/api/kurtarma": "_p_kurtarma",
@@ -303,7 +308,7 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
             self.end_headers()
             self.wfile.write(govde)
 
-        def _dosya(self, yol, tur):
+        def _dosya(self, yol, tur, onbellek=False):
             try:
                 with open(yol, "rb") as f:
                     veri = f.read()
@@ -311,7 +316,7 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
                 return self._json({"hata": "bulunamadi"}, 404)
             self.send_response(200)
             self.send_header("Content-Type", tur)
-            self.send_header("Cache-Control", "no-store")
+            self.send_header("Cache-Control", "public, max-age=86400" if onbellek else "no-store")
             self.send_header("Content-Length", str(len(veri)))
             self.end_headers()
             self.wfile.write(veri)
@@ -436,7 +441,7 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
                 return
             q = parse_qs(u.query)
             rol = self._kisi["rol"] if self._kisi else None
-            for onek, ad in (("/arsiv/", "_g_arsiv"), ("/kayit/", "_g_kayit")):
+            for onek, ad in ONEKLI_YOLLARI.items():
                 if u.path.startswith(onek):
                     return getattr(self, ad)(u.path[len(onek):], rol)
             ad = GET_YOLLARI.get(u.path)
@@ -454,6 +459,13 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
 
         def _g_canli_betigi(self, q, rol):
             return self._dosya(CANLI_BETIGI, "text/javascript; charset=utf-8")
+
+        def _g_ui(self, ad, rol):
+            """Arayuz kiti dosyalari: yalnizca static/vendor icindeki duz dosya adlari (alt klasor, '..' yok)."""
+            tur = UI_TURLERI.get(os.path.splitext(ad)[1].lower())
+            if not tur or not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9._-]*", ad):
+                return self._json({"hata": "bulunamadi"}, 404)
+            return self._dosya(os.path.join(UI_KLASORU, ad), tur, onbellek=True)
 
         def _g_saglik(self, q, rol):
             return self._json({"tamam": True})

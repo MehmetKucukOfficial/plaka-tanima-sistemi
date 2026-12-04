@@ -35,6 +35,7 @@ YETKILER = {
     ("POST", "/api/sifre_unuttum"): {HERKES},  # cevap hesap olsa da olmasa da ayni
     ("POST", "/api/sifre_yenile"): {HERKES},
     ("POST", "/api/sifre_kurtar"): {HERKES},  # kurtarma koduyla yeni sifre
+    ("GET", "/ui/"): {HERKES},  # arayuz kiti (Bootstrap); giris sayfasi da kullanir, kisisel veri yok
     ("GET", "/hesabim.js"): GIRISLI,
     ("GET", "/canli.js"): {YONETICI, GOREVLI},
     ("POST", "/api/kurtarma"): GIRISLI,
