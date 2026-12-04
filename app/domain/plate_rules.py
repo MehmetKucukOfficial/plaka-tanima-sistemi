@@ -12,9 +12,8 @@ import re
 import cv2
 import numpy as np
 
-# Turk plaka bicimleri: il kodu + (1 harf + 4-5 rakam | 2 harf + 2-4 rakam | 3 harf + 2-3 rakam)
-# 2 harf + 2 rakam (34 AB 12) sahada goruldu (kullanici ruhsattan dogruladi, 2026-12-04).
-_TR_DESEN = re.compile(r"^(0[1-9]|[1-7][0-9]|8[01])(?:([A-Z])(\d{4,5})|([A-Z]{2})(\d{2,4})|([A-Z]{3})(\d{2,3}))$")
+# Turk plaka bicimleri: il kodu + (1 harf + 4-5 rakam | 2 harf + 3-4 rakam | 3 harf + 2-3 rakam)
+_TR_DESEN = re.compile(r"^(0[1-9]|[1-7][0-9]|8[01])(?:([A-Z])(\d{4,5})|([A-Z]{2})(\d{3,4})|([A-Z]{3})(\d{2,3}))$")
 _TR_YASAK_HARF = set("QWX")
 RAKAMA = {"O": "0", "D": "0", "Q": "0", "U": "0", "I": "1", "L": "1", "J": "1", "Z": "2", "S": "5",
           "B": "8", "G": "6", "T": "7", "A": "4"}

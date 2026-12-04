@@ -377,16 +377,8 @@ async function api(yol, govde) {
   const c = await fetch(yol, ayar);
   const veri = await c.json().catch(() => ({}));
   if (c.status === 401) location.reload();  // oturum bitti: giris sayfasi gelir
-  if (!c.ok) throw Object.assign(new Error(veri.hata || `Sunucu hatası (${c.status})`), { veri });
+  if (!c.ok) throw new Error(veri.hata || `Sunucu hatası (${c.status})`);
   return veri;
-}
-// Sunucu "emin misiniz?" diye sorarsa (onay_gerekli) kullaniciya sorar; vazgecerse null doner.
-async function onayliGonder(yol, govde) {
-  try { return await api(yol, govde); }
-  catch (e) {
-    if (!e.veri?.onay_gerekli) throw e;
-    return confirm(e.message + "\n\nYine de kaydedilsin mi?") ? api(yol, { ...govde, onay: true }) : null;
-  }
 }
 
 const plakaRozet = (metin) => el("span", { class: "plaka" + (metin === "-" ? " yok" : "") }, metin || "-");
@@ -491,8 +483,7 @@ async function izinliYenile() {
     const durum = k.gecerli_mi ? el("span", { class: "soluk" }, gecerlilik)
                                : el("span", { class: "etiket e-IZINSIZ", title: k.aciklama }, gecerlilik + " · geçersiz");
     tb.append(el("tr", { "data-plaka": k.plaka },
-      el("td", {}, plakaRozet(k.gorunen), k.supheli ? el("span", { class: "etiket e-IZINSIZ", title: "Türk plaka biçimine uymuyor; yabancı plaka değilse bir harf ya da rakam eksik olabilir" }, "biçim şüpheli") : null),
-      el("td", {}, k.ad), el("td", {}, k.daire || "-"), el("td", {}, durum), el("td", { class: "soluk" }, k.not),
+      el("td", {}, plakaRozet(k.gorunen)), el("td", {}, k.ad), el("td", {}, k.daire || "-"), el("td", {}, durum), el("td", { class: "soluk" }, k.not),
       el("td", {}, el("div", { class: "islemler" },
         el("button", { type: "button", onclick: () => duzenle(k) }, "Düzenle"),
         el("button", { type: "button", class: "tehlike", onclick: () => sil(k) }, "Sil")))));
@@ -500,7 +491,7 @@ async function izinliYenile() {
 }
 
 function formTemizle() {
-  const f = $("#izinli-form"); f.reset(); f.eski_plaka.value = ""; f.dataset.gorunen = "";
+  const f = $("#izinli-form"); f.reset(); f.eski_plaka.value = "";
   $("#kaydet").textContent = "Ekle"; $("#vazgec").hidden = true;
   document.querySelectorAll("tr.duzenleniyor").forEach((t) => t.classList.remove("duzenleniyor"));
 }
@@ -508,12 +499,11 @@ function duzenle(k) {
   sekmeAc("araclar");
   const f = $("#izinli-form");
   f.plaka.value = k.gorunen; f.ad.value = k.ad || ""; f.baslangic.value = k.baslangic || ""; f.bitis.value = k.bitis || "";
-  f.not.value = k.not || ""; f.daire.value = k.daire; f.eski_plaka.value = k.plaka; f.dataset.gorunen = k.gorunen;
+  f.not.value = k.not || ""; f.daire.value = k.daire; f.eski_plaka.value = k.plaka;
   $("#kaydet").textContent = "Kaydet"; $("#vazgec").hidden = false;
   document.querySelectorAll("tr.duzenleniyor").forEach((t) => t.classList.remove("duzenleniyor"));
   document.querySelector(`tr[data-plaka="${CSS.escape(k.plaka)}"]`)?.classList.add("duzenleniyor");
   f.plaka.focus(); f.scrollIntoView({ behavior: "smooth", block: "center" });
-  if (k.supheli) bildir("Bu plaka biçime uymuyor: eksik harfi ya da rakamı ekleyin. Boşluk eklemek düzeltmez.", true);
 }
 async function sil(k) {
   if (!confirm(`${k.gorunen} izinli listeden silinsin mi? Bu araç için bariyer artık açılmaz.`)) return;
@@ -525,13 +515,8 @@ $("#izinli-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const f = ev.target; const veri = Object.fromEntries(new FormData(f));
   try {
-    const s = await onayliGonder("/api/izinli", veri);
-    if (!s) return;  // kullanici vazgecti, form oldugu gibi kalir
-    // yalnizca bosluklar degistiyse plaka ayni kalir; kullanici "kaydetmedi" sanmasin
-    const sadeceBosluk = veri.eski_plaka && s.plaka === veri.eski_plaka && veri.plaka.trim().toUpperCase() !== f.dataset.gorunen;
-    if (sadeceBosluk && s.uyari) bildir("Plaka değişmedi: boşluk eklemek düzeltmez. Plakada bir harf ya da rakam eksik; onu ekleyip kaydedin.", true);
-    else bildir(sadeceBosluk ? "Kaydedildi. Plaka değişmedi: boşluklar önemli değil, plaka hep boşluksuz saklanır."
-         : s.uyari ? `Kaydedildi. Not: ${s.uyari}` : `Kaydedildi: ${f.plaka.value.toUpperCase()}`);
+    const s = await api("/api/izinli", veri);
+    bildir(s.uyari ? `Kaydedildi. Not: ${s.uyari}` : `Kaydedildi: ${f.plaka.value.toUpperCase()}`);
     formTemizle(); izinliYenile(); gecisYenile();
   } catch (e) { bildir(e.message, true); }
 });
@@ -725,15 +710,13 @@ async function istekYenile() {
   $("#istek-bolum").hidden = !l.length; $("#istek-sayi").textContent = l.length;
   sayacYenile();
   $("#istek-tablo").replaceChildren(...l.map((i) => el("tr", {}, el("td", {}, i.tur === "misafir" ? "Misafir" : "Araç"),
-    el("td", {}, plakaRozet(i.gorunen), i.supheli ? el("span", { class: "etiket e-IZINSIZ", title: "Türk plaka biçimine uymuyor" }, "biçim şüpheli") : null),
-    el("td", {}, i.ad), el("td", {}, i.bitis ? `${tarihGoster(i.baslangic)} – ${tarihGoster(i.bitis)}` : "Süresiz"),
+    el("td", {}, plakaRozet(i.plaka)), el("td", {}, i.ad), el("td", {}, i.bitis ? `${tarihGoster(i.baslangic)} – ${tarihGoster(i.bitis)}` : "Süresiz"),
     el("td", {}, i.daire), el("td", {}, i.kisi), el("td", {}, el("div", { class: "islemler" },
       el("button", { type: "button", class: "ana", onclick: () => istekKarar("onayla", i) }, "Onayla"),
       el("button", { type: "button", class: "tehlike", onclick: () => istekKarar("reddet", i) }, "Reddet"))))));
 }
 async function istekKarar(ne, i) {
-  const uyari = i.supheli ? "\n\nDİKKAT: Bu plaka Türk plaka biçimine uymuyor; bir harf ya da rakam eksik olabilir. Sakinle kontrol edin." : "";
-  if (!confirm(ne === "onayla" ? `${i.gorunen} onaylansın mı? Kapı bu plakaya açılacak.${uyari}` : `${i.gorunen} isteği reddedilsin mi?`)) return;
+  if (!confirm(ne === "onayla" ? `${i.plaka} onaylansın mı? Kapı bu plakaya açılacak.` : `${i.plaka} isteği reddedilsin mi?`)) return;
   try { await api("/api/istekler/" + ne, { no: i.id }); bildir(ne === "onayla" ? "Onaylandı" : "Reddedildi"); }
   catch (e) { bildir(e.message, true); }
   istekYenile().catch(() => {}); izinliYenile().catch(() => {}); islemYenile().catch(() => {});

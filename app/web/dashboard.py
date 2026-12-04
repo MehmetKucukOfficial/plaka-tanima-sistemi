@@ -479,7 +479,6 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
             for k in kayitlar:
                 k["daire"] = daireler.get(k["plaka"], "")
                 k["gorunen"] = bicimle(k["plaka"])
-                k["supheli"] = not tr_gecerli(k["plaka"])
                 k["gecerli_mi"], k["aciklama"] = panel.liste.kontrol(k["plaka"])
             return self._json(kayitlar)
 
@@ -493,9 +492,7 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
             return self._json(panel.sakin_bilgisi(self._kisi))
 
         def _g_istekler(self, q, rol):
-            # yonetici onaylamadan once bicime uymayan plakayi gorsun
-            return self._json([i | {"gorunen": bicimle(i["plaka"]), "supheli": not tr_gecerli(i["plaka"])}
-                               for i in panel.istekler.bekleyenler()])
+            return self._json(panel.istekler.bekleyenler())
 
         def _g_misafirler(self, q, rol):
             return self._json(panel.istekler.bugunku_misafirler())
@@ -674,20 +671,7 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
             panel.hesaplar.durum_degistir(self._kisi["id"], veri.get("hedef"), veri["aktif"])
 
         # --- izinli plakalar ve sakin istekleri ---
-        def _supheli_plaka(self, veri, eski="") -> bool:
-            """Yeni ya da degisen plaka Turk bicimine uymuyorsa once sorar (409, onay_gerekli).
-            Sayfa kullaniciya sorar, 'evet' derse ayni istegi onay=True ile yeniden gonderir.
-            Neden: eksik harfli plaka sessizce kaydedilince kapi o araca hic acilmiyordu."""
-            plaka = temizle(veri.get("plaka") if isinstance(veri.get("plaka"), str) else "")
-            if veri.get("onay") is True or not 4 <= len(plaka) <= 10 or tr_gecerli(plaka) or plaka == temizle(eski or ""):
-                return False
-            self._json({"hata": f"{plaka} Türk plaka biçimine uymuyor; bir harf ya da rakam eksik olabilir. "
-                                "Yabancı plakaysa yine de devam edebilirsiniz.", "onay_gerekli": True}, 409)
-            return True
-
         def _p_izinli(self, veri, ip):
-            if self._supheli_plaka(veri, veri.get("eski_plaka")):
-                return
             plaka = panel.liste.ekle_veya_guncelle(veri, veri.get("eski_plaka"), veri.get("daire"))
             uyari = "" if tr_gecerli(plaka) else "Turk plaka bicimine uymuyor (yabanci plaka olarak kaydedildi)"
             return self._json({"tamam": True, "plaka": plaka, "uyari": uyari})
@@ -697,8 +681,6 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
                 return self._json({"hata": "plaka listede yok"}, 404)
 
         def _p_sakin_istek(self, veri, ip):
-            if self._supheli_plaka(veri):
-                return
             panel.istekler.ekle(self._kisi, veri.get("tur"), veri.get("plaka"), veri.get("ad"),
                                 veri.get("baslangic", ""), veri.get("bitis", ""))
 

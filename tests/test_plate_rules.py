@@ -10,9 +10,9 @@ from app.domain.plate_rules import mavi_serit_orani, sinifla, tr_bicimle, tr_duz
 
 
 def test_tr_gecerli_bicimler():
-    for p in ["34A1234", "34A12345", "06AB123", "34AB12", "06AB1234", "07CZA02", "07CZA020", "81ABC12"]:
+    for p in ["34A1234", "34A12345", "06AB123", "06AB1234", "07CZA02", "07CZA020", "81ABC12"]:
         assert tr_gecerli(p), p
-    for p in ["00A1234", "82A1234", "34A123", "34ABC1", "34ABC1234", "34QA123", "34WX123", "34ABCD12"]:
+    for p in ["00A1234", "82A1234", "34A123", "34AB12", "34ABC1", "34ABC1234", "34QA123", "34WX123", "34ABCD12"]:
         assert not tr_gecerli(p), p
 
 
