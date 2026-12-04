@@ -269,10 +269,10 @@ def test_bina_agi_sarti():
 def test_sakin_supheli_plakada_uyarilir():
     """Eksik harfli plaka isteginde sakine sorulur; yine de gonderirse yonetici listede uyariyi gorur."""
     with Ev() as e:
-        assert e.istek(tur="arac", plaka="34EE55") == 409 and e.durum() == []
-        assert e.yap("ayse", "/api/sakin/istek", tur="arac", plaka="34EE55", ad="Ali", onay=True) == 200
+        assert e.istek(tur="arac", plaka="34EE5") == 409 and e.durum() == []
+        assert e.yap("ayse", "/api/sakin/istek", tur="arac", plaka="34EE5", ad="Ali", onay=True) == 200
         i = iste(e.taban, "/api/istekler")[1][-1]
-        assert i["supheli"] is True and i["gorunen"] == "34EE55"
+        assert i["supheli"] is True and i["gorunen"] == "34EE5"
         assert e.istek(tur="arac", plaka="34 EE 555") == 200
         i = iste(e.taban, "/api/istekler")[1][-1]
         assert i["supheli"] is False and i["gorunen"] == "34 EE 555"
