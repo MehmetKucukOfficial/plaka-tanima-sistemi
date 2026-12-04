@@ -200,6 +200,14 @@ def test_ilgi_alani_ayari():
             _os.environ["PLAKA_ILGI_ALANI"] = eski
 
 
+def test_kamera_saati_yok_sayilir():
+    from app.edge import anpr_service as p
+    sekil = (720, 1280, 3)
+    assert p.yoksayilir((945, 655, 1255, 690), sekil)      # sag alttaki tarih/saat yazisi
+    assert not p.yoksayilir((560, 500, 720, 545), sekil)   # ortadaki plaka
+    assert not p.yoksayilir((900, 560, 1060, 600), sekil)  # sag alta yakin ama disarida
+
+
 if __name__ == "__main__":
     testler = [(ad, f) for ad, f in globals().items() if ad.startswith("test_")]
     hata = 0
