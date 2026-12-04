@@ -116,7 +116,7 @@ def test_hatali_istek():
                   {"baslangic": gun(-1)}, {"baslangic": gun(3), "bitis": gun(2)}, {"bitis": gun(30)},
                   {"baslangic": gun(91), "bitis": gun(91)}, {"baslangic": 5}):
             assert e.istek(**k) == 400, k
-        assert e.yap("ayse", "/api/sakin/istek", tur="misafir", plaka="34ABC1", ad="x") == 400, "tarihsiz misafir olmaz"
+        assert e.yap("ayse", "/api/sakin/istek", tur="misafir", plaka="34ABC12", ad="x") == 400, "tarihsiz misafir olmaz"
         for no in (None, "1", True, -1, 99, 2 ** 70, 1.5):
             assert e.yap("ayse", "/api/sakin/iptal", no=no) == 400 and e.yonetici("/api/istekler/onayla", no=no) == 400, no
         for i in range(requests_store.Istekler.EN_COK_BEKLEYEN):
@@ -167,25 +167,25 @@ def test_gecmis_sinirlari():
 def test_arac_istegi_ve_cakisma():
     with Ev() as e:
         onayla = lambda: e.yonetici("/api/istekler/onayla", no=e.son())
-        assert e.istek(tur="arac", plaka="34 AA 11") == 200 and onayla() == 200
-        assert e.izinli("34AA11", datetime.now() + timedelta(days=900)), "arac suresiz"
-        assert [a["plaka"] for a in e.al("ayse", "/api/sakin")[1]["araclar"]] == ["34AA11"]
-        assert e.istek("burak", plaka="34AA11") == 200 and onayla() == 400, "baskasinin araci ezilmez"
-        assert e.yonetici("/api/istekler/reddet", no=e.son()) == 200 and e.izinli("34AA11")
+        assert e.istek(tur="arac", plaka="34 AA 111") == 200 and onayla() == 200
+        assert e.izinli("34AA111", datetime.now() + timedelta(days=900)), "arac suresiz"
+        assert [a["plaka"] for a in e.al("ayse", "/api/sakin")[1]["araclar"]] == ["34AA111"]
+        assert e.istek("burak", plaka="34AA111") == 200 and onayla() == 400, "baskasinin araci ezilmez"
+        assert e.yonetici("/api/istekler/reddet", no=e.son()) == 200 and e.izinli("34AA111")
         # listede dairesiz duran arac daireye baglanir, suresi uzamaz
-        e.p.liste.ekle_veya_guncelle({"plaka": "34BB22", "ad": "Eski", "bitis": gun(5)})
-        assert e.istek(tur="arac", plaka="34BB22") == 200 and onayla() == 200
-        k = [k for k in iste(e.taban, "/api/izinli")[1] if k["plaka"] == "34BB22"][0]
+        e.p.liste.ekle_veya_guncelle({"plaka": "34BB222", "ad": "Eski", "bitis": gun(5)})
+        assert e.istek(tur="arac", plaka="34BB222") == 200 and onayla() == 200
+        k = [k for k in iste(e.taban, "/api/izinli")[1] if k["plaka"] == "34BB222"][0]
         assert (k["ad"], k["bitis"], k["daire"]) == ("Eski", gun(5), "A-1")
         # suresi dolmus kayit yeni misafire engel degil
-        e.p.liste.ekle_veya_guncelle({"plaka": "34CC33", "bitis": gun(-3)})
-        assert e.istek(plaka="34CC33") == 200 and onayla() == 200 and e.izinli("34CC33")
+        e.p.liste.ekle_veya_guncelle({"plaka": "34CC333", "bitis": gun(-3)})
+        assert e.istek(plaka="34CC333") == 200 and onayla() == 200 and e.izinli("34CC333")
         # yonetici misafiri degistirdiyse sakin kaldiramaz
-        no = [i["id"] for i in e.al("ayse", "/api/sakin")[1]["istekler"] if i["plaka"] == "34CC33"][0]
-        e.p.liste.ekle_veya_guncelle({"plaka": "34CC33", "ad": "kalici"})
-        assert e.yap("ayse", "/api/sakin/iptal", no=no) == 400 and e.izinli("34CC33")
-        e.p.liste.sil("34CC33")
-        assert ("34CC33", "kaldirildi") in e.durum()
+        no = [i["id"] for i in e.al("ayse", "/api/sakin")[1]["istekler"] if i["plaka"] == "34CC333"][0]
+        e.p.liste.ekle_veya_guncelle({"plaka": "34CC333", "ad": "kalici"})
+        assert e.yap("ayse", "/api/sakin/iptal", no=no) == 400 and e.izinli("34CC333")
+        e.p.liste.sil("34CC333")
+        assert ("34CC333", "kaldirildi") in e.durum()
 
 
 def test_tasinan_ve_kapatilan_kisi():
@@ -194,9 +194,9 @@ def test_tasinan_ve_kapatilan_kisi():
         no = e.son()
         e.p.daireler.kisiyi_yerlestir("ayse", "B-2")
         assert e.yonetici("/api/istekler/onayla", no=no) == 400 and e.durum() == [], "tasinanin bekleyen istegi duser"
-        assert e.istek("burak", plaka="34DD44") == 200
+        assert e.istek("burak", plaka="34DD444") == 200
         assert e.yonetici("/api/hesaplar/durum", hedef="burak", aktif=False) == 200
-        assert e.yonetici("/api/istekler/onayla", no=e.son()) == 400 and not e.izinli("34DD44")
+        assert e.yonetici("/api/istekler/onayla", no=e.son()) == 400 and not e.izinli("34DD444")
         assert e.yap("burak", "/api/bariyer/ac") == 401
         assert e.yonetici("/api/daireler/sil", hedef="A-1") == 200, "eski istekler daireyi kilitlemez"
 
@@ -266,21 +266,33 @@ def test_bina_agi_sarti():
     assert cloud.Bulut(IzinliListe(os.path.join(d, "b.db")), d).panel.sakin_acabilir is False
 
 
+def test_sakin_supheli_plakada_uyarilir():
+    """Eksik harfli plaka isteginde sakine sorulur; yine de gonderirse yonetici listede uyariyi gorur."""
+    with Ev() as e:
+        assert e.istek(tur="arac", plaka="34EE5") == 409 and e.durum() == []
+        assert e.yap("ayse", "/api/sakin/istek", tur="arac", plaka="34EE5", ad="Ali", onay=True) == 200
+        i = iste(e.taban, "/api/istekler")[1][-1]
+        assert i["supheli"] is True and i["gorunen"] == "34EE5"
+        assert e.istek(tur="arac", plaka="34 EE 555") == 200
+        i = iste(e.taban, "/api/istekler")[1][-1]
+        assert i["supheli"] is False and i["gorunen"] == "34 EE 555"
+
+
 def test_yonetici_aracin_dairesini_belirler():
     with Ev() as e:
         y = lambda **g: e.yonetici("/api/izinli", **g)
         daire = lambda: {k["plaka"]: k["daire"] for k in iste(e.taban, "/api/izinli")[1]}
-        assert y(plaka="34EE55", daire="A-1") == 200 and daire() == {"34EE55": "A-1"}
-        assert y(plaka="34EE55", ad="x") == 200 and daire() == {"34EE55": "A-1"}, "daire gonderilmezse korunur"
-        assert y(plaka="34EE66", eski_plaka="34EE55") == 200 and daire() == {"34EE66": "A-1"}, "plaka duzeltilince korunur"
-        assert y(plaka="34EE66", daire="yok") == 400 and e.izinli("34EE66")
-        assert y(plaka="34EE66", daire="") == 200 and daire() == {"34EE66": ""}
+        assert y(plaka="34EE555", daire="A-1") == 200 and daire() == {"34EE555": "A-1"}
+        assert y(plaka="34EE555", ad="x") == 200 and daire() == {"34EE555": "A-1"}, "daire gonderilmezse korunur"
+        assert y(plaka="34EE666", eski_plaka="34EE555") == 200 and daire() == {"34EE666": "A-1"}, "plaka duzeltilince korunur"
+        assert y(plaka="34EE666", daire="yok") == 400 and e.izinli("34EE666")
+        assert y(plaka="34EE666", daire="") == 200 and daire() == {"34EE666": ""}
 
 
 def test_eski_kayitlar_silinir():
     with Ev() as e:
         assert e.istek() == 200 and e.yonetici("/api/istekler/onayla", no=e.son()) == 200
-        assert e.istek(plaka="34ZZ1") == 200 and e.yonetici("/api/istekler/reddet", no=e.son()) == 200
+        assert e.istek(plaka="34ZZ111") == 200 and e.yonetici("/api/istekler/reddet", no=e.son()) == 200
         e.sql("UPDATE istekler SET zaman = '2020-01-01 00:00:00'")
         e.p.istekler.eskileri_temizle(365)
         assert e.durum() == [("34ABC123", "onaylandi")], "gecerli izin durur"
