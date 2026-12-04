@@ -102,7 +102,22 @@ def test_izinli_hatali_girdi():
     assert iste(taban, "/api/izinli", {"plaka": "34ABC123", "bitis": "31.12.2026"})[0] == 400
     assert iste(taban, "/api/izinli", {"plaka": "34ABC123", "baslangic": "2026-12-10", "bitis": "2026-12-01"})[0] == 400
     kod, c = iste(taban, "/api/izinli", {"plaka": "B AB 1234"})
-    assert kod == 200 and c["uyari"], c  # yabanci plaka: kaydedilir, uyari verilir
+    assert kod == 409 and c["onay_gerekli"] and p.liste.hepsi() == [], "bicime uymayan plaka once sorulur"
+    kod, c = iste(taban, "/api/izinli", {"plaka": "B AB 1234", "onay": True})
+    assert kod == 200 and c["uyari"], c  # yabanci plaka: onaylaninca kaydedilir, uyari verilir
+    s.shutdown(); r.shutdown()
+
+
+def test_supheli_plaka_yalnizca_degisince_sorulur():
+    """Eksik harfli plaka: bosluk eklemek plakayi degistirmez, tekrar sormaz; duzeltilince soru kalkar."""
+    taban, p, s, r = kur()
+    assert iste(taban, "/api/izinli", {"plaka": "34EE55", "onay": True})[0] == 200
+    kod, c = iste(taban, "/api/izinli", {"plaka": "34 EE 55", "ad": "x", "eski_plaka": "34EE55"})
+    assert kod == 200 and c["plaka"] == "34EE55", "yalnizca bosluk: ayni plaka, soru yok"
+    assert iste(taban, "/api/izinli")[1][0]["supheli"] is True, "listede de isaretlenir"
+    assert iste(taban, "/api/izinli", {"plaka": "34EE5", "eski_plaka": "34EE55"})[0] == 409, "baska supheli plakaya degisirse sorar"
+    kod, c = iste(taban, "/api/izinli", {"plaka": "34 EE 555", "eski_plaka": "34EE55"})
+    assert kod == 200 and [k["plaka"] for k in p.liste.hepsi()] == ["34EE555"], "dogru plakaya duzeltilince soru yok"
     s.shutdown(); r.shutdown()
 
 
