@@ -60,8 +60,9 @@ GOREVLI_SAYFASI = os.path.join(KLASOR, "static", "guard.html")
 SAKIN_SAYFASI = os.path.join(KLASOR, "static", "resident.html")
 CANLI_BETIGI = os.path.join(KLASOR, "static", "live.js")
 HESAP_BETIGI = os.path.join(KLASOR, "static", "account.js")
-# Arayuz kiti (Bootstrap 5.3.2, MIT): projeyle gelir, sahada internet gerekmez
-UI_KLASORU = os.path.join(KLASOR, "static", "vendor")
+# Arayuz dosyalari: Bootstrap 5.3.2 (MIT) + panelin kendi css/js'i. Projeyle gelir, sahada internet gerekmez.
+# Gizli bilgi icermez (veri API'den yetkiyle gelir); giris sayfasi da kullandigi icin herkese acik.
+UI_KLASORU = os.path.join(KLASOR, "static", "ui")
 UI_TURLERI = {".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml"}
 YEREL_ANAHTAR = os.path.join(KLASOR, "data", "yerel_anahtar.txt")
 GOREVLI_SAAT = 24  # gorevli yalnizca bu kadar geriyi gorur
@@ -463,11 +464,12 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
             return self._dosya(CANLI_BETIGI, "text/javascript; charset=utf-8")
 
         def _g_ui(self, ad, rol):
-            """Arayuz kiti dosyalari: yalnizca static/vendor icindeki duz dosya adlari (alt klasor, '..' yok)."""
+            """Arayuz kiti dosyalari: yalnizca static/ui icindeki duz dosya adlari (alt klasor, '..' yok)."""
             tur = UI_TURLERI.get(os.path.splitext(ad)[1].lower())
             if not tur or not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9._-]*", ad):
                 return self._json({"hata": "bulunamadi"}, 404)
-            return self._dosya(os.path.join(UI_KLASORU, ad), tur, onbellek=True)
+            # Yalnizca degismeyen kit onbellege alinir; panelin kendi dosyalari guncellemeden sonra hemen gelsin
+            return self._dosya(os.path.join(UI_KLASORU, ad), tur, onbellek=ad.startswith("bootstrap"))
 
         def _g_saglik(self, q, rol):
             return self._json({"tamam": True})
@@ -506,7 +508,7 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
             return self._json(panel.sakin_bilgisi(self._kisi))
 
         def _g_istekler(self, q, rol):
-            return self._json(panel.istekler.bekleyenler())
+            return self._json([i | {"gorunen": bicimle(temizle(i["plaka"]))} for i in panel.istekler.bekleyenler()])
 
         def _g_misafirler(self, q, rol):
             return self._json(panel.istekler.bugunku_misafirler())

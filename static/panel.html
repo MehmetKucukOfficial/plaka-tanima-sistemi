@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="tr" data-bs-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plaka Tanıma · Yönetim</title>
+<script>/* tema ilk boyamadan once: beyaz parlama olmasin */
+document.documentElement.dataset.bsTheme = localStorage.getItem("tema") ||
+  (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");</script>
+<link rel="stylesheet" href="/ui/bootstrap.min.css">
+<link rel="stylesheet" href="/ui/panel.css?v=3">
+</head>
+<body>
+<!-- Ikonlar: tek yerde tanimli, <use href="#i-..."> ile kullanilir -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-ana" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-arac" viewBox="0 0 24 24"><path d="M5 17h14M3 13l2-6a2 2 0 0 1 2-1h10a2 2 0 0 1 2 1l2 6v4H3z"/><circle cx="7.5" cy="17" r="1.5"/><circle cx="16.5" cy="17" r="1.5"/></symbol>
+  <symbol id="i-bina" viewBox="0 0 24 24"><path d="M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16M15 10h4a1 1 0 0 1 1 1v10M2 21h20M8 8h3M8 12h3M8 16h3"/></symbol>
+  <symbol id="i-liste" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+  <symbol id="i-ayar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/></symbol>
+  <symbol id="i-bariyer" viewBox="0 0 24 24"><path d="M4 21V9M4 9h16v4H4M8 9l4 4M14 9l4 4"/></symbol>
+  <symbol id="i-tamam" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></symbol>
+  <symbol id="i-carpi" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></symbol>
+  <symbol id="i-el" viewBox="0 0 24 24"><path d="M8 13V5a1.5 1.5 0 0 1 3 0v6M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11V6a1.5 1.5 0 0 1 3 0v8a7 7 0 0 1-7 7h-1a6 6 0 0 1-5-3l-2-4a1.5 1.5 0 0 1 2.5-1.5L8 15"/></symbol>
+  <symbol id="i-ay" viewBox="0 0 24 24"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/></symbol>
+  <symbol id="i-gunes" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-kullanici" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+  <symbol id="i-kamera" viewBox="0 0 24 24"><path d="M3 7h12a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H3zM17 10l4-2v8l-4-2"/></symbol>
+  <symbol id="i-saat" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-zil" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0"/></symbol>
+</svg>
+
+<aside class="yan">
+  <div class="marka"><span class="logo"><svg class="ikon"><use href="#i-bariyer"/></svg></span>
+    <div><span id="urun-adi">Plaka Tanıma</span><small>Akıllı Kapı Sistemi</small></div></div>
+  <nav id="menu">
+    <a href="#ana" class="secili"><svg class="ikon"><use href="#i-ana"/></svg><span>Ana sayfa</span>
+      <span id="ana-sayac" class="badge rounded-pill text-bg-danger" hidden></span></a>
+    <a href="#araclar"><svg class="ikon"><use href="#i-arac"/></svg><span>Araçlar</span></a>
+    <a href="#site"><svg class="ikon"><use href="#i-bina"/></svg><span>Site</span></a>
+    <a href="#kayitlar"><svg class="ikon"><use href="#i-liste"/></svg><span>Kayıtlar</span></a>
+    <a href="#ayarlar"><svg class="ikon"><use href="#i-ayar"/></svg><span>Ayarlar</span></a>
+  </nav>
+  <div class="alt">Sürüm 1.1 · yerel sunucu</div>
+</aside>
+
+<div class="icerik">
+  <header class="ust">
+    <div class="me-auto">
+      <h1>Ana sayfa</h1>
+      <div class="alt-baslik" id="saat">—</div>
+    </div>
+    <span class="durum-pil" id="d-kamera"><span class="nokta"></span>Kamera</span>
+    <span class="durum-pil" id="d-role"><span class="nokta"></span>Röle</span>
+    <span class="durum-pil" id="d-okuma"><span class="nokta"></span>Plaka okuma</span>
+    <button class="btn btn-sm btn-outline-secondary" id="tema" type="button" aria-label="Temayı değiştir">
+      <svg class="ikon"><use href="#i-ay"/></svg></button>
+    <div class="dropdown">
+      <button class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" type="button">
+        <svg class="ikon"><use href="#i-kullanici"/></svg> <span id="ben">…</span></button>
+      <ul class="dropdown-menu dropdown-menu-end"><li><button class="dropdown-item" id="cikis" type="button">Çıkış yap</button></li></ul>
+    </div>
+  </header>
+
+  <main class="sayfa">
+    <!-- Ozet kartlari -->
+    <div class="row g-3 mb-3">
+      <div class="col-6 col-xl-3"><div class="kart ozet"><span class="simge mavi"><svg class="ikon"><use href="#i-arac"/></svg></span>
+        <div><div class="etiket">Bugün geçiş</div><div class="deger" id="o-toplam">–</div><div class="ek" id="o-tekil">&nbsp;</div></div></div></div>
+      <div class="col-6 col-xl-3"><div class="kart ozet"><span class="simge yesil"><svg class="ikon"><use href="#i-tamam"/></svg></span>
+        <div><div class="etiket">Bariyer açıldı</div><div class="deger" id="o-acilan">–</div><div class="ek" id="o-oran">&nbsp;</div></div></div></div>
+      <div class="col-6 col-xl-3"><div class="kart ozet"><span class="simge kirmizi"><svg class="ikon"><use href="#i-carpi"/></svg></span>
+        <div><div class="etiket">İzinsiz araç</div><div class="deger" id="o-izinsiz">–</div><div class="ek">listede olmayan plaka</div></div></div></div>
+      <div class="col-6 col-xl-3"><div class="kart ozet"><span class="simge mor"><svg class="ikon"><use href="#i-el"/></svg></span>
+        <div><div class="etiket">Elle açma</div><div class="deger" id="o-elle">–</div><div class="ek" id="o-kalite">&nbsp;</div></div></div></div>
+    </div>
+
+    <div class="row g-3 mb-3">
+      <!-- Canli kamera -->
+      <div class="col-lg-7"><div class="kart h-100">
+        <div class="kart-baslik"><svg class="ikon"><use href="#i-kamera"/></svg><h2>Kapı kamerası</h2>
+          <button class="btn btn-primary btn-bariyer sag" id="bariyer-ac" type="button"><svg class="ikon"><use href="#i-bariyer"/></svg> Bariyeri aç</button></div>
+        <div class="kart-govde">
+          <div class="kamera">
+            <img id="onizleme" alt="Kapı kamerası" hidden>
+            <div class="bos" id="onizleme-yok">Görüntü bekleniyor…</div>
+            <div class="ust-sol"><span class="canli" id="canli-etiket" hidden>CANLI</span></div>
+            <div class="not" id="onizleme-not"></div>
+          </div>
+        </div>
+      </div></div>
+      <!-- Saatlik grafik -->
+      <div class="col-lg-5"><div class="kart h-100">
+        <div class="kart-baslik"><svg class="ikon"><use href="#i-saat"/></svg><h2>Saatlik geçiş</h2>
+          <div class="gosterge sag"><span><i style="background:var(--seri-1)"></i>Bugün</span><span><i class="cizgi-i" style="background:var(--seri-2)"></i>Dün</span></div></div>
+        <div class="kart-govde"><div class="grafik" id="g-saatlik"></div></div>
+        <div class="kart-baslik pt-0"><h2>Son 7 gün</h2></div>
+        <div class="kart-govde"><div class="grafik" id="g-gunluk"></div></div>
+      </div></div>
+    </div>
+
+    <div class="row g-3">
+      <!-- Zaman cizelgesi -->
+      <div class="col-lg-7"><div class="kart">
+        <div class="kart-baslik"><svg class="ikon"><use href="#i-liste"/></svg><h2>Son geçişler</h2>
+          <a class="sag small" href="#kayitlar">Tümü →</a></div>
+        <div class="kart-govde"><ul class="cizelge" id="cizelge"></ul></div>
+      </div></div>
+      <!-- Bekleyen istekler -->
+      <div class="col-lg-5"><div class="kart">
+        <div class="kart-baslik"><svg class="ikon"><use href="#i-zil"/></svg><h2>Onay bekleyenler</h2>
+          <span class="badge rounded-pill text-bg-danger sag" id="istek-sayi" hidden></span></div>
+        <div class="kart-govde" id="istekler"><div class="text-secondary small">Bekleyen istek yok.</div></div>
+      </div></div>
+    </div>
+  </main>
+</div>
+
+<div class="toast-container position-fixed top-0 end-0 p-3"><div id="bildirim" class="toast align-items-center border-0" role="status">
+  <div class="d-flex"><div class="toast-body" id="bildirim-metin"></div>
+  <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Kapat"></button></div></div></div>
+
+<script src="/ui/bootstrap.bundle.min.js"></script>
+<script src="/canli.js"></script>
+<script src="/ui/panel.js?v=3"></script>
+</body>
+</html>
