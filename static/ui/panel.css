@@ -129,6 +129,31 @@ body { background: var(--zemin); font-family: "Segoe UI", system-ui, -apple-syst
 .gosterge i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: .35rem; vertical-align: -1px; }
 .gosterge i.cizgi-i { height: 3px; border-radius: 2px; vertical-align: 2px; }
 
+
+/* --- Tablolar, arama, listeler --- */
+.kart .table { --bs-table-bg: transparent; }
+.tablo-kart th { font-size: .78rem; font-weight: 600; color: var(--bs-secondary-color); text-transform: uppercase; letter-spacing: .3px; white-space: nowrap; }
+.tablo-kart tr.duzenleniyor > td { background: rgba(37, 99, 235, .08); }
+.bos-liste { text-align: center; color: var(--bs-secondary-color); padding: 1.5rem !important; }
+.kucuk-resim { width: 120px; height: 48px; object-fit: contain; border-radius: 6px; background: var(--bs-tertiary-bg); }
+.arama { position: relative; }
+.arama .ikon { position: absolute; left: .6rem; top: 50%; transform: translateY(-50%); color: var(--bs-secondary-color); }
+.arama input { padding-left: 2rem; min-width: 220px; }
+.liste-kutu { max-height: 420px; overflow: auto; }
+#hesap-tablo select { min-width: 110px; }
+.plaka-girdi { text-transform: uppercase; font-weight: 600; letter-spacing: .5px; }
+.onay-satir { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; padding: .65rem 0; border-top: 1px solid var(--bs-border-color-translucent); }
+.onay-satir:first-child { border-top: 0; }
+.simge-kucuk { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; background: rgba(124, 58, 237, .12); color: #7c3aed; }
+.mini-kutular { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .6rem; }
+.mini { border: 1px solid var(--bs-border-color-translucent); border-radius: 10px; padding: .6rem .75rem; background: var(--bs-tertiary-bg); }
+.mini b { display: block; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.mini span { font-size: .75rem; color: var(--bs-secondary-color); }
+.mini.uyari { border-color: rgba(220, 38, 38, .4); }
+.mini.uyari b { color: #dc2626; }
+.gunluk { max-height: 260px; overflow: auto; font-size: .75rem; background: #0b0f17; color: #cbd5e1; padding: .75rem; border-radius: 8px; margin: .5rem 0 0; white-space: pre-wrap; }
+#okuma-uyari { cursor: pointer; }
+
 /* --- Telefon: yan menu alta sekme cubugu olur --- */
 @media (max-width: 991.98px) {
   .yan { inset: auto 0 0 0; width: auto; height: 64px; flex-direction: row; border-top: 1px solid #1e293b; }
@@ -145,4 +170,16 @@ body { background: var(--zemin); font-family: "Segoe UI", system-ui, -apple-syst
   .ozet .deger { font-size: 1.6rem; }
   .cizelge .foto { display: none; }  /* telefonda yer acilsin; fotograf Kayitlar'da buyuk gorunur */
   .cizelge .zaman { width: 3rem; }
+  /* telefonda tablolar kart olur: her satir bir kutu, basliklar gizli */
+  .tablo-kart thead { display: none; }
+  .tablo-kart, .tablo-kart tbody, .tablo-kart tr { display: block; width: 100%; }
+  .tablo-kart tr { border: 1px solid var(--bs-border-color-translucent); border-radius: 10px; padding: .5rem .65rem; margin-bottom: .6rem; display: flex; flex-wrap: wrap; gap: .35rem .75rem; align-items: center; }
+  .tablo-kart td { display: block; border: 0; padding: 0 !important; }
+  .tablo-kart td:empty { display: none; }
+  .tablo-kart td.text-end { margin-left: auto; }
+  .tablo-kart td.bos-liste { width: 100%; }
+  .table-responsive { overflow: visible; }
+  .arama { flex-basis: 100%; margin-left: 0 !important; }
+  .arama input { min-width: 0; width: 100%; }
+  .kucuk-resim { width: 96px; height: 40px; }
 }

@@ -1,804 +1,260 @@
-<!doctype html>
-<html lang="tr">
+<!DOCTYPE html>
+<html lang="tr" data-bs-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Plaka Tanıma Paneli</title>
-<style>
-  :root {
-    --zemin: #f4f5f7; --kart: #ffffff; --yazi: #1d2330; --soluk: #6b7385; --cizgi: #e3e6ec;
-    --vurgu: #1f5fbf; --yesil: #1e8e4e; --yesil-z: #e6f4ec; --kirmizi: #c0392b; --kirmizi-z: #fbeaea;
-    --sari: #b7791f; --sari-z: #fdf3e1; --gri-z: #eef0f4;
-  }
-  * { box-sizing: border-box; }
-  [hidden] { display: none !important; }
-  input::placeholder { color: #a7adba; font-weight: 400; letter-spacing: 0; text-transform: none; }
-  .onizleme.eski { opacity: .45; filter: grayscale(.6); }
-  .goruntu-kutu { position: relative; }
-  .iki-sutun { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
-  label.kutu { flex-direction: row; align-items: center; gap: 6px; color: var(--yazi); font-size: 13px; margin: 4px 0; flex-wrap: wrap; }
-  label.kutu .soluk { font-size: 12px; }
-  .dugme-satiri { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
-  .gunluk { background: #161a22; color: #cfd6e4; font: 12px/1.45 Consolas, monospace; padding: 10px; border-radius: 6px;
-            max-height: 220px; overflow: auto; white-space: pre-wrap; margin: 8px 0 0; }
-  .rozet.bekle { background: var(--sari-z); color: var(--sari); }
-  .performans { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
-  .performans div { background: var(--gri-z); border-radius: 6px; padding: 5px 7px; font-size: 11px; color: var(--soluk); }
-  .performans b { display: block; font-size: 14px; color: var(--yazi); font-weight: 600; }
-  .performans .uyari b { color: var(--kirmizi); }
-  section h2 .rozet { margin-left: auto; }
-  @media (max-width: 1250px) { main form.ekle { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
-  .kaydirma { overflow-x: auto; }
-  @media (max-width: 560px) {
-    section { padding: 12px; }
-    .iki-sutun { grid-template-columns: 1fr; }
-  }
-  .canli-etiket { position: absolute; top: 8px; left: 8px; background: #d32f2f; color: #fff; font-size: 11px; font-weight: 700;
-                  letter-spacing: .8px; padding: 2px 8px 2px 18px; border-radius: 4px; }
-  .canli-etiket::before { content: ""; position: absolute; left: 7px; top: 50%; width: 6px; height: 6px; margin-top: -3px;
-                          border-radius: 50%; background: #fff; animation: yanip 1.2s infinite; }
-  @keyframes yanip { 50% { opacity: .2; } }
-  body { margin: 0; font: 14px/1.45 "Segoe UI", system-ui, sans-serif; background: var(--zemin); color: var(--yazi); }
-  header { display: flex; align-items: center; gap: 16px; padding: 14px 24px; background: var(--kart);
-           border-bottom: 1px solid var(--cizgi); position: sticky; top: 0; z-index: 5; flex-wrap: wrap; }
-  header h1 { font-size: 18px; margin: 0; font-weight: 600; }
-  .durumlar { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
-  .rozet { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
-           font-size: 12px; font-weight: 600; background: var(--gri-z); color: var(--soluk); white-space: nowrap; }
-  .rozet::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-  .rozet.iyi { background: var(--yesil-z); color: var(--yesil); }
-  .rozet.kotu { background: var(--kirmizi-z); color: var(--kirmizi); }
-  main { padding: 20px 24px; max-width: 1300px; margin: 0 auto; }
-  .sayfa { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 20px; align-items: start; }
-  .sayfa:has(> div + div) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  #s-ana { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
-  @media (max-width: 980px) { #s-ana, .sayfa.sayfa { grid-template-columns: minmax(0, 1fr); } }
-  section { background: var(--kart); border: 1px solid var(--cizgi); border-radius: 10px; padding: 16px 18px; margin-bottom: 20px; }
-  section h2 { font-size: 15px; margin: 0 0 12px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
-  section h2 .sayi { color: var(--soluk); font-weight: 400; }
-  .onizleme { width: 100%; aspect-ratio: 16/9; background: #111; border-radius: 6px; object-fit: contain; display: block; }
-  .onizleme-yok { width: 100%; aspect-ratio: 16/9; border-radius: 6px; background: var(--gri-z); color: var(--soluk);
-                  display: flex; align-items: center; justify-content: center; text-align: center; padding: 16px; }
-  .alt-not { color: var(--soluk); font-size: 12px; margin-top: 6px; }
-  button { font: inherit; border: 1px solid var(--cizgi); background: var(--kart); color: var(--yazi);
-           padding: 7px 14px; border-radius: 7px; cursor: pointer; }
-  button:hover { border-color: #c4c9d3; }
-  button.ana { background: var(--vurgu); border-color: var(--vurgu); color: #fff; }
-  button.ana:hover { filter: brightness(1.08); }
-  button.tehlike { color: var(--kirmizi); }
-  button.buyuk { width: 100%; padding: 12px; font-size: 15px; font-weight: 600; margin-top: 12px; }
-  button:disabled { opacity: .55; cursor: default; }
-  form.ekle { display: grid; grid-template-columns: 1.1fr 1.3fr 1fr 1fr; gap: 8px; align-items: end; }
-  form.ekle .genis { grid-column: 1 / -1; display: flex; gap: 8px; }
-  form.ekle .genis input { flex: 1; }
-  @media (max-width: 700px) { form.ekle { grid-template-columns: 1fr 1fr; } }
-  label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--soluk); }
-  input { font: inherit; padding: 7px 9px; border: 1px solid var(--cizgi); border-radius: 6px; color: var(--yazi); background: #fff; min-width: 0; }
-  input:focus { outline: 2px solid #c9dafa; border-color: var(--vurgu); }
-  input.plaka-girdi { text-transform: uppercase; font-weight: 600; letter-spacing: .5px; }
-  table { width: 100%; border-collapse: collapse; }
-  th { text-align: left; font-size: 12px; color: var(--soluk); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--cizgi); }
-  td { padding: 7px 8px; border-bottom: 1px solid var(--cizgi); vertical-align: middle; }
-  tr:last-child td { border-bottom: 0; }
-  .plaka { display: inline-block; font-weight: 700; letter-spacing: .5px; padding: 2px 8px 2px 18px; border: 1.5px solid #222;
-           border-radius: 4px; background: #fff; position: relative; white-space: nowrap; font-size: 13px; }
-  .plaka::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 11px; background: #1d4fa8; border-radius: 2px 0 0 2px; }
-  .plaka.yok::before { display: none; } .plaka.yok { padding-left: 8px; }
-  .etiket { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
-  .e-ACILDI { background: var(--yesil-z); color: var(--yesil); }
-  .e-IZINSIZ, .e-HATA { background: var(--kirmizi-z); color: var(--kirmizi); }
-  .e-IZINLI_TEST, .e-IZINLI_ACILMADI { background: var(--sari-z); color: var(--sari); }
-  .e-bos { background: var(--gri-z); color: var(--soluk); }
-  .kucuk-resim { height: 34px; max-width: 120px; border-radius: 3px; border: 1px solid var(--cizgi); background: #eee; }
-  .soluk { color: var(--soluk); }
-  .islemler { display: flex; gap: 6px; justify-content: flex-end; }
-  .islemler button { padding: 4px 10px; font-size: 12px; }
-  .arac-cubugu { display: flex; gap: 8px; margin-bottom: 10px; }
-  .arac-cubugu input { flex: 1; }
-  .bos-liste { color: var(--soluk); text-align: center; padding: 22px 8px; }
-  .kaydirma { max-height: 560px; overflow: auto; }
-  #bildirim { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); padding: 10px 18px; border-radius: 8px;
-              background: #1d2330; color: #fff; font-weight: 500; box-shadow: 0 6px 20px rgba(0,0,0,.18); opacity: 0;
-              transition: opacity .2s; pointer-events: none; z-index: 10; max-width: 90vw; }
-  #bildirim.goster { opacity: 1; } #bildirim.hata { background: var(--kirmizi); }
-  tr.duzenleniyor td { background: #f3f7ff; }
-  #sekmeler { display: flex; gap: 4px; padding: 0 24px; background: var(--kart); border-bottom: 1px solid var(--cizgi); }
-  #sekmeler a { padding: 12px 16px; color: var(--soluk); text-decoration: none; font-weight: 600; border-bottom: 3px solid transparent; }
-  #sekmeler a.secili { color: var(--vurgu); border-color: var(--vurgu); }
-  .sayac { margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--kirmizi); color: #fff; font-size: 12px; }
-  #istek-tablo .islemler, #bekleyen-tablo .dugme-satiri { flex-direction: column; align-items: stretch; }
-  #s-ana :is(th, td) { padding-left: 4px; padding-right: 4px; }
-  .uyari-serit { display: block; margin-bottom: 14px; padding: 12px 14px; border-radius: 8px; background: var(--kirmizi-z);
-                 color: var(--kirmizi); font-weight: 600; text-decoration: none; }
-  @media (max-width: 700px) {
-    body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
-    main { padding: 12px; }
-    header { position: static; padding: 10px 12px; gap: 8px; }
-    header h1 { margin-right: auto; }
-    .durumlar { order: 1; width: 100%; margin: 0; gap: 4px; }
-    #ben { display: none; }
-    input, select, form.ekle select { font-size: 16px !important; }  /* kucuk yazida telefon ekrani yakinlastirir */
-    button, .islemler button { min-height: 44px; }
-    #bariyer-ac { padding: 18px; font-size: 20px; }
-    #sekmeler { position: fixed; bottom: 0; left: 0; right: 0; z-index: 6; padding: 0 0 env(safe-area-inset-bottom); gap: 0;
-                border-top: 1px solid var(--cizgi); border-bottom: 0; }
-    #sekmeler a { flex: 1; min-width: 0; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center;
-                  position: relative; padding: 6px 2px; font-size: 13px; border-bottom: 0; border-top: 3px solid transparent; }
-    .sayac { position: absolute; top: 2px; right: 8px; margin: 0; }
-    #bildirim { bottom: 76px; }
-    #s-ana table, #s-ana .kaydirma { overflow: visible; max-height: none; }
-    table.kartli thead { display: none; }
-    table.kartli, table.kartli tbody { display: block; }
-    table.kartli tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 10px 0; border-bottom: 1px solid var(--cizgi); }
-    table.kartli tr:last-child { border-bottom: 0; }
-    table.kartli td { border: 0; padding: 0; overflow-wrap: anywhere; min-width: 0; }
-    table.kartli td:empty { display: none; }
-    table.kartli td:has(> .islemler) { margin-left: auto; }
-    table.kartli td:has(> .dugme-satiri), :is(#istek-tablo, #bekleyen-tablo) td:last-child { width: 100%; }
-    #istek-tablo .islemler, #bekleyen-tablo .dugme-satiri { flex-direction: row; }
-    :is(#istek-tablo, #bekleyen-tablo) td:last-child button { flex: 1; font-size: 15px; }
-    table.kartli td:has(> .islemler:empty) { display: none; }
-    table.kartli .islemler { justify-content: flex-start; }
-    table.kartli .dugme-satiri { flex-wrap: wrap; }
-    #gecis-tablo td:nth-child(5):not(:empty)::before { content: "Güven "; }
-    #hesap-tablo td:nth-child(6)::before { content: "Kurtarma kodu: "; }
-    :is(#izinli-tablo td:nth-child(3), #istek-tablo td:nth-child(5))::before { content: "Daire: "; }
-    #bekleyen-tablo td:nth-child(2)::before { content: "Yazdığı daire: "; }
-    #istek-tablo td:nth-child(6)::before { content: "İsteyen: "; }
-  }
-</style>
+<title>Plaka Tanıma · Yönetim</title>
+<script>/* tema ilk boyamadan once: beyaz parlama olmasin */
+document.documentElement.dataset.bsTheme = localStorage.getItem("tema") ||
+  (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");</script>
+<link rel="stylesheet" href="/ui/bootstrap.min.css">
+<link rel="stylesheet" href="/ui/panel.css?v=5">
 </head>
 <body>
-<header>
-  <h1>Plaka Tanıma Paneli</h1>
-  <div class="durumlar">
-    <span class="rozet" id="d-kapi" hidden>Kapı</span>
-    <span class="rozet" id="d-kamera">Kamera</span>
-    <span class="rozet" id="d-role">Röle kartı</span>
-    <span class="rozet" id="d-okuma">Plaka okuma</span>
-  </div>
-  <span class="soluk" id="ben"></span>
-  <button type="button" id="hesabim">Hesabım</button>
-  <button type="button" id="cikis">Çıkış</button>
-</header>
+<aside class="yan">
+  <div class="marka"><span class="logo"><svg class="ikon"><use href="/ui/ikonlar.svg#i-bariyer"/></svg></span>
+    <div><span class="urun-adi">Plaka Tanıma</span><small>Akıllı Kapı Sistemi</small></div></div>
+  <nav id="sekmeler" aria-label="Bölümler">
+    <a href="#ana"><svg class="ikon"><use href="/ui/ikonlar.svg#i-ana"/></svg><span>Ana sayfa</span>
+      <span id="ana-sayac" class="badge rounded-pill text-bg-danger" hidden></span></a>
+    <a href="#araclar"><svg class="ikon"><use href="/ui/ikonlar.svg#i-arac"/></svg><span>Araçlar</span></a>
+    <a href="#site"><svg class="ikon"><use href="/ui/ikonlar.svg#i-bina"/></svg><span>Site</span></a>
+    <a href="#kayitlar"><svg class="ikon"><use href="/ui/ikonlar.svg#i-liste"/></svg><span>Kayıtlar</span></a>
+    <a href="#ayarlar"><svg class="ikon"><use href="/ui/ikonlar.svg#i-ayar"/></svg><span>Ayarlar</span></a>
+  </nav>
+  <div class="alt">Yerel sunucu · veriler bu bilgisayarda</div>
+</aside>
 
-<nav id="sekmeler" aria-label="Bölümler">
-  <a href="#ana">Ana sayfa<span class="sayac" id="ana-sayac" hidden></span></a>
-  <a href="#araclar">Araçlar</a>
-  <a href="#site">Site</a>
-  <a href="#kayitlar">Kayıtlar</a>
-  <a href="#ayarlar">Ayarlar</a>
-</nav>
-<main>
-  <div class="sayfa" id="s-ana" hidden>
-  <div>
-    <a class="uyari-serit" id="okuma-uyari" href="#ayarlar" hidden></a>
-    <section>
-      <h2>Kamera</h2>
-      <div class="goruntu-kutu">
-        <img class="onizleme" id="onizleme" alt="Kamera önizlemesi" hidden>
-        <span class="canli-etiket" id="canli-etiket" hidden>CANLI</span>
+<div class="icerik">
+  <header class="ust">
+    <div class="me-auto">
+      <h1 id="sayfa-baslik">Ana sayfa</h1>
+      <div class="alt-baslik" id="saat">—</div>
+    </div>
+    <span class="durum-pil" id="d-kapi" hidden><span class="nokta"></span>Kapı</span>
+    <span class="durum-pil" id="d-kamera"><span class="nokta"></span>Kamera</span>
+    <span class="durum-pil" id="d-role"><span class="nokta"></span>Röle</span>
+    <span class="durum-pil" id="d-okuma"><span class="nokta"></span>Plaka okuma</span>
+    <button class="btn btn-sm btn-outline-secondary" id="tema" type="button" aria-label="Temayı değiştir"></button>
+    <div class="dropdown">
+      <button class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" type="button">
+        <svg class="ikon"><use href="/ui/ikonlar.svg#i-kullanici"/></svg> <span id="ben">…</span></button>
+      <ul class="dropdown-menu dropdown-menu-end">
+        <li><button class="dropdown-item" id="hesabim" type="button"><svg class="ikon"><use href="/ui/ikonlar.svg#i-anahtar"/></svg> Hesabım</button></li>
+        <li><button class="dropdown-item" id="cikis" type="button"><svg class="ikon"><use href="/ui/ikonlar.svg#i-cikis"/></svg> Çıkış yap</button></li>
+      </ul>
+    </div>
+  </header>
+
+  <main class="sayfa">
+    <!-- ============ ANA SAYFA ============ -->
+    <section id="s-ana" hidden>
+      <a class="alert alert-warning d-flex align-items-center gap-2 text-decoration-none" id="okuma-uyari" href="#ayarlar" hidden></a>
+      <div class="row g-3 mb-3">
+        <div class="col-6 col-xl-3"><div class="kart ozet"><span class="simge mavi"><svg class="ikon"><use href="/ui/ikonlar.svg#i-arac"/></svg></span>
+          <div><div class="etiket">Bugün geçiş</div><div class="deger" id="o-toplam">–</div><div class="ek" id="o-tekil">&nbsp;</div></div></div></div>
+        <div class="col-6 col-xl-3"><div class="kart ozet"><span class="simge yesil"><svg class="ikon"><use href="/ui/ikonlar.svg#i-tamam"/></svg></span>
+          <div><div class="etiket">Bariyer açıldı</div><div class="deger" id="o-acilan">–</div><div class="ek" id="o-oran">&nbsp;</div></div></div></div>
+        <div class="col-6 col-xl-3"><div class="kart ozet"><span class="simge kirmizi"><svg class="ikon"><use href="/ui/ikonlar.svg#i-carpi"/></svg></span>
+          <div><div class="etiket">İzinsiz araç</div><div class="deger" id="o-izinsiz">–</div><div class="ek">listede olmayan plaka</div></div></div></div>
+        <div class="col-6 col-xl-3"><div class="kart ozet"><span class="simge mor"><svg class="ikon"><use href="/ui/ikonlar.svg#i-el"/></svg></span>
+          <div><div class="etiket">Elle açma</div><div class="deger" id="o-elle">–</div><div class="ek" id="o-kalite">&nbsp;</div></div></div></div>
       </div>
-      <div class="onizleme-yok" id="onizleme-yok" hidden>Henüz kamera görüntüsü yok. Plaka okuma programını başlatın.</div>
-      <div class="alt-not" id="onizleme-not">Görüntü 3 saniyede bir yenilenir.</div>
-      <button class="ana buyuk" id="bariyer-ac">Bariyeri aç</button>
-    </section>
-  </div>
-  <div>
-    <section id="istek-bolum" hidden>
-      <h2>Araç ve misafir istekleri <span class="rozet bekle" id="istek-sayi"></span></h2>
-      <div class="kaydirma">
-        <table class="kartli"><thead><tr><th>Tür</th><th>Plaka</th><th>Ad</th><th>Tarih</th><th>Daire</th><th>İsteyen</th><th></th></tr></thead>
-          <tbody id="istek-tablo"></tbody></table>
+      <div class="row g-3 mb-3">
+        <div class="col-lg-7"><div class="kart h-100">
+          <div class="kart-baslik"><svg class="ikon"><use href="/ui/ikonlar.svg#i-kamera"/></svg><h2>Kapı kamerası</h2>
+            <button class="btn btn-primary btn-bariyer sag" id="bariyer-ac" type="button"><svg class="ikon"><use href="/ui/ikonlar.svg#i-bariyer"/></svg> Bariyeri aç</button></div>
+          <div class="kart-govde">
+            <div class="kamera">
+              <img id="onizleme" alt="Kapı kamerası" hidden>
+              <div class="bos" id="onizleme-yok">Görüntü bekleniyor…</div>
+              <div class="ust-sol"><span class="canli" id="canli-etiket" hidden>CANLI</span></div>
+              <div class="not" id="onizleme-not"></div>
+            </div>
+          </div>
+        </div></div>
+        <div class="col-lg-5"><div class="kart h-100">
+          <div class="kart-baslik"><svg class="ikon"><use href="/ui/ikonlar.svg#i-saat"/></svg><h2>Saatlik geçiş</h2>
+            <div class="gosterge sag"><span><i style="background:var(--seri-1)"></i>Bugün</span><span><i class="cizgi-i" style="background:var(--seri-2)"></i>Dün</span></div></div>
+          <div class="kart-govde"><div class="grafik" id="g-saatlik"></div></div>
+          <div class="kart-baslik pt-0"><h2>Son 7 gün</h2></div>
+          <div class="kart-govde"><div class="grafik" id="g-gunluk"></div></div>
+        </div></div>
       </div>
-      <div class="alt-not">Onaylayınca plaka izinli listeye girer. Misafirin izni son günden sonra kendiliğinden biter.</div>
-    </section>
-    <section id="bekleyen-bolum" hidden>
-      <h2>Onay bekleyenler <span class="rozet bekle" id="bekleyen-sayi"></span></h2>
-      <div class="kaydirma">
-        <table class="kartli"><thead><tr><th>Ad</th><th>Yazdığı daire</th><th>Kullanıcı adı</th><th>E-posta</th><th>Kayıt zamanı</th><th>Rol</th><th></th></tr></thead>
-          <tbody id="bekleyen-tablo"></tbody></table>
+      <div class="row g-3">
+        <div class="col-lg-7"><div class="kart">
+          <div class="kart-baslik"><svg class="ikon"><use href="/ui/ikonlar.svg#i-liste"/></svg><h2>Son geçişler</h2>
+            <a class="sag small" href="#kayitlar">Tümü →</a></div>
+          <div class="kart-govde"><ul class="cizelge" id="cizelge"></ul></div>
+        </div></div>
+        <div class="col-lg-5"><div class="kart">
+          <div class="kart-baslik"><svg class="ikon"><use href="/ui/ikonlar.svg#i-zil"/></svg><h2>Onay bekleyenler</h2>
+            <span class="badge rounded-pill text-bg-danger sag" id="onay-sayi" hidden></span></div>
+          <div class="kart-govde">
+            <div class="text-secondary small" id="onay-bos">Bekleyen istek ya da kayıt yok.</div>
+            <div id="istekler"></div>
+            <div id="bekleyenler"></div>
+            <div class="form-text" id="onay-not" hidden>Araç isteği onaylanınca plaka izinli listeye girer; misafirin izni son günden sonra kendiliğinden biter. Yalnızca tanıdığınız kişilerin hesabını onaylayın.</div>
+          </div>
+        </div></div>
       </div>
-      <div class="alt-not">Yalnızca tanıdığınız kişileri onaylayın. 30 gün onaylanmayan kayıt silinir.</div>
     </section>
-    <section>
-      <h2>Son geçişler</h2>
-      <table class="kartli"><thead><tr><th>Zaman</th><th>Plaka</th><th>Görüntü</th><th>Bariyer</th><th></th></tr></thead>
-        <tbody id="son-tablo"></tbody></table>
-      <div class="dugme-satiri"><a href="#kayitlar">Tüm geçişler</a></div>
-    </section>
-  </div>
-  </div>
-  <div class="sayfa" id="s-araclar" hidden>
-  <div>
-    <section>
-      <h2>İzinli plakalar <span class="sayi" id="izinli-sayi"></span></h2>
-      <form class="ekle" id="izinli-form" autocomplete="off">
-        <label>Plaka<input class="plaka-girdi" name="plaka" placeholder="34 ABC 123" required></label>
-        <label>Ad / araç<input name="ad" placeholder="Ahmet Yılmaz"></label>
-        <label>Başlangıç (isteğe bağlı)<input type="date" name="baslangic"></label>
-        <label>Bitiş (isteğe bağlı)<input type="date" name="bitis"></label>
-        <label>Daire (isteğe bağlı)<select name="daire" style="font:inherit;padding:7px"><option value="">-</option></select></label>
-        <div class="genis">
-          <input name="not" placeholder="Not (isteğe bağlı)">
-          <input type="hidden" name="eski_plaka">
-          <button type="button" id="vazgec" hidden>Vazgeç</button>
-          <button class="ana" type="submit" id="kaydet">Ekle</button>
+
+    <!-- ============ ARACLAR ============ -->
+    <section id="s-araclar" hidden>
+      <div class="kart mb-3">
+        <div class="kart-baslik"><svg class="ikon"><use href="/ui/ikonlar.svg#i-arti"/></svg><h2 id="form-baslik">İzinli plaka ekle</h2></div>
+        <div class="kart-govde">
+          <form id="izinli-form" class="row g-3" autocomplete="off">
+            <div class="col-md-4 col-lg-3"><label class="form-label">Plaka</label>
+              <input class="form-control plaka-girdi" name="plaka" placeholder="34 ABC 123" required></div>
+            <div class="col-md-4 col-lg-3"><label class="form-label">Ad / araç</label><input class="form-control" name="ad" placeholder="Ahmet Yılmaz"></div>
+            <div class="col-md-4 col-lg-2"><label class="form-label">Daire</label><select class="form-select" name="daire"><option value="">-</option></select></div>
+            <div class="col-6 col-lg-2"><label class="form-label">Başlangıç</label><input class="form-control" type="date" name="baslangic"></div>
+            <div class="col-6 col-lg-2"><label class="form-label">Bitiş</label><input class="form-control" type="date" name="bitis"></div>
+            <div class="col-md-8"><input class="form-control" name="not" placeholder="Not (isteğe bağlı)"><input type="hidden" name="eski_plaka"></div>
+            <div class="col-md-4 d-flex gap-2 justify-content-end">
+              <button class="btn btn-outline-secondary" type="button" id="vazgec" hidden>Vazgeç</button>
+              <button class="btn btn-primary px-4" type="submit" id="kaydet">Ekle</button></div>
+            <div class="col-12 form-text mt-1">Tarih boş bırakılırsa izin süresizdir. Boşluklar önemli değil: “34ABC123” ile “34 ABC 123” aynıdır.</div>
+          </form>
         </div>
-      </form>
-      <div class="kaydirma" style="margin-top:14px">
-        <table class="kartli">
+      </div>
+      <div class="kart">
+        <div class="kart-baslik"><svg class="ikon"><use href="/ui/ikonlar.svg#i-arac"/></svg><h2>İzinli plakalar <span class="text-secondary fw-normal" id="izinli-sayi"></span></h2>
+          <div class="sag arama"><svg class="ikon"><use href="/ui/ikonlar.svg#i-ara"/></svg><input class="form-control form-control-sm" id="izinli-ara" placeholder="Plaka, ad ya da daire…"></div></div>
+        <div class="kart-govde"><div class="table-responsive"><table class="table align-middle tablo-kart mb-0">
           <thead><tr><th>Plaka</th><th>Ad</th><th>Daire</th><th>Geçerlilik</th><th>Not</th><th></th></tr></thead>
-          <tbody id="izinli-tablo"></tbody>
-        </table>
+          <tbody id="izinli-tablo"></tbody></table></div></div>
       </div>
     </section>
-  </div>
-  </div>
-  <div class="sayfa" id="s-site" hidden>
-  <div>
-    <section>
-      <h2>Daireler <span class="sayi" id="daire-sayi"></span></h2>
-      <form class="arac-cubugu" id="daire-form" autocomplete="off">
-        <input name="hedef" maxlength="40" placeholder="Daire adı (örnek: B-12)" aria-label="Daire adı" required>
-        <button class="ana">Daire ekle</button>
-      </form>
-      <div class="kaydirma" style="max-height:260px">
-        <table class="kartli"><thead><tr><th>Daire</th><th>Kişiler</th><th></th></tr></thead><tbody id="daire-tablo"></tbody></table>
-      </div>
-    </section>
-    <section>
-      <h2>Hesaplar <span class="sayi" id="hesap-sayi"></span></h2>
-      <form class="ekle" id="hesap-form" autocomplete="off">
-        <label>Kullanıcı adı<input name="hedef" placeholder="ali.yilmaz" autocomplete="off" required></label>
-        <label>Ad<input name="ad" placeholder="Ali Yılmaz"></label>
-        <label>Rol<select name="rol" style="font:inherit;padding:7px">
-          <option value="gorevli">Görevli</option><option value="sakin">Sakin</option><option value="yonetici">Yönetici</option></select></label>
-        <label>E-posta (isteğe bağlı)<input name="eposta" type="email" autocomplete="off"></label>
-        <label>İlk şifre (en az 8)<input name="sifre" type="password" minlength="8" autocomplete="new-password" required></label>
-        <div class="genis"><button class="ana" type="submit">Hesap ekle</button></div>
-      </form>
-      <div class="kaydirma" style="margin-top:14px">
-        <table class="kartli"><thead><tr><th>Kullanıcı adı</th><th>Ad</th><th>Rol</th><th>Daire</th><th>E-posta</th><th>Kurtarma kodu</th><th></th></tr></thead>
-          <tbody id="hesap-tablo"></tbody></table>
-      </div>
-    </section>
-  </div>
-  </div>
-  <div class="sayfa" id="s-kayitlar" hidden>
-  <div>
-    <section>
-      <h2>Geçişler <span class="sayi" id="gecis-sayi"></span></h2>
-      <div class="arac-cubugu">
-        <input id="ara" placeholder="Plakaya göre ara…">
-      </div>
-      <div class="kaydirma">
-        <table class="kartli">
-          <thead><tr><th>Zaman</th><th>Plaka</th><th>Görüntü</th><th>Bariyer</th><th>Güven</th><th></th></tr></thead>
-          <tbody id="gecis-tablo"></tbody>
-        </table>
-      </div>
-    </section>
-    <section>
-      <h2>İşlem kaydı <span class="sayi">son 100</span></h2>
-      <div class="kaydirma" style="max-height:340px;overflow:auto">
-        <table class="kartli"><thead><tr><th>Zaman</th><th>Kim</th><th>İşlem</th><th>Ayrıntı</th><th>Adres</th><th>Sonuç</th></tr></thead>
-          <tbody id="islem-tablo"></tbody></table>
-      </div>
-    </section>
-  </div>
-  </div>
-  <div class="sayfa" id="s-ayarlar" hidden>
-  <div>
-    <section>
-      <h2>Plaka okuma <span class="rozet" id="okuma-rozet">…</span></h2>
-      <form id="okuma-form" autocomplete="off" hidden>
-        <div class="iki-sutun">
-          <label>Kamera kullanıcı adı<input name="kullanici" autocomplete="off"></label>
-          <label>Kamera şifresi<input name="sifre" type="password" autocomplete="new-password"></label>
-        </div>
-        <label class="kutu"><input type="checkbox" name="hatirla" checked> Şifreyi bu bilgisayarda hatırla
-          <span class="soluk">(Windows şifrelemesiyle saklanır; panel açılınca kendiliğinden başlar)</span></label>
-        <label class="kutu"><input type="checkbox" name="bariyer_kapali"> Test modu <span class="soluk">(bariyer açılmaz, sadece kayıt)</span></label>
-        <button class="ana buyuk" type="submit" id="okuma-baslat">Bağlan ve başlat</button>
-      </form>
-      <div id="okuma-calisiyor" hidden>
-        <div class="soluk" id="okuma-bilgi"></div>
-        <div class="dugme-satiri">
-          <button type="button" class="tehlike" id="okuma-durdur">Durdur</button>
-        </div>
-      </div>
-      <div class="dugme-satiri" id="kimlik-satiri" hidden>
-        <span class="soluk" style="font-size:12px">Kayıtlı kamera şifresi var.</span>
-        <button type="button" id="kimlik-sil" style="padding:3px 10px;font-size:12px">Kayıtlı şifreyi sil</button>
-      </div>
-      <div class="performans" id="performans" hidden></div>
-      <details style="margin-top:10px"><summary class="soluk" style="cursor:pointer;font-size:12px">Program mesajları</summary>
-        <pre class="gunluk" id="okuma-gunluk"></pre></details>
-    </section>
-    <section>
-      <h2>Hesap bilgileri</h2>
-      <div class="alt-not" id="eposta-durum"></div>
-      <div class="alt-not">Hesapların tutulduğu dosya: <code id="hesap-dosya" style="overflow-wrap:anywhere"></code></div>
-      <div class="alt-not">Şifreler geri okunamayan biçimde saklanır; yönetici dahil kimse göremez, yalnızca yenisini verebilir.</div>
-    </section>
-  </div>
-  <div>
-    <section>
-      <h2>Veri ve arşiv</h2>
-      <div class="performans" id="depolama-ozet"></div>
-      <div class="alt-not" id="depolama-kural"></div>
-      <div class="alt-not" id="depolama-son"></div>
-      <div class="kaydirma" style="max-height:220px;margin-top:8px">
-        <table class="kartli"><thead><tr><th>Ay</th><th>İçerik</th><th>Boyut</th><th></th></tr></thead>
-          <tbody id="arsiv-tablo"></tbody></table>
-      </div>
-      <div class="dugme-satiri"><button type="button" id="bakim-calistir">Bakımı şimdi çalıştır</button></div>
-    </section>
-  </div>
-  </div>
-</main>
-<dialog id="sifirla-kutu" style="border:1px solid var(--cizgi);border-radius:10px;padding:18px;max-width:340px">
-  <form id="sifirla-form" autocomplete="off">
-    <label><span id="sifirla-kim"></span><input name="sifre" type="password" minlength="8" autocomplete="new-password" required></label>
-    <div class="alt-not">Bu kişinin açık oturumları kapanır.</div>
-    <div class="alt-not" id="sifirla-hata" style="color:var(--kirmizi)"></div>
-    <div class="dugme-satiri"><button class="ana">Kaydet</button><button type="button" id="sifirla-vazgec">Vazgeç</button></div>
-  </form>
-</dialog>
-<div id="bildirim"></div>
 
+    <!-- ============ SITE ============ -->
+    <section id="s-site" hidden>
+      <div class="row g-3">
+        <div class="col-xxl-4"><div class="kart h-100">
+          <div class="kart-baslik"><svg class="ikon"><use href="/ui/ikonlar.svg#i-bina"/></svg><h2>Daireler <span class="text-secondary fw-normal" id="daire-sayi"></span></h2></div>
+          <div class="kart-govde">
+            <form class="input-group mb-3" id="daire-form" autocomplete="off">
+              <input class="form-control" name="hedef" maxlength="40" placeholder="Daire adı (örnek: B-12)" aria-label="Daire adı" required>
+              <button class="btn btn-primary">Ekle</button></form>
+            <div class="liste-kutu"><table class="table align-middle tablo-kart mb-0"><thead><tr><th>Daire</th><th>Kişiler</th><th></th></tr></thead>
+              <tbody id="daire-tablo"></tbody></table></div>
+          </div>
+        </div></div>
+        <div class="col-xxl-8"><div class="kart">
+          <div class="kart-baslik"><svg class="ikon"><use href="/ui/ikonlar.svg#i-kullanici"/></svg><h2>Hesaplar <span class="text-secondary fw-normal" id="hesap-sayi"></span></h2></div>
+          <div class="kart-govde">
+            <form class="row g-2 mb-3" id="hesap-form" autocomplete="off">
+              <div class="col-md-4"><label class="form-label small">Kullanıcı adı</label><input class="form-control" name="hedef" placeholder="ali.yilmaz" autocomplete="off" required></div>
+              <div class="col-md-4"><label class="form-label small">Ad</label><input class="form-control" name="ad" placeholder="Ali Yılmaz"></div>
+              <div class="col-md-4"><label class="form-label small">Rol</label><select class="form-select" name="rol">
+                <option value="gorevli">Görevli</option><option value="sakin">Sakin</option><option value="yonetici">Yönetici</option></select></div>
+              <div class="col-md-5"><label class="form-label small">E-posta (isteğe bağlı)</label><input class="form-control" name="eposta" type="email" autocomplete="off"></div>
+              <div class="col-md-4"><label class="form-label small">İlk şifre (en az 8)</label><input class="form-control" name="sifre" type="password" minlength="8" autocomplete="new-password" required></div>
+              <div class="col-md-3 d-flex align-items-end"><button class="btn btn-primary w-100" type="submit">Hesap ekle</button></div>
+            </form>
+            <div class="table-responsive"><table class="table align-middle tablo-kart mb-0">
+              <thead><tr><th>Kullanıcı adı</th><th>Ad</th><th>Rol</th><th>Daire</th><th>E-posta</th><th>Kurtarma kodu</th><th></th></tr></thead>
+              <tbody id="hesap-tablo"></tbody></table></div>
+          </div>
+        </div></div>
+      </div>
+    </section>
+
+    <!-- ============ KAYITLAR ============ -->
+    <section id="s-kayitlar" hidden>
+      <div class="kart mb-3">
+        <div class="kart-baslik"><svg class="ikon"><use href="/ui/ikonlar.svg#i-liste"/></svg><h2>Geçişler <span class="text-secondary fw-normal" id="gecis-sayi"></span></h2>
+          <div class="sag arama"><svg class="ikon"><use href="/ui/ikonlar.svg#i-ara"/></svg><input class="form-control form-control-sm" id="ara" placeholder="Plakaya göre ara…"></div></div>
+        <div class="kart-govde"><div class="table-responsive"><table class="table align-middle tablo-kart mb-0">
+          <thead><tr><th>Zaman</th><th>Plaka</th><th>Görüntü</th><th>Bariyer</th><th>Okuma kalitesi</th><th></th></tr></thead>
+          <tbody id="gecis-tablo"></tbody></table></div></div>
+      </div>
+      <div class="kart">
+        <div class="kart-baslik"><svg class="ikon"><use href="/ui/ikonlar.svg#i-kalkan"/></svg><h2>İşlem kaydı <span class="text-secondary fw-normal">son 100</span></h2></div>
+        <div class="kart-govde"><div class="table-responsive liste-kutu"><table class="table table-sm align-middle tablo-kart mb-0">
+          <thead><tr><th>Zaman</th><th>Kim</th><th>İşlem</th><th>Ayrıntı</th><th>Adres</th><th>Sonuç</th></tr></thead>
+          <tbody id="islem-tablo"></tbody></table></div></div>
+      </div>
+    </section>
+
+    <!-- ============ AYARLAR ============ -->
+    <section id="s-ayarlar" hidden>
+      <div class="row g-3">
+        <div class="col-lg-6"><div class="kart mb-3">
+          <div class="kart-baslik"><svg class="ikon"><use href="/ui/ikonlar.svg#i-kamera"/></svg><h2>Plaka okuma</h2>
+            <span class="badge sag" id="okuma-rozet">…</span></div>
+          <div class="kart-govde">
+            <form id="okuma-form" autocomplete="off" hidden>
+              <div class="row g-2">
+                <div class="col-sm-6"><label class="form-label small">Kamera kullanıcı adı</label><input class="form-control" name="kullanici" autocomplete="off"></div>
+                <div class="col-sm-6"><label class="form-label small">Kamera şifresi</label><input class="form-control" name="sifre" type="password" autocomplete="new-password"></div>
+              </div>
+              <div class="form-check mt-3"><input class="form-check-input" type="checkbox" name="hatirla" id="hatirla" checked>
+                <label class="form-check-label" for="hatirla">Şifreyi bu bilgisayarda hatırla <span class="text-secondary small">(Windows şifrelemesiyle saklanır; panel açılınca kendiliğinden başlar)</span></label></div>
+              <div class="form-check"><input class="form-check-input" type="checkbox" name="bariyer_kapali" id="bariyer_kapali">
+                <label class="form-check-label" for="bariyer_kapali">Test modu <span class="text-secondary small">(bariyer açılmaz, sadece kayıt)</span></label></div>
+              <button class="btn btn-primary btn-lg w-100 mt-3" type="submit" id="okuma-baslat"><svg class="ikon"><use href="/ui/ikonlar.svg#i-oynat"/></svg> Bağlan ve başlat</button>
+            </form>
+            <div id="okuma-calisiyor" hidden>
+              <div class="text-secondary small mb-2" id="okuma-bilgi"></div>
+              <button type="button" class="btn btn-outline-danger" id="okuma-durdur"><svg class="ikon"><use href="/ui/ikonlar.svg#i-dur"/></svg> Durdur</button>
+            </div>
+            <div class="d-flex align-items-center gap-2 mt-3" id="kimlik-satiri" hidden>
+              <span class="text-secondary small">Kayıtlı kamera şifresi var.</span>
+              <button type="button" class="btn btn-sm btn-outline-secondary" id="kimlik-sil">Kayıtlı şifreyi sil</button>
+            </div>
+            <div class="mini-kutular mt-3" id="performans" hidden></div>
+            <details class="mt-3"><summary class="text-secondary small">Program mesajları</summary>
+              <pre class="gunluk" id="okuma-gunluk"></pre></details>
+          </div>
+        </div>
+        <div class="kart">
+          <div class="kart-baslik"><svg class="ikon"><use href="/ui/ikonlar.svg#i-kalkan"/></svg><h2>Hesap bilgileri</h2></div>
+          <div class="kart-govde small">
+            <div class="mb-2" id="eposta-durum"></div>
+            <div class="text-secondary mb-2">Hesapların tutulduğu dosya: <code id="hesap-dosya" class="text-break"></code></div>
+            <div class="text-secondary">Şifreler geri okunamayan biçimde saklanır; yönetici dahil kimse göremez, yalnızca yenisini verebilir.</div>
+          </div>
+        </div></div>
+        <div class="col-lg-6"><div class="kart">
+          <div class="kart-baslik"><svg class="ikon"><use href="/ui/ikonlar.svg#i-disk"/></svg><h2>Veri ve arşiv</h2></div>
+          <div class="kart-govde">
+            <div class="mini-kutular" id="depolama-ozet"></div>
+            <div class="text-secondary small mt-3" id="depolama-kural"></div>
+            <div class="text-secondary small mt-1" id="depolama-son"></div>
+            <div class="liste-kutu mt-3"><table class="table table-sm align-middle tablo-kart mb-0"><thead><tr><th>Ay</th><th>İçerik</th><th>Boyut</th><th></th></tr></thead>
+              <tbody id="arsiv-tablo"></tbody></table></div>
+            <button type="button" class="btn btn-outline-primary mt-3" id="bakim-calistir">Bakımı şimdi çalıştır</button>
+          </div>
+        </div></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="modal fade" id="sifirla-kutu" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+  <form id="sifirla-form" autocomplete="off">
+    <div class="modal-header"><h5 class="modal-title">Yeni şifre ver</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button></div>
+    <div class="modal-body">
+      <label class="form-label" id="sifirla-kim"></label>
+      <input class="form-control" name="sifre" type="password" minlength="8" autocomplete="new-password" required>
+      <div class="form-text">Bu kişinin açık oturumları kapanır.</div>
+      <div class="text-danger small mt-2" id="sifirla-hata"></div>
+    </div>
+    <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Vazgeç</button><button class="btn btn-primary">Kaydet</button></div>
+  </form>
+</div></div></div>
+
+<div class="toast-container position-fixed top-0 end-0 p-3"><div id="bildirim" class="toast align-items-center border-0" role="status">
+  <div class="d-flex"><div class="toast-body" id="bildirim-metin"></div>
+  <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Kapat"></button></div></div></div>
+
+<script src="/ui/bootstrap.bundle.min.js"></script>
+<script src="/ui/ortak.js?v=5"></script>
 <script src="/hesabim.js"></script>
 <script src="/canli.js"></script>
-<script>
-const $ = (s) => document.querySelector(s);
-const BARIYER_YAZI = { ACILDI: "Açıldı", IZINSIZ: "İzinsiz", HATA: "Hata", IZINLI_TEST: "İzinli (test)",
-                       IZINLI_ACILMADI: "İzinli, açılmadı" };
-
-function el(etiket, ozellik = {}, ...cocuklar) {
-  const e = document.createElement(etiket);
-  for (const [k, v] of Object.entries(ozellik)) {
-    if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
-    else if (v !== undefined && v !== null) e.setAttribute(k, v);
-  }
-  for (const c of cocuklar.flat()) if (c !== null && c !== undefined) e.append(c instanceof Node ? c : document.createTextNode(String(c)));
-  return e;
-}
-
-let bildirimZaman;
-function bildir(metin, hata = false) {
-  const b = $("#bildirim");
-  b.textContent = metin; b.className = "goster" + (hata ? " hata" : "");
-  clearTimeout(bildirimZaman); bildirimZaman = setTimeout(() => (b.className = ""), hata ? 5000 : 2500);
-}
-
-async function api(yol, govde) {
-  const ayar = govde ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(govde) } : {};
-  const c = await fetch(yol, ayar);
-  const veri = await c.json().catch(() => ({}));
-  if (c.status === 401) location.reload();  // oturum bitti: giris sayfasi gelir
-  if (!c.ok) throw new Error(veri.hata || `Sunucu hatası (${c.status})`);
-  return veri;
-}
-
-const plakaRozet = (metin) => el("span", { class: "plaka" + (metin === "-" ? " yok" : "") }, metin || "-");
-const tarihGoster = (t) => t ? t.split("-").reverse().join(".") : "";
-
-// --- Sekmeler ---
-const SEKMELER = ["ana", "araclar", "site", "kayitlar", "ayarlar"];
-let sekme = "ana";
-function sekmeGoster() {
-  const istenen = location.hash.slice(1);
-  sekme = SEKMELER.includes(istenen) ? istenen : "ana";
-  for (const s of SEKMELER) $("#s-" + s).hidden = s !== sekme;
-  document.querySelectorAll("#sekmeler a").forEach((a) => {
-    const secili = a.hash === "#" + sekme;
-    a.classList.toggle("secili", secili);
-    if (secili) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
-  });
-  window.scrollTo(0, 0);
-}
-function sekmeAc(ad) { location.hash = ad; sekmeGoster(); }
-function sayacYenile() {
-  const n = [["#istek-bolum", "#istek-sayi"], ["#bekleyen-bolum", "#bekleyen-sayi"]]
-    .reduce((t, [b, s]) => t + ($(b).hidden ? 0 : Number($(s).textContent)), 0);
-  $("#ana-sayac").hidden = !n; $("#ana-sayac").textContent = n;
-}
-sekmeGoster();
-// hashchange dinleyicisi asagida: canli goruntu hazir olunca eklenir
-
-// --- Durum ---
-// Renk ve yazi hep birlikte degisir: yesil = bagli/calisiyor, kirmizi = bagli degil/calismiyor
-function rozet(id, ad, iyi, evet = "bağlı", hayir = "bağlı değil") {
-  const r = $(id); r.className = "rozet " + (iyi ? "iyi" : "kotu");
-  r.textContent = `${ad}: ${iyi ? evet : hayir}`;
-}
-async function durumYenile() {
-  try {
-    const d = await api("/api/durum");
-    $("#d-kapi").hidden = d.kapi === undefined; rozet("#d-kapi", "Kapı", d.kapi);
-    rozet("#d-kamera", "Kamera", d.kamera);
-    rozet("#d-role", "Röle kartı", d.role);
-    rozet("#d-okuma", "Plaka okuma", d.okuma_programi, "çalışıyor", "çalışmıyor");
-    $("#okuma-uyari").hidden = d.okuma_programi;
-    performansGoster(d.performans);
-    if (d.okuma_programi && sekme === "ana") canli.baslat(); else if (canli.calisiyor) canliDurdur();
-    if (canli.calisiyor) return;
-    $("#onizleme").classList.toggle("eski", !d.okuma_programi);
-    const yas = d.onizleme_yasi_sn;
-    $("#onizleme-not").textContent = d.okuma_programi ? "Canlı görüntüye bağlanılıyor…"
-      : yas == null ? "Plaka okuma programı çalışmıyor."
-      : `Plaka okuma programı çalışmıyor. Bu son görüntü ${yas < 120 ? yas + " saniye" : yas < 7200 ? Math.round(yas / 60) + " dakika" : Math.round(yas / 3600) + " saat"} önce alındı.`;
-  } catch {  // panel kapali: eski "bagli" yazisi ve canli goruntu kalmasin
-    rozet("#d-kamera", "Kamera", false); rozet("#d-role", "Röle kartı", false);
-    rozet("#d-okuma", "Plaka okuma", false, "çalışıyor", "çalışmıyor");
-    performansGoster(null);
-    if (canli.calisiyor) canliDurdur();
-    $("#onizleme").classList.add("eski");
-    $("#onizleme-not").textContent = "Panele ulaşılamıyor. Sistem kapalı olabilir.";
-  }
-}
-
-const KAPI_DURUM = { hareket: "hareket var", sensor: "araç sensörü", takip: "plaka takipte", periyodik: "kontrol taraması",
-                     bekleme: "bekleme (hareket yok)", surekli: "sürekli" };
-function performansGoster(p) {
-  const k = $("#performans");
-  if (!p) { k.hidden = true; return; }
-  k.hidden = false;
-  const kutu = (baslik, deger, uyari = false) => el("div", { class: uyari ? "uyari" : "" }, el("b", {}, deger), baslik);
-  k.replaceChildren(
-    kutu("işlemci (program)", `%${p.cpu_yuzde}`, p.cpu_yuzde > 50),
-    kutu("işlenen / kamera kare/sn", `${p.islenen_fps} / ${p.kamera_fps ?? p.gelen_fps}`),
-    kutu("işlem süresi", `${p.ortalama_islem_ms} ms`, p.ortalama_islem_ms > 400),
-    kutu("durum", KAPI_DURUM[p.durum] || p.durum));
-}
-
-// Canli goruntu: plaka okuma calisirken kare kare (live.js); yoksa 3 sn'de bir yenilenen resim
-const canli = canliIzleyici($("#onizleme"), (iyi) => {
-  $("#onizleme").classList.toggle("eski", !iyi); $("#canli-etiket").hidden = !iyi;
-  if (iyi) { $("#onizleme").hidden = false; $("#onizleme-yok").hidden = true; }
-  $("#onizleme-not").textContent = iyi ? "Canlı görüntü (plaka kutularıyla birlikte)." : "Görüntü koptu, yeniden bağlanılıyor…";
-});
-function canliDurdur() { canli.durdur(); $("#canli-etiket").hidden = true; onizlemeYenile(); }
-
-function onizlemeYenile() {
-  if (canli.calisiyor || sekme !== "ana") return;
-  const img = $("#onizleme"); const yeni = new Image();
-  yeni.onload = () => { img.src = yeni.src; img.hidden = false; $("#onizleme-yok").hidden = true; };
-  yeni.onerror = () => { img.hidden = true; $("#onizleme-yok").hidden = false; };
-  yeni.src = "/onizleme.jpg?t=" + Date.now();
-}
-
-window.addEventListener("hashchange", () => { sekmeGoster(); durumYenile(); onizlemeYenile(); });  // kamera yalnizca ana sayfada akar
-
-// --- Izinli plakalar ---
-async function izinliYenile() {
-  const liste = await api("/api/izinli");
-  $("#izinli-sayi").textContent = `(${liste.length})`;
-  const tb = $("#izinli-tablo"); tb.replaceChildren();
-  if (!liste.length) { tb.append(el("tr", {}, el("td", { colspan: 6, class: "bos-liste" }, "Henüz izinli plaka yok. Yukarıdan ekleyin."))); return; }
-  for (const k of liste) {
-    let gecerlilik = "Süresiz";
-    if (k.baslangic || k.bitis) gecerlilik = `${tarihGoster(k.baslangic) || "…"} – ${tarihGoster(k.bitis) || "…"}`;
-    const durum = k.gecerli_mi ? el("span", { class: "soluk" }, gecerlilik)
-                               : el("span", { class: "etiket e-IZINSIZ", title: k.aciklama }, gecerlilik + " · geçersiz");
-    tb.append(el("tr", { "data-plaka": k.plaka },
-      el("td", {}, plakaRozet(k.gorunen)), el("td", {}, k.ad), el("td", {}, k.daire || "-"), el("td", {}, durum), el("td", { class: "soluk" }, k.not),
-      el("td", {}, el("div", { class: "islemler" },
-        el("button", { type: "button", onclick: () => duzenle(k) }, "Düzenle"),
-        el("button", { type: "button", class: "tehlike", onclick: () => sil(k) }, "Sil")))));
-  }
-}
-
-function formTemizle() {
-  const f = $("#izinli-form"); f.reset(); f.eski_plaka.value = "";
-  $("#kaydet").textContent = "Ekle"; $("#vazgec").hidden = true;
-  document.querySelectorAll("tr.duzenleniyor").forEach((t) => t.classList.remove("duzenleniyor"));
-}
-function duzenle(k) {
-  sekmeAc("araclar");
-  const f = $("#izinli-form");
-  f.plaka.value = k.gorunen; f.ad.value = k.ad || ""; f.baslangic.value = k.baslangic || ""; f.bitis.value = k.bitis || "";
-  f.not.value = k.not || ""; f.daire.value = k.daire; f.eski_plaka.value = k.plaka;
-  $("#kaydet").textContent = "Kaydet"; $("#vazgec").hidden = false;
-  document.querySelectorAll("tr.duzenleniyor").forEach((t) => t.classList.remove("duzenleniyor"));
-  document.querySelector(`tr[data-plaka="${CSS.escape(k.plaka)}"]`)?.classList.add("duzenleniyor");
-  f.plaka.focus(); f.scrollIntoView({ behavior: "smooth", block: "center" });
-}
-async function sil(k) {
-  if (!confirm(`${k.gorunen} izinli listeden silinsin mi? Bu araç için bariyer artık açılmaz.`)) return;
-  try { await api("/api/izinli/sil", { plaka: k.plaka }); bildir(`${k.gorunen} silindi`); formTemizle(); izinliYenile(); gecisYenile(); }
-  catch (e) { bildir(e.message, true); }
-}
-$("#vazgec").addEventListener("click", formTemizle);
-$("#izinli-form").addEventListener("submit", async (ev) => {
-  ev.preventDefault();
-  const f = ev.target; const veri = Object.fromEntries(new FormData(f));
-  try {
-    const s = await api("/api/izinli", veri);
-    bildir(s.uyari ? `Kaydedildi. Not: ${s.uyari}` : `Kaydedildi: ${f.plaka.value.toUpperCase()}`);
-    formTemizle(); izinliYenile(); gecisYenile();
-  } catch (e) { bildir(e.message, true); }
-});
-
-// --- Gecisler ---
-let araZaman;
-$("#ara").addEventListener("input", () => { clearTimeout(araZaman); araZaman = setTimeout(gecisYenile, 250); });
-async function gecisYenile() {
-  const ara = $("#ara").value.trim();
-  const liste = await api("/api/gecisler?adet=150&ara=" + encodeURIComponent(ara));
-  $("#gecis-sayi").textContent = `(son ${liste.length})`;
-  gecisDoldur("#gecis-tablo", liste, ara ? "Eşleşen geçiş yok." : "Henüz geçiş kaydı yok.", true);
-  gecisDoldur("#son-tablo", ara ? await api("/api/gecisler?adet=8&ara=") : liste.slice(0, 8), "Henüz geçiş kaydı yok.", false);
-}
-function gecisDoldur(id, liste, bos, ayrintili) {
-  const tb = $(id);
-  if (!liste.length) { tb.replaceChildren(el("tr", {}, el("td", { colspan: 6, class: "bos-liste" }, bos))); return; }
-  tb.replaceChildren(...liste.map((g) => gecisSatiri(g, ayrintili)));
-}
-function gecisSatiri(g, ayrintili) {
-  const b = g.bariyer || "";
-  const resim = g.dosya ? el("img", { class: "kucuk-resim", src: "/kayit/" + encodeURIComponent(g.dosya), loading: "lazy", alt: g.plaka }) : el("span", { class: "soluk" }, "—");
-  const guven = g.ortalama_guven ? `%${Math.round(parseFloat(g.ortalama_guven) * 100)}` : "";
-  const ekle = (!g.izinli_listede && g.plaka && g.plaka !== "-")
-    ? el("button", { type: "button", onclick: () => { formTemizle(); sekmeAc("araclar"); const f = $("#izinli-form"); f.plaka.value = g.plaka; f.ad.focus(); f.scrollIntoView({ behavior: "smooth", block: "center" }); } }, "Listeye ekle")
-    : (g.izinli_listede ? el("span", { class: "soluk", style: "font-size:12px" }, "listede") : null);
-  return el("tr", {},
-    el("td", { class: "soluk", style: "white-space:nowrap" }, `${tarihGoster(g.tarih)} ${g.saat || ""}`),
-    el("td", {}, plakaRozet(g.plaka), g.ulke && g.ulke !== "Turkiye" ? el("span", { class: "soluk", style: "margin-left:6px;font-size:12px" }, g.ulke) : null),
-    el("td", {}, resim),
-    el("td", {}, el("span", { class: "etiket " + (b ? "e-" + b : "e-bos") }, BARIYER_YAZI[b] || (g.olay?.startsWith("manuel") ? "Manuel" : "—"))),
-    ayrintili ? el("td", { class: "soluk" }, guven) : null,
-    el("td", {}, el("div", { class: "islemler" }, ekle)));
-}
-
-// --- Plaka okuma programi (baslat / durdur) ---
-const OKUMA_DURUM = {
-  calisiyor: ["Çalışıyor", "iyi"], baslatiliyor: ["Başlatılıyor…", "bekle"], yeniden_baslatiliyor: ["Yeniden başlatılıyor…", "bekle"],
-  baglanamadi: ["Kameraya bağlanamadı", "kotu"], durduruldu: ["Durduruldu", "kotu"],
-};
-let okumaFormDolduruldu = false;
-async function okumaYenile() {
-  let o;
-  try { o = await api("/api/okuma"); } catch {
-    const r = $("#okuma-rozet"); r.textContent = "Çalışmıyor"; r.className = "rozet kotu";
-    return;
-  }
-  let [yazi, sinif] = OKUMA_DURUM[o.durum] || [o.durum, ""];
-  if (o.durum === "baglanamadi" && o.sebep) yazi = o.sebep;
-  const r = $("#okuma-rozet"); r.textContent = yazi; r.className = "rozet " + sinif;
-  $("#okuma-uyari").textContent = `Plaka okuma çalışmıyor (${yazi}). Açmak için dokunun.`;
-  const aktif = ["calisiyor", "baslatiliyor", "yeniden_baslatiliyor"].includes(o.durum);
-  $("#okuma-form").hidden = aktif; $("#okuma-calisiyor").hidden = !aktif;
-  $("#kimlik-satiri").hidden = !o.kayitli_kimlik;
-  const f = $("#okuma-form");
-  if (!okumaFormDolduruldu && o.kullanici) { f.kullanici.value = o.kullanici; okumaFormDolduruldu = true; }
-  f.sifre.placeholder = o.kayitli_kimlik ? "Boş bırakın: kayıtlı şifre kullanılır" : "";
-  $("#okuma-bilgi").textContent = aktif
-    ? `Kullanıcı: ${o.kullanici || "-"} · başlama: ${o.baslama || "-"}${o.bariyer_kapali ? " · TEST MODU (bariyer açılmaz)" : ""}${o.yeniden_baslatma ? ` · ${o.yeniden_baslatma} kez yeniden başlatıldı` : ""}`
-    : "";
-  const g = $("#okuma-gunluk"); const altta = g.scrollTop + g.clientHeight >= g.scrollHeight - 5;
-  g.textContent = o.son_satirlar.join("\n") || "(henüz mesaj yok)";
-  if (altta) g.scrollTop = g.scrollHeight;
-  if (o.durum === "baglanamadi") $("#okuma-gunluk").parentElement.open = true;
-}
-$("#okuma-form").addEventListener("submit", async (ev) => {
-  ev.preventDefault();
-  const f = ev.target; const d = $("#okuma-baslat"); d.disabled = true;
-  try {
-    await api("/api/okuma/baslat", { kullanici: f.kullanici.value, sifre: f.sifre.value,
-                                     hatirla: f.hatirla.checked, bariyer_kapali: f.bariyer_kapali.checked });
-    f.sifre.value = ""; bildir("Plaka okuma başlatılıyor…"); okumaYenile();
-  } catch (e) { bildir(e.message, true); }
-  finally { d.disabled = false; }
-});
-$("#okuma-durdur").addEventListener("click", async (ev) => {
-  if (!confirm("Plaka okuma durdurulsun mu? Durunca plakalar okunmaz ve bariyer kendiliğinden açılmaz.")) return;
-  ev.target.disabled = true;
-  try { await api("/api/okuma/durdur", {}); bildir("Plaka okuma durduruldu"); }
-  catch (e) { bildir(e.message, true); }
-  finally { ev.target.disabled = false; okumaYenile(); }
-});
-$("#kimlik-sil").addEventListener("click", async () => {
-  if (!confirm("Kayıtlı kamera şifresi silinsin mi? Bir dahaki başlatmada şifre sorulur.")) return;
-  try { await api("/api/okuma/kimlik_sil", {}); bildir("Kayıtlı şifre silindi"); okumaYenile(); }
-  catch (e) { bildir(e.message, true); }
-});
-
-// --- Veri ve arsiv ---
-const boyut = (b) => b >= 1073741824 ? `${(b / 1073741824).toFixed(1)} GB` : b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.round(b / 1024)} KB`;
-const AY_ADI = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
-async function depolamaYenile() {
-  let d; try { d = await api("/api/depolama"); } catch { return; }
-  const kutu = (baslik, deger, uyari = false) => el("div", { class: uyari ? "uyari" : "" }, el("b", {}, deger), baslik);
-  $("#depolama-ozet").replaceChildren(
-    kutu(`aktif kayıt (${d.foto_sayisi} foto)`, boyut(d.aktif_bayt)),
-    kutu("servis günlüğü", boyut(d.gunluk_bayt)),
-    kutu(`arşiv (${d.arsivler.length} dosya)`, boyut(d.arsiv_bayt)),
-    kutu(d.disk_uyari ? "disk boş — AZ!" : "disk boş", boyut(d.disk_bos_bayt), d.disk_uyari));
-  $("#depolama-kural").textContent = `Son ${d.arsiv_gun} gün tam kalite tutulur; daha eskisi aylık arşive (küçültülmüş fotoğraf, sıkıştırılmış kayıt) taşınır; ${d.saklama_gun} günden eski arşiv silinir.`;
-  const s = d.son_bakim;
-  $("#depolama-son").textContent = !s ? "Bakım panel açıldıktan 1 dk sonra ve 6 saatte bir kendiliğinden çalışır."
-    : s.hata ? `Son bakım (${s.zaman}) HATA: ${s.hata}`
-    : `Son bakım ${s.zaman}: ${s.satir} geçiş, ${s.foto} fotoğraf, ${s.gunluk} günlük arşivlendi` +
-      (s.foto_once ? ` (fotoğraflar %${Math.round(100 * (1 - s.foto_sonra / s.foto_once))} küçüldü)` : "") +
-      (s.silinen_arsiv?.length ? `; ${s.silinen_arsiv.length} eski arşiv silindi` : "") + ".";
-  const tb = $("#arsiv-tablo"); tb.replaceChildren();
-  if (!d.arsivler.length) { tb.append(el("tr", {}, el("td", { colspan: 4, class: "bos-liste" }, `Henüz arşiv yok (${d.arsiv_gun} günden eski kayıt oluşunca oluşur).`))); return; }
-  for (const a of d.arsivler) {
-    const [y, m] = a.ay.split("-");
-    tb.append(el("tr", {}, el("td", {}, `${AY_ADI[+m - 1]} ${y}`),
-      el("td", { class: "soluk" }, a.tur === "gecisler" ? "geçişler + fotoğraflar" : "servis günlükleri"),
-      el("td", { class: "soluk" }, boyut(a.boyut)),
-      el("td", {}, el("a", { href: "/arsiv/" + encodeURIComponent(a.ad), download: a.ad }, "İndir"))));
-  }
-}
-$("#bakim-calistir").addEventListener("click", async (ev) => {
-  ev.target.disabled = true;
-  try { const r = await api("/api/bakim", {}); bildir(r.hata ? `Bakım hatası: ${r.hata}` : `Bakım tamamlandı: ${r.satir} geçiş, ${r.foto} fotoğraf arşivlendi`, !!r.hata); depolamaYenile(); gecisYenile(); }
-  catch (e) { bildir(e.message, true); }
-  finally { ev.target.disabled = false; }
-});
-
-// --- Bariyer ---
-$("#bariyer-ac").addEventListener("click", async (ev) => {
-  if (!confirm("Bariyer şimdi açılsın mı?")) return;
-  const d = ev.target; d.disabled = true;
-  try { await api("/api/bariyer/ac", {}); bildir("Bariyer açıldı"); gecisYenile(); }
-  catch (e) { bildir(e.message, true); }
-  finally { setTimeout(() => (d.disabled = false), 1500); }
-});
-
-// --- Hesap ---
-const ROL_YAZI = { yonetici: "Yönetici", gorevli: "Görevli", sakin: "Sakin", yerel: "Bu bilgisayar" };
-const ISLEM_YAZI = { giris: "Giriş", cikis: "Çıkış", sifre: "Şifresini değiştirdi", ilk_kurulum: "İlk hesap kurulumu",
-  sifre_sifirla: "Şifre sıfırlama (kısayol)", izinli: "Plaka ekledi/düzenledi", "izinli/sil": "Plaka sildi",
-  "bariyer/ac": "Bariyeri açtı", "okuma/baslat": "Plaka okumayı başlattı", "okuma/durdur": "Plaka okumayı durdurdu",
-  "okuma/kimlik_sil": "Kamera şifresini sildi", bakim: "Bakım çalıştırdı", arsiv_indir: "Arşiv indirdi",
-  kayit_ol: "Kayıt oldu", "hesaplar/onayla": "Kaydı onayladı", "hesaplar/reddet": "Kaydı reddetti",
-  hesaplar: "Hesap ekledi", "hesaplar/sifre": "Başkasına yeni şifre verdi", "hesaplar/durum": "Hesap açtı/kapattı",
-  "hesaplar/eposta": "E-posta değiştirdi", sifre_unuttum: "Şifre kodu istedi", sifre_yenile: "Kodla şifre yeniledi",
-  sifre_kurtar: "Kurtarma koduyla şifre yeniledi", kurtarma: "Kurtarma kodu oluşturdu", daireler: "Daire ekledi",
-  "daireler/sil": "Daire sildi", "hesaplar/daire": "Kişinin dairesini değiştirdi",
-  "sakin/istek": "Sakin istek gönderdi", "sakin/iptal": "Sakin isteğini iptal etti", "istekler/onayla": "İsteği onayladı", "istekler/reddet": "İsteği reddetti" };
-const SONUC_YAZI = { tamam: "Tamam", basladi: "Yarım kaldı", "hata 403": "İzin verilmedi", "hata 401": "Yanlış giriş", "hata 429": "Çok deneme" };
-let benim = "";
-async function hesapYenile() {
-  const h = await api("/api/hesaplar");
-  const onayli = h.kisiler.filter((k) => k.onay), bekleyen = h.kisiler.filter((k) => !k.onay);
-  bekleyenGoster(bekleyen);
-  if (document.activeElement?.closest?.("#hesap-tablo select")) return;  // acik secim yenilemede kapanmasin
-  daireGoster(h);
-  const ds = $("#izinli-form").elements.daire, secili = ds.value;
-  if (document.activeElement !== ds) { ds.replaceChildren(el("option", { value: "" }, "-"), ...h.daireler.map((d) => el("option", { value: d.ad }, d.ad))); ds.value = secili; }
-  $("#hesap-sayi").textContent = `(${onayli.length})`; $("#hesap-dosya").textContent = h.dosya;
-  $("#hesap-tablo").replaceChildren(...onayli.map((k) => el("tr", {},
-    el("td", {}, k.kullanici), el("td", {}, k.ad || "-"), el("td", {}, ROL_YAZI[k.rol] + (k.aktif ? "" : " (kapalı)")), daireSecimi(k, h.daireler),
-    el("td", {}, k.eposta || "-"), el("td", {}, k.kurtarma ? "var" : "yok"),
-    el("td", {}, el("div", { class: "dugme-satiri", style: "margin:0" },
-      el("button", { type: "button", onclick: () => epostaDegistir(k) }, "E-posta"), ...(k.kullanici === benim ? ["(siz)"] : [
-      el("button", { type: "button", onclick: () => sifirlaAc(k.kullanici) }, "Yeni şifre"),
-      el("button", { type: "button", class: k.aktif ? "tehlike" : "", onclick: () => hesapDurum(k) }, k.aktif ? "Kapat" : "Aç")]))))));
-  const e = h.eposta, d = $("#eposta-durum");
-  d.textContent = !e.kurulu ? "E-posta bildirimi: kurulu değil." : `E-posta bildirimi: ${e.hata ? "çalışmıyor – " + e.hata : "açık"}. Bekleyen: ${e.bekleyen}`;
-  d.style.color = !e.kurulu || e.hata ? "var(--kirmizi)" : "var(--yesil)";
-}
-function daireSecimi(k, daireler) {
-  const s = el("select", { style: "font:inherit;padding:5px", "aria-label": k.kullanici + " dairesi",
-    onchange: (ev) => { const d = ev.target.value; ev.target.blur(); hesapIslem("/api/hesaplar/daire", { hedef: k.kullanici, daire: d }, "Daire kaydedildi"); } },
-    el("option", { value: "" }, "-"), ...daireler.map((d) => el("option", { value: d.ad }, d.ad)));
-  s.value = k.daire;
-  return el("td", {}, s);
-}
-function daireGoster(h) {
-  $("#daire-sayi").textContent = `(${h.daireler.length})`;
-  $("#daire-tablo").replaceChildren(...h.daireler.map((d) => el("tr", {}, el("td", {}, el("b", {}, d.ad)),
-    el("td", {}, h.kisiler.filter((k) => k.daire === d.ad).map((k) => k.ad || k.kullanici).join(", ") || "-"),
-    el("td", {}, el("div", { class: "islemler" }, el("button", { type: "button", class: "tehlike", onclick: () => daireSil(d.ad) }, "Sil"))))));
-  if (!h.daireler.length) $("#daire-tablo").append(el("tr", {}, el("td", { colspan: 3, class: "bos-liste" }, "Henüz daire yok. Yukarıdan ekleyin.")));
-}
-function daireSil(ad) {
-  if (confirm(`${ad} dairesi silinsin mi?`)) hesapIslem("/api/daireler/sil", { hedef: ad }, "Daire silindi");
-}
-$("#daire-form").addEventListener("submit", async (ev) => {
-  ev.preventDefault();
-  const f = ev.target;
-  if (await hesapIslem("/api/daireler", { hedef: f.elements.hedef.value }, "Daire eklendi")) f.reset();
-});
-async function istekYenile() {
-  const l = await api("/api/istekler");
-  $("#istek-bolum").hidden = !l.length; $("#istek-sayi").textContent = l.length;
-  sayacYenile();
-  $("#istek-tablo").replaceChildren(...l.map((i) => el("tr", {}, el("td", {}, i.tur === "misafir" ? "Misafir" : "Araç"),
-    el("td", {}, plakaRozet(i.plaka)), el("td", {}, i.ad), el("td", {}, i.bitis ? `${tarihGoster(i.baslangic)} – ${tarihGoster(i.bitis)}` : "Süresiz"),
-    el("td", {}, i.daire), el("td", {}, i.kisi), el("td", {}, el("div", { class: "islemler" },
-      el("button", { type: "button", class: "ana", onclick: () => istekKarar("onayla", i) }, "Onayla"),
-      el("button", { type: "button", class: "tehlike", onclick: () => istekKarar("reddet", i) }, "Reddet"))))));
-}
-async function istekKarar(ne, i) {
-  if (!confirm(ne === "onayla" ? `${i.plaka} onaylansın mı? Kapı bu plakaya açılacak.` : `${i.plaka} isteği reddedilsin mi?`)) return;
-  try { await api("/api/istekler/" + ne, { no: i.id }); bildir(ne === "onayla" ? "Onaylandı" : "Reddedildi"); }
-  catch (e) { bildir(e.message, true); }
-  istekYenile().catch(() => {}); izinliYenile().catch(() => {}); islemYenile().catch(() => {});
-}
-istekYenile().catch(() => {}); setInterval(() => istekYenile().catch(() => {}), 10000);
-let bekleyenSon = "";
-function bekleyenGoster(liste) {
-  const ozet = JSON.stringify(liste);
-  if (ozet === bekleyenSon) return;  // secilen rol yenilemede kaybolmasin
-  bekleyenSon = ozet;
-  $("#bekleyen-bolum").hidden = !liste.length; $("#bekleyen-sayi").textContent = liste.length;
-  sayacYenile();
-  $("#bekleyen-tablo").replaceChildren(...liste.map((k) => {
-    const rol = el("select", { style: "font:inherit;padding:5px", "aria-label": "Rol" },
-      ...["sakin", "gorevli", "yonetici"].map((r) => el("option", { value: r }, ROL_YAZI[r])));
-    return el("tr", {}, el("td", {}, k.ad), el("td", {}, k.daire_notu), el("td", {}, k.kullanici), el("td", {}, k.eposta || "-"), el("td", {}, k.eklenme), el("td", {}, rol),
-      el("td", {}, el("div", { class: "dugme-satiri", style: "margin:0" },
-        el("button", { type: "button", class: "ana", onclick: () => onayla(k, rol.value) }, "Onayla"),
-        el("button", { type: "button", class: "tehlike", onclick: () => reddet(k) }, "Reddet"))));
-  }));
-}
-function onayla(k, rol) {
-  if (rol !== "sakin" && !confirm(`${k.ad} "${ROL_YAZI[rol]}" yetkisi alacak. Emin misiniz?`)) return;
-  hesapIslem("/api/hesaplar/onayla", { hedef: k.kullanici, rol }, "Hesap onaylandı");
-}
-function reddet(k) {
-  if (confirm(`${k.ad} (${k.kullanici}) kaydı reddedilip silinsin mi?`)) hesapIslem("/api/hesaplar/reddet", { hedef: k.kullanici }, "Kayıt reddedildi");
-}
-async function islemYenile() {
-  const l = await api("/api/islemler");
-  $("#islem-tablo").replaceChildren(...l.map((i) => el("tr", {}, el("td", {}, i.zaman), el("td", {}, i.kullanici),
-    el("td", {}, ISLEM_YAZI[i.islem] || i.islem), el("td", {}, i.ayrinti || "-"), el("td", {}, i.ip),
-    el("td", { style: i.sonuc === "tamam" ? "" : "color:var(--kirmizi)" }, SONUC_YAZI[i.sonuc] || i.sonuc))));
-}
-async function hesapIslem(yol, govde, mesaj) {
-  try { await api(yol, govde); bildir(mesaj); return true; }
-  catch (e) { bildir(e.message, true); return false; }
-  finally { hesapYenile().catch(() => {}); islemYenile().catch(() => {}); }
-}
-function hesapDurum(k) {
-  if (k.aktif && !confirm(`${k.kullanici} hesabı kapatılsın mı? Bu kişi artık giremez.`)) return;
-  hesapIslem("/api/hesaplar/durum", { hedef: k.kullanici, aktif: !k.aktif }, k.aktif ? "Hesap kapatıldı" : "Hesap açıldı");
-}
-function epostaDegistir(k) {
-  const eposta = prompt(`${k.kullanici} için e-posta (silmek için boş bırakın)`, k.eposta);
-  if (eposta !== null) hesapIslem("/api/hesaplar/eposta", { hedef: k.kullanici, eposta }, "E-posta kaydedildi");
-}
-let sifirlanan = "";
-function sifirlaAc(kim) {
-  sifirlanan = kim; $("#sifirla-form").reset(); $("#sifirla-hata").textContent = "";
-  $("#sifirla-kim").textContent = `${kim} için yeni şifre (en az 8 karakter)`; $("#sifirla-kutu").showModal();
-}
-$("#sifirla-vazgec").addEventListener("click", () => $("#sifirla-kutu").close());
-$("#sifirla-form").addEventListener("submit", async (ev) => {
-  ev.preventDefault();
-  try {
-    await api("/api/hesaplar/sifre", { hedef: sifirlanan, sifre: ev.target.elements.sifre.value });
-    $("#sifirla-kutu").close(); bildir("Yeni şifre verildi"); islemYenile().catch(() => {});
-  } catch (e) { $("#sifirla-hata").textContent = e.message; }
-});
-$("#hesap-form").addEventListener("submit", async (ev) => {
-  ev.preventDefault();
-  const f = ev.target, e = f.elements;
-  if (await hesapIslem("/api/hesaplar", { hedef: e.hedef.value, ad: e.ad.value, rol: e.rol.value, eposta: e.eposta.value, sifre: e.sifre.value }, "Hesap eklendi")) f.reset();
-});
-api("/api/ben").then((b) => { benim = b.kullanici; $("#ben").textContent = b.ad || b.kullanici; return hesapYenile(); }).catch(() => {});
-islemYenile().catch(() => {});
-setInterval(() => { islemYenile().catch(() => {}); hesapYenile().catch(() => {}); }, 15000);
-$("#cikis").addEventListener("click", async () => {
-  try { await api("/api/cikis", {}); location.reload(); } catch (e) { bildir(e.message, true); }
-});
-$("#hesabim").addEventListener("click", () => hesabimAc());
-
-// --- Baslat ---
-durumYenile(); onizlemeYenile(); izinliYenile().catch((e) => bildir(e.message, true)); gecisYenile().catch((e) => bildir(e.message, true));
-okumaYenile();
-depolamaYenile();
-setInterval(depolamaYenile, 60000);
-setInterval(okumaYenile, 2000);
-setInterval(durumYenile, 5000);
-setInterval(onizlemeYenile, 3000);
-setInterval(() => { if (document.activeElement?.id !== "ara") gecisYenile().catch(() => {}); }, 5000);
-</script>
+<script src="/ui/panel.js?v=5"></script>
 </body>
 </html>
