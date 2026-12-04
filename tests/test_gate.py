@@ -171,6 +171,39 @@ def test_olay_isle_bariyeri_acip_kaydeder():
     sunucu.shutdown()
 
 
+def test_listeden_duzelt_tek_hane_yanlis_okumayi_kurtarir():
+    liste, _ = _liste("plaka;ad;baslangic;bitis;not\n35BPT630;Mehmet;;;\n06AB123;Ayse;;;\n06AB128;Ali;;;\n")
+    b = Bariyer(None, liste)
+    # Oylama bir haneyi kaydirdi ama okumalardan biri listedeki plakayla birebir ayni
+    assert b.listeden_duzelt("35BPT680", [("35BPT680", 0.9), ("35BPT630", 0.95)]) == "35BPT630"
+    # Listedeki sonuc oldugu gibi kalir
+    assert b.listeden_duzelt("35BPT630", [("35BPT680", 0.99)]) == "35BPT630"
+    # Okumalarin hicbiri listedekiyle birebir ayni degilse duzeltme yok (tek hane farki tek basina yetmez)
+    assert b.listeden_duzelt("35BPT680", [("35BPT680", 0.99), ("35BPT681", 0.99)]) == "35BPT680"
+    # Dusuk guvenli okuma yetmez
+    assert b.listeden_duzelt("35BPT680", [("35BPT680", 0.9), ("35BPT630", 0.7)]) == "35BPT680"
+    # Iki haneden fazla farkliysa duzeltme yok
+    assert b.listeden_duzelt("35BPX680", [("35BPX680", 0.9), ("35BPT630", 0.99)]) == "35BPX680"
+    # Iki farkli izinli plakaya benziyorsa hangisi belli degil: duzeltme yok
+    assert b.listeden_duzelt("06AB12", [("06AB123", 0.99), ("06AB128", 0.99)]) == "06AB12"
+
+
+def test_olay_isle_yanlis_okunan_haneyi_listeden_duzeltir():
+    from app.edge import anpr_service as p
+    from app.domain.tracker import Iz
+
+    liste, _ = _liste("plaka;ad;baslangic;bitis;not\n35BPT630;Mehmet;;;\n")
+    d = tempfile.mkdtemp()
+    p.KAYIT_KLASORU, p.CSV_DOSYASI = d, os.path.join(d, "gecisler.csv")
+    iz = Iz(8, (0, 0, 10, 10), 0, 0)
+    for okuma in (("35BPT680", 0.9), ("35BPT680", 0.88), ("35BPT630", 0.95)):
+        iz.ekle(*okuma)
+    p.olay_isle("karar", iz, "35BPT680", (3, 0.82, 0.9), bariyer=Bariyer(None, liste))
+    with open(p.CSV_DOSYASI, encoding="utf-8-sig") as f:
+        satir = f.read().splitlines()[1].split(";")
+    assert satir[0] == "35 BPT 630" and satir[4] == "IZINLI_TEST", satir
+
+
 if __name__ == "__main__":
     testler = [(ad, f) for ad, f in globals().items() if ad.startswith("test_")]
     hata = 0

@@ -440,6 +440,8 @@ BARIYER_YAZI = {"ACILDI": ">> BARIYER ACILDI", "IZINLI_TEST": ">> izinli (test m
 def olay_isle(tur, iz, kompakt, bilgi, bariyer=None):
     adet, uyum, ort = bilgi
     # Once bariyer (gecikme olmasin), sonra kayit
+    if bariyer:
+        kompakt = bariyer.listeden_duzelt(kompakt, iz.okumalar)
     durum, aciklama = bariyer.karar(tur, iz.id, kompakt) if bariyer else ("", "")
     iz.bariyer = durum
     plaka = bicimle(kompakt)
