@@ -1,144 +1,131 @@
 <!doctype html>
-<html lang="tr">
+<html lang="tr" data-bs-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plaka Tanıma – Görevli</title>
-<style>
-  [hidden] { display: none !important; }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: #f4f5f7; color: #1d2330; font: 16px/1.45 "Segoe UI", system-ui, sans-serif; }
-  header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 16px; background: #fff; border-bottom: 1px solid #e3e6ec; }
-  h1 { font-size: 18px; margin: 0; margin-right: auto; }
-  h2 { font-size: 16px; margin: 0 0 10px; }
-  main { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px; padding: 16px; max-width: 1400px; margin: 0 auto; }
-  @media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); } }
-  section { background: #fff; border: 1px solid #e3e6ec; border-radius: 10px; padding: 14px; }
-  button { font: inherit; border: 1px solid #c4c9d3; background: #fff; border-radius: 7px; padding: 8px 12px; cursor: pointer; }
-  button:disabled { opacity: .55; }
-  #ac { width: 100%; padding: 18px; font-size: 20px; font-weight: 700; background: #1f5fbf; border-color: #1f5fbf; color: #fff; margin-top: 12px; }
-  #kamera { width: 100%; aspect-ratio: 16/9; background: #111; border-radius: 6px; object-fit: contain; display: block; }
-  #kamera.eski { opacity: .45; filter: grayscale(.6); }
-  .rozet { padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; background: #eef0f4; }
-  .iyi { background: #e6f4ec; color: #1e8e4e; } .kotu { background: #fbeaea; color: #c0392b; } .bekle { background: #fdf3e1; color: #8a5a12; }
-  .liste { max-height: 70vh; overflow: auto; }
-  table { width: 100%; border-collapse: collapse; }
-  th { text-align: left; font-size: 13px; color: #5c6475; padding: 6px; }
-  td { padding: 8px 6px; border-top: 1px solid #e3e6ec; }
-  td img { height: 34px; max-width: 110px; border-radius: 3px; display: block; }
-  .soluk { color: #5c6475; font-size: 14px; }
-  @media (max-width: 560px) {  /* dar ekranda tablo satirlari alt alta */
-    main { padding: 12px; }
-    button { min-height: 44px; }
-    thead { display: none; }
-    table, tbody { display: block; }
-    tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 10px 0; border-top: 1px solid #e3e6ec; }
-    td { border: 0; padding: 0; overflow-wrap: anywhere; }
-    td:empty { display: none; }
-    #misafirler td:nth-child(3)::before { content: "Daire: "; }
-    #misafirler td:nth-child(4)::before { content: "Son gün: "; }
-  }
-  #mesaj { min-height: 24px; margin: 8px 0 0; font-weight: 600; }
-</style>
+<script>/* tema ilk boyamadan once */
+document.documentElement.dataset.bsTheme = localStorage.getItem("tema") ||
+  (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");</script>
+<link rel="stylesheet" href="/ui/bootstrap.min.css">
+<link rel="stylesheet" href="/ui/panel.css?v=5">
 </head>
-<body>
-<header>
-  <h1>Görevli ekranı</h1>
-  <span class="rozet" id="d-kamera">Kamera</span>
-  <span class="rozet" id="d-role">Röle kartı</span>
-  <span class="rozet" id="d-okuma">Plaka okuma</span>
-  <span class="soluk" id="ben"></span>
-  <button type="button" id="hesabim">Hesabım</button>
-  <button type="button" id="cikis">Çıkış</button>
-</header>
-<main>
-  <section>
-    <h2>Kamera</h2>
-    <img id="kamera" alt="Kamera görüntüsü" class="eski">
-    <p class="soluk" id="kamera-not" style="margin:8px 0 0">Görüntü bekleniyor…</p>
-    <button type="button" id="ac">Bariyeri aç</button>
-    <p id="mesaj" role="status"></p>
-  </section>
-  <section>
-    <h2>Bugünkü misafirler</h2>
-    <table style="margin-bottom:18px"><thead><tr><th>Plaka</th><th>Ad</th><th>Daire</th><th>Son gün</th></tr></thead><tbody id="misafirler"></tbody></table>
-    <h2>Son 24 saatteki geçişler</h2>
-    <div class="liste">
-      <table><thead><tr><th>Zaman</th><th>Plaka</th><th>Görüntü</th><th>Bariyer</th></tr></thead><tbody id="gecisler"></tbody></table>
+<body class="tek">
+<!-- Gorevli ekrani: kamera, buyuk "Bariyeri ac", bugunku misafirler ve son gecisler -->
+<div class="icerik">
+  <header class="ust">
+    <span class="logo"><svg class="ikon"><use href="/ui/ikonlar.svg#i-bariyer"/></svg></span>
+    <div class="me-auto"><h1>Görevli ekranı</h1><div class="alt-baslik"><span class="urun-adi">Plaka Tanıma</span></div></div>
+    <span class="durum-pil" id="d-kamera"><span class="nokta"></span>Kamera</span>
+    <span class="durum-pil" id="d-role"><span class="nokta"></span>Röle</span>
+    <span class="durum-pil" id="d-okuma"><span class="nokta"></span>Plaka okuma</span>
+    <button class="btn btn-sm btn-outline-secondary" id="tema" type="button" aria-label="Temayı değiştir"></button>
+    <div class="dropdown">
+      <button class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" type="button">
+        <svg class="ikon"><use href="/ui/ikonlar.svg#i-kullanici"/></svg> <span id="ben">…</span></button>
+      <ul class="dropdown-menu dropdown-menu-end">
+        <li><button class="dropdown-item" id="hesabim" type="button"><svg class="ikon"><use href="/ui/ikonlar.svg#i-anahtar"/></svg> Hesabım</button></li>
+        <li><button class="dropdown-item" id="cikis" type="button"><svg class="ikon"><use href="/ui/ikonlar.svg#i-cikis"/></svg> Çıkış yap</button></li>
+      </ul>
     </div>
-  </section>
-</main>
+  </header>
+  <main class="sayfa">
+    <div class="row g-3">
+      <div class="col-lg-7">
+        <div class="kart mb-3">
+          <div class="kart-baslik"><svg class="ikon"><use href="/ui/ikonlar.svg#i-kamera"/></svg><h2>Kapı kamerası</h2></div>
+          <div class="kart-govde">
+            <div class="kamera">
+              <img id="kamera" alt="Kapı kamerası" hidden>
+              <div class="bos" id="kamera-yok">Görüntü bekleniyor…</div>
+              <div class="ust-sol"><span class="canli" id="canli-etiket" hidden>CANLI</span></div>
+              <div class="not" id="kamera-not"></div>
+            </div>
+            <button type="button" class="btn btn-primary btn-lg w-100 mt-3 btn-buyuk" id="ac"><svg class="ikon"><use href="/ui/ikonlar.svg#i-bariyer"/></svg> Bariyeri aç</button>
+          </div>
+        </div>
+        <div class="row g-3">
+          <div class="col-4"><div class="kart mini-ozet"><b id="o-toplam">–</b><span>bugün geçiş</span></div></div>
+          <div class="col-4"><div class="kart mini-ozet"><b id="o-acilan">–</b><span>açıldı</span></div></div>
+          <div class="col-4"><div class="kart mini-ozet"><b id="o-izinsiz">–</b><span>izinsiz</span></div></div>
+        </div>
+      </div>
+      <div class="col-lg-5">
+        <div class="kart mb-3">
+          <div class="kart-baslik"><svg class="ikon"><use href="/ui/ikonlar.svg#i-misafir"/></svg><h2>Bugünkü misafirler</h2></div>
+          <div class="kart-govde"><ul class="cizelge" id="misafirler"></ul></div>
+        </div>
+        <div class="kart">
+          <div class="kart-baslik"><svg class="ikon"><use href="/ui/ikonlar.svg#i-saat"/></svg><h2>Son 24 saatteki geçişler</h2></div>
+          <div class="kart-govde liste-kutu uzun"><ul class="cizelge" id="gecisler"></ul></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="toast-container position-fixed top-0 end-0 p-3"><div id="bildirim" class="toast align-items-center border-0" role="status">
+  <div class="d-flex"><div class="toast-body" id="bildirim-metin"></div>
+  <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Kapat"></button></div></div></div>
+
+<script src="/ui/bootstrap.bundle.min.js"></script>
+<script src="/ui/ortak.js?v=5"></script>
 <script src="/hesabim.js"></script>
 <script src="/canli.js"></script>
 <script>
-const $ = (s) => document.querySelector(s);
-const YAZI = { ACILDI: ["Açıldı", "iyi"], IZINSIZ: ["İzinsiz", "kotu"], HATA: ["Hata", "kotu"],
-               IZINLI_TEST: ["İzinli (test)", "bekle"], IZINLI_ACILMADI: ["İzinli, açılmadı", "bekle"] };
-async function api(yol, govde) {
-  const c = await fetch(yol, govde ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(govde) } : {});
-  const v = await c.json().catch(() => ({}));
-  if (c.status === 401) location.reload();
-  if (!c.ok) throw new Error(v.hata || `Sunucu hatası (${c.status})`);
-  return v;
-}
-function mesaj(metin, hata) { $("#mesaj").textContent = metin; $("#mesaj").style.color = hata ? "#c0392b" : "#1e8e4e"; }
-function rozet(id, ad, iyi, evet, hayir) { $(id).className = "rozet " + (iyi ? "iyi" : "kotu"); $(id).textContent = `${ad}: ${iyi ? evet : hayir}`; }
-function hucre(icerik) { const t = document.createElement("td"); t.append(icerik); return t; }
-
+// Kamera: okuma calisirken canli akis (canli.js); degilse goruntu yok notu
 const canli = canliIzleyici($("#kamera"), (iyi) => {
-  $("#kamera").classList.toggle("eski", !iyi);
-  $("#kamera-not").textContent = iyi ? "Canlı görüntü" : "Görüntü koptu, yeniden bağlanılıyor…";
+  $("#kamera").classList.toggle("eski", !iyi); $("#canli-etiket").hidden = !iyi;
+  if (iyi) { $("#kamera").hidden = false; $("#kamera-yok").hidden = true; }
+  $("#kamera-not").textContent = iyi ? "" : "Görüntü koptu, yeniden bağlanılıyor…";
 });
-function canliKapat(not) { canli.durdur(); $("#kamera").classList.add("eski"); $("#kamera-not").textContent = not; }
+function canliKapat(not) {
+  canli.durdur(); $("#kamera").classList.add("eski"); $("#canli-etiket").hidden = true;
+  if ($("#kamera").hidden) $("#kamera-yok").textContent = not; else $("#kamera-not").textContent = not;
+}
 async function durum() {
   try {
     const d = await api("/api/durum");
-    rozet("#d-kamera", "Kamera", d.kamera, "bağlı", "bağlı değil");
-    rozet("#d-role", "Röle kartı", d.role, "bağlı", "bağlı değil");
-    rozet("#d-okuma", "Plaka okuma", d.okuma_programi, "çalışıyor", "çalışmıyor");
+    pil("#d-kamera", d.kamera, "Kamera"); pil("#d-role", d.role, "Röle"); pil("#d-okuma", d.okuma_programi, "Plaka okuma");
     if (d.okuma_programi) canli.baslat(); else canliKapat("Plaka okuma çalışmıyor, canlı görüntü yok.");
   } catch {
-    rozet("#d-kamera", "Kamera", false, "", "bilinmiyor"); rozet("#d-role", "Röle kartı", false, "", "bilinmiyor");
-    rozet("#d-okuma", "Plaka okuma", false, "", "bilinmiyor"); canliKapat("Sisteme ulaşılamıyor.");
+    for (const [id, ad] of [["#d-kamera", "Kamera"], ["#d-role", "Röle"], ["#d-okuma", "Plaka okuma"]]) pil(id, false, ad);
+    canliKapat("Sisteme ulaşılamıyor.");
   }
 }
+const bugun = () => new Date().toLocaleDateString("sv");  // YYYY-AA-GG
+const bos = (yazi) => el("li", { class: "text-secondary small" }, yazi);
 let son = "";
 async function gecisler() {
   const l = await api("/api/gecisler?adet=200"), o = JSON.stringify(l);
   if (o === son) return;
   son = o;
-  $("#gecisler").replaceChildren(...l.map((g) => {
-    const tr = document.createElement("tr"), [yazi, renk] = YAZI[g.bariyer] || [g.bariyer || "-", ""];
-    const r = document.createElement("span"); r.className = "rozet " + renk; r.textContent = yazi;
-    let resim = "-";
-    if (g.dosya) { resim = new Image(); resim.loading = "lazy"; resim.alt = g.plaka; resim.src = "/kayit/" + encodeURIComponent(g.dosya); }
-    const p = document.createElement("b"); p.textContent = g.plaka === "-" ? "Elle açma" : g.plaka;
-    tr.append(hucre(`${g.tarih.split("-").reverse().slice(0, 2).join(".")} ${g.saat}`), hucre(p), hucre(resim), hucre(r));
-    return tr;
-  }));
-  if (!l.length) { const tr = document.createElement("tr"), t = hucre("Son 24 saatte geçiş yok."); t.colSpan = 4; tr.append(t); $("#gecisler").append(tr); }
+  $("#gecisler").replaceChildren(...(l.length ? l.map((g) => el("li", {},
+    el("span", { class: "zaman" }, (g.tarih === bugun() ? "" : "dün ") + (g.saat || "").slice(0, 5)),
+    g.dosya ? el("img", { class: "foto", src: "/kayit/" + encodeURIComponent(g.dosya), loading: "lazy", alt: "" }) : el("span", { class: "foto" }),
+    el("div", { class: "bilgi" }, plakaRozet(g.plaka, "Elle açma")),
+    kararRozeti(g))) : [bos("Son 24 saatte geçiş yok.")]));
 }
 async function misafirler() {
   const l = await api("/api/misafirler");
-  $("#misafirler").replaceChildren(...l.map((m) => {
-    const tr = document.createElement("tr"), p = document.createElement("b"); p.textContent = m.plaka;
-    tr.append(hucre(p), hucre(m.ad), hucre(m.daire), hucre(m.bitis.split("-").reverse().join(".") || "-")); return tr;
-  }));
-  if (!l.length) { const tr = document.createElement("tr"), t = hucre("Bugün misafir yok."); t.colSpan = 4; tr.append(t); $("#misafirler").append(tr); }
+  $("#misafirler").replaceChildren(...(l.length ? l.map((m) => el("li", {},
+    plakaRozet(m.plaka),
+    el("div", { class: "bilgi small" }, el("div", {}, m.ad || "-"), el("div", { class: "text-secondary" }, `Daire ${m.daire || "-"} · son gün ${tarihGoster(m.bitis) || "-"}`)))) : [bos("Bugün misafir yok.")]));
 }
-misafirler().catch(() => {}); setInterval(() => misafirler().catch(() => {}), 15000);
+async function ozet() {
+  try { const b = (await api("/api/istatistik")).bugun; $("#o-toplam").textContent = b.toplam; $("#o-acilan").textContent = b.acilan; $("#o-izinsiz").textContent = b.izinsiz; } catch {}
+}
 $("#ac").addEventListener("click", async () => {
   if (!confirm("Bariyer şimdi açılsın mı?")) return;
-  $("#ac").disabled = true; mesaj("");
-  try { await api("/api/bariyer/ac", {}); mesaj("Bariyer açıldı"); gecisler().catch(() => {}); }
-  catch (e) { mesaj(e.message, true); }
+  $("#ac").disabled = true;
+  try { await api("/api/bariyer/ac", {}); bildir("Bariyer açıldı"); gecisler().catch(() => {}); ozet(); }
+  catch (e) { bildir(e.message, true); }
   setTimeout(() => ($("#ac").disabled = false), 1500);
 });
-$("#cikis").addEventListener("click", async () => { try { await api("/api/cikis", {}); location.reload(); } catch (e) { mesaj(e.message, true); } });
-$("#hesabim").addEventListener("click", () => hesabimAc());
 api("/api/ben").then((b) => { $("#ben").textContent = b.ad || b.kullanici; }).catch(() => {});
-durum(); gecisler().catch((e) => mesaj(e.message, true));
-setInterval(durum, 5000); setInterval(() => gecisler().catch(() => {}), 5000);
+durum(); ozet(); misafirler().catch(() => {}); gecisler().catch((e) => bildir(e.message, true));
+setInterval(durum, 5000); setInterval(() => { gecisler().catch(() => {}); ozet(); }, 5000);
+setInterval(() => misafirler().catch(() => {}), 15000);
 </script>
 </body>
 </html>

@@ -27,4 +27,4 @@ Worktree'de: `PYTHONUTF8=1 ../../../.venv/Scripts/python.exe tests/test_X.py` (h
 - [x] 4 panel adres tablosu (`GET_YOLLARI`, `POST_YOLLARI`)
 - [x] 5 `cloud.Bulut` paneli kalıtımsız, parçaları dışarıdan vererek kurar
 - [ ] 6 anpr_service bölünür (önce/sonra okuma sonuçları karşılaştırılır)
-- [ ] 7 index.html CSS/JS ayrı dosya
+- [x] 7 index.html CSS/JS ayrı dosya (`static/ui/`: panel.css, ortak.js, panel.js)

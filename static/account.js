@@ -1,36 +1,35 @@
 // "Hesabım" penceresi: sifre degistirme ve kurtarma kodu (yonetici ve gorevli ekraninda ortak)
 (() => {
   const kutu = document.createElement("dialog");
-  kutu.style.cssText = "border:1px solid #c4c9d3;border-radius:10px;padding:18px;width:min(400px,92vw)";
+  kutu.className = "hesap-kutu";  // gorunum panel.css'te
   kutu.innerHTML = `
-    <style>.hs label{display:block;margin:8px 0;font-size:14px;color:#1d2330}.hs input{width:100%;font:inherit;padding:8px;border:1px solid #c4c9d3;border-radius:6px}
-    .hs h3{margin:0 0 4px;font-size:16px}.hs p{margin:6px 0;font-size:14px}.hs .kod{font:700 20px Consolas,monospace;letter-spacing:1px;background:#eef0f4;padding:10px;border-radius:6px;text-align:center;user-select:all;overflow-wrap:anywhere}</style>
     <div class="hs">
-      <form data-f="sifre"><h3>Şifre değiştir</h3>
-        <label>Şu anki şifre<input name="eski" type="password" autocomplete="current-password" required></label>
-        <label>Yeni şifre (en az 8 karakter)<input name="yeni" type="password" minlength="8" autocomplete="new-password" required></label>
-        <label>Yeni şifre tekrar<input name="yeni2" type="password" minlength="8" autocomplete="new-password" required></label>
-        <p>Diğer cihazlardaki oturumlar kapanır, eski kurtarma kodu geçersiz olur.</p>
-        <button>Değiştir</button></form>
-      <hr style="margin:16px 0;border:0;border-top:1px solid #e3e6ec">
-      <form data-f="kod"><h3>Kurtarma kodu</h3>
-        <p data-a="durum"></p>
-        <p>Şifrenizi unutursanız giriş ekranında bu kodla yenisini belirlersiniz. Kod bir kez kullanılır.</p>
-        <label>Şu anki şifre<input name="sifre" type="password" autocomplete="current-password" required></label>
-        <button>Yeni kod oluştur</button></form>
-      <div data-a="sonuc" hidden><p>Bu kodu kâğıda yazıp güvenli yerde saklayın. <b>Bir daha gösterilmez.</b></p><p class="kod"></p></div>
-      <p data-a="hata" role="alert" style="color:#c0392b;min-height:20px"></p>
-      <p data-a="tamam" role="status" style="color:#1e8e4e"></p>
-      <button type="button" data-a="kapat">Kapat</button>
+      <div class="d-flex align-items-center mb-3"><h2 class="h5 fw-bold m-0">Hesabım</h2>
+        <button type="button" class="btn-close ms-auto" data-a="kapat" aria-label="Kapat"></button></div>
+      <form data-f="sifre"><h3 class="h6 fw-semibold">Şifre değiştir</h3>
+        <label class="form-label w-100 small">Şu anki şifre<input class="form-control mt-1" name="eski" type="password" autocomplete="current-password" required></label>
+        <label class="form-label w-100 small">Yeni şifre (en az 8 karakter)<input class="form-control mt-1" name="yeni" type="password" minlength="8" autocomplete="new-password" required></label>
+        <label class="form-label w-100 small">Yeni şifre tekrar<input class="form-control mt-1" name="yeni2" type="password" minlength="8" autocomplete="new-password" required></label>
+        <p class="form-text mt-0">Diğer cihazlardaki oturumlar kapanır, eski kurtarma kodu geçersiz olur.</p>
+        <button class="btn btn-primary w-100">Değiştir</button></form>
+      <hr class="my-4">
+      <form data-f="kod"><h3 class="h6 fw-semibold">Kurtarma kodu</h3>
+        <p class="small fw-semibold mb-1" data-a="durum"></p>
+        <p class="form-text mt-0">Şifrenizi unutursanız giriş ekranında bu kodla yenisini belirlersiniz. Kod bir kez kullanılır.</p>
+        <label class="form-label w-100 small">Şu anki şifre<input class="form-control mt-1" name="sifre" type="password" autocomplete="current-password" required></label>
+        <button class="btn btn-outline-primary w-100">Yeni kod oluştur</button></form>
+      <div data-a="sonuc" class="alert alert-warning mt-3" hidden><p class="small mb-2">Bu kodu kâğıda yazıp güvenli yerde saklayın. <b>Bir daha gösterilmez.</b></p><p class="kod mb-0"></p></div>
+      <p data-a="hata" role="alert" class="text-danger small mt-3 mb-0"></p>
+      <p data-a="tamam" role="status" class="text-success small mt-2 mb-0"></p>
     </div>`;
   document.body.append(kutu);
   // kodu olmayan, sifresini unutmadan once uyarilir: unuttuktan sonra kod alinamaz
   const serit = document.createElement("div");
   serit.hidden = true;
-  serit.style.cssText = "background:#fdf3e1;color:#6b4510;padding:10px 24px;font-size:14px";
-  serit.append("Kurtarma kodunuz yok. Şifrenizi unutursanız kendiniz yenileyemezsiniz. ");
+  serit.className = "kod-serit";
+  serit.append("Kurtarma kodunuz yok. Şifrenizi unutursanız kendiniz yenileyemezsiniz.");
   const simdi = document.createElement("button");
-  simdi.type = "button"; simdi.textContent = "Şimdi kod oluştur"; simdi.style.marginLeft = "8px";
+  simdi.type = "button"; simdi.textContent = "Şimdi kod oluştur"; simdi.className = "btn btn-sm btn-warning";
   simdi.addEventListener("click", () => { hesabimAc(); form("kod").scrollIntoView({ block: "end" }); form("kod").elements.sifre.focus(); });
   serit.append(simdi);
   document.querySelector("header").after(serit);
@@ -39,7 +38,7 @@
     const b = await api("/api/ben");
     serit.hidden = b.kurtarma;
     al("durum").textContent = b.kurtarma ? "Kodunuz var. Yenisini oluşturursanız eskisi geçersiz olur." : "Henüz kodunuz yok.";
-    al("durum").style.color = b.kurtarma ? "#1e8e4e" : "#c0392b";
+    al("durum").className = "small fw-semibold mb-1 " + (b.kurtarma ? "text-success" : "text-danger");
   }
   function temizle() { al("hata").textContent = al("tamam").textContent = ""; }
   function kodSil() { al("sonuc").hidden = true; kutu.querySelector(".kod").textContent = ""; }
@@ -47,6 +46,7 @@
   addEventListener("DOMContentLoaded", () => durum().catch(() => {}));  // api() sayfanin kendi betiginde
   al("kapat").addEventListener("click", () => kutu.close());
   kutu.addEventListener("close", kodSil);
+  kutu.addEventListener("click", (ev) => { if (ev.target === kutu) kutu.close(); });  // disari tiklayinca kapanir
   form("sifre").addEventListener("submit", async (ev) => {
     ev.preventDefault(); temizle();
     const f = ev.target.elements;

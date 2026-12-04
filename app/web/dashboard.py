@@ -46,6 +46,7 @@ from app.adapters.audit import IslemKaydi
 from app.adapters.pass_store import GecisDeposu
 from app.adapters.allowlist import IzinliListe
 from app.edge.service_manager import OkumaYoneticisi
+from app.domain import stats
 from app.domain.plate_rules import bicimle, temizle, tr_gecerli
 from app.adapters.relay import RoleKarti
 
@@ -59,6 +60,10 @@ GOREVLI_SAYFASI = os.path.join(KLASOR, "static", "guard.html")
 SAKIN_SAYFASI = os.path.join(KLASOR, "static", "resident.html")
 CANLI_BETIGI = os.path.join(KLASOR, "static", "live.js")
 HESAP_BETIGI = os.path.join(KLASOR, "static", "account.js")
+# Arayuz dosyalari: Bootstrap 5.3.2 (MIT) + panelin kendi css/js'i. Projeyle gelir, sahada internet gerekmez.
+# Gizli bilgi icermez (veri API'den yetkiyle gelir); giris sayfasi da kullandigi icin herkese acik.
+UI_KLASORU = os.path.join(KLASOR, "static", "ui")
+UI_TURLERI = {".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml"}
 YEREL_ANAHTAR = os.path.join(KLASOR, "data", "yerel_anahtar.txt")
 GOREVLI_SAAT = 24  # gorevli yalnizca bu kadar geriyi gorur
 IZINLI_DOSYASI = os.path.join(KLASOR, "data", "anpr.db")
@@ -241,8 +246,11 @@ GET_YOLLARI = {
     "/api/giris": "_g_giris", "/api/ben": "_g_ben", "/api/hesaplar": "_g_hesaplar", "/api/islemler": "_g_islemler",
     "/api/izinli": "_g_izinli", "/api/gecisler": "_g_gecisler", "/api/sakin": "_g_sakin", "/api/istekler": "_g_istekler",
     "/api/misafirler": "_g_misafirler", "/api/okuma": "_g_okuma", "/api/durum": "_g_durum", "/api/depolama": "_g_depolama",
+    "/api/istatistik": "_g_istatistik",
     "/onizleme.jpg": "_g_onizleme", "/kare.jpg": "_g_kare", "/canli.mjpg": "_g_canli",
 }
+# On ekli adresler: ek sonrasi dosya adi isleyiciye verilir
+ONEKLI_YOLLARI = {"/arsiv/": "_g_arsiv", "/kayit/": "_g_kayit", "/ui/": "_g_ui"}
 POST_YOLLARI = {
     "/api/giris": "_p_giris", "/api/kayit_ol": "_p_kayit_ol", "/api/sifre_unuttum": "_p_sifre_unuttum",
     "/api/sifre_yenile": "_p_sifre_yenile", "/api/sifre_kurtar": "_p_sifre_kurtar", "/api/kurtarma": "_p_kurtarma",
@@ -303,7 +311,7 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
             self.end_headers()
             self.wfile.write(govde)
 
-        def _dosya(self, yol, tur):
+        def _dosya(self, yol, tur, onbellek=False):
             try:
                 with open(yol, "rb") as f:
                     veri = f.read()
@@ -311,7 +319,7 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
                 return self._json({"hata": "bulunamadi"}, 404)
             self.send_response(200)
             self.send_header("Content-Type", tur)
-            self.send_header("Cache-Control", "no-store")
+            self.send_header("Cache-Control", "public, max-age=86400" if onbellek else "no-store")
             self.send_header("Content-Length", str(len(veri)))
             self.end_headers()
             self.wfile.write(veri)
@@ -436,7 +444,7 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
                 return
             q = parse_qs(u.query)
             rol = self._kisi["rol"] if self._kisi else None
-            for onek, ad in (("/arsiv/", "_g_arsiv"), ("/kayit/", "_g_kayit")):
+            for onek, ad in ONEKLI_YOLLARI.items():
                 if u.path.startswith(onek):
                     return getattr(self, ad)(u.path[len(onek):], rol)
             ad = GET_YOLLARI.get(u.path)
@@ -454,6 +462,14 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
 
         def _g_canli_betigi(self, q, rol):
             return self._dosya(CANLI_BETIGI, "text/javascript; charset=utf-8")
+
+        def _g_ui(self, ad, rol):
+            """Arayuz kiti dosyalari: yalnizca static/ui icindeki duz dosya adlari (alt klasor, '..' yok)."""
+            tur = UI_TURLERI.get(os.path.splitext(ad)[1].lower())
+            if not tur or not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9._-]*", ad):
+                return self._json({"hata": "bulunamadi"}, 404)
+            # Yalnizca degismeyen kit onbellege alinir; panelin kendi dosyalari guncellemeden sonra hemen gelsin
+            return self._dosya(os.path.join(UI_KLASORU, ad), tur, onbellek=ad.startswith("bootstrap"))
 
         def _g_saglik(self, q, rol):
             return self._json({"tamam": True})
@@ -492,7 +508,7 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
             return self._json(panel.sakin_bilgisi(self._kisi))
 
         def _g_istekler(self, q, rol):
-            return self._json(panel.istekler.bekleyenler())
+            return self._json([i | {"gorunen": bicimle(temizle(i["plaka"]))} for i in panel.istekler.bekleyenler()])
 
         def _g_misafirler(self, q, rol):
             return self._json(panel.istekler.bugunku_misafirler())
@@ -502,6 +518,9 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
 
         def _g_durum(self, q, rol):
             return self._json(panel.durum())
+
+        def _g_istatistik(self, q, rol):
+            return self._json(stats.ozet(panel.gecis_satirlari(), datetime.now()))
 
         def _g_depolama(self, q, rol):
             return self._json(panel.depolama())

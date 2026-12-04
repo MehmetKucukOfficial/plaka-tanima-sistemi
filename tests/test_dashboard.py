@@ -123,6 +123,28 @@ def test_resim_erisimi_sinirli():
     s.shutdown(); r.shutdown()
 
 
+def test_arayuz_kiti_oturumsuz_ve_yalnizca_kendi_klasoru():
+    taban, p, s, r = kur(girisli=False)
+    kod, css = iste(taban, "/ui/bootstrap.min.css")
+    assert kod == 200 and b"Bootstrap" in css[:300]
+    assert iste(taban, "/ui/bootstrap.bundle.min.js")[0] == 200
+    for kotu in ("/ui/../app/web/auth.py", "/ui/..%5Cauth.py", "/ui/BOOTSTRAP-LICENSE.txt", "/ui/yok.css",
+                 "/ui/.gizli.css", "/ui/alt/klasor.css", "/ui/"):
+        assert iste(taban, kotu)[0] in (400, 404), kotu
+    s.shutdown(); r.shutdown()
+
+
+def test_istatistik_yetkisi_ve_bicimi():
+    taban, p, s, r = kur()
+    kod, o = iste(taban, "/api/istatistik")
+    assert kod == 200 and set(o) >= {"bugun", "saatlik", "gunluk", "kalite"} and len(o["saatlik"]["bugun"]) == 24, o
+    p.hesaplar.ekle("sakin1", "Gizli-12345", auth.SAKIN)
+    sakin = p.hesaplar.giris("sakin1", "Gizli-12345", "test")[0]
+    assert iste(taban, "/api/istatistik", oturum=sakin)[0] == 403
+    assert iste(taban, "/api/istatistik", oturum=None)[0] == 401
+    s.shutdown(); r.shutdown()
+
+
 def test_gecisler_arama_ve_listede_isareti():
     taban, p, s, r = kur()
     iste(taban, "/api/izinli", {"plaka": "35BPT630"})
