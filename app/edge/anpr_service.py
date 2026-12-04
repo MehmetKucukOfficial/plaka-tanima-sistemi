@@ -65,6 +65,9 @@ HAREKET_BEKLEME_SN = 3.0     # hareket bittikten sonra bu kadar daha ara
 BOS_TARAMA_ARALIGI = 2.0     # hareket yokken de bu aralikla bir tarama (duran arac kacmasin)
 ARAC_SENSORU_DI = None       # ornek: 1 -> role kartinin DI1'i (dongu dedektoru) hareket yerine kullanilir
 ILGI_ALANI = None            # ornek: (0.2, 0.4, 0.8, 1.0) -> kapi seridi (oran); None = tum kare
+# Kameranin sag alttaki tarih/saat yazisi (2026-12-04 17:05:58) plaka gibi okunuyordu ("17 OS 58").
+# Merkezi bu alanlara (oran: x1, y1, x2, y2) dusen plaka kutulari yok sayilir.
+YOKSAY_ALANLARI = ((0.70, 0.87, 1.0, 1.0),)
 MODEL_IS_PARCACIGI = 2  # ONNX is parcacigi (0 = tum cekirdekler). Olcum: 2 en verimli (bkz. alpr_olustur)
 ISLEM_ARALIGI = 0.08   # sn: en fazla ~12 kare/sn islenir (islemciyi bosuna yormaz)
 MIN_OKUMA_GUVENI = 0.6  # bu guvenin altindaki OCR okumalari oylamaya katilmaz (kutu yine takip edilir)
@@ -254,6 +257,13 @@ def ilgi_alani_piksel(sekil):
     return (int(alan[0] * w), int(alan[1] * h), int(alan[2] * w), int(alan[3] * h))
 
 
+def yoksayilir(kutu, sekil) -> bool:
+    """Kutunun merkezi kamera yazisi alanina (YOKSAY_ALANLARI) dusuyor mu."""
+    h, w = sekil[:2]
+    cx, cy = (kutu[0] + kutu[2]) / 2 / w, (kutu[1] + kutu[3]) / 2 / h
+    return any(x1 <= cx <= x2 and y1 <= cy <= y2 for x1, y1, x2, y2 in YOKSAY_ALANLARI)
+
+
 def tespit_et(alpr: ALPR, kare, parca=None, ilgi=()):
     """[(ham_metin, guven, kompakt|None, kutu, netlik, ulke, kesin)] dondurur.
 
@@ -271,7 +281,7 @@ def tespit_et(alpr: ALPR, kare, parca=None, ilgi=()):
         kutular = plaka_kutulari(alpr, kare, parca, ilgi)
     for kutu in kutular:
         x1, y1, x2, y2 = kutu
-        if x2 - x1 < 4 or y2 - y1 < 4:
+        if x2 - x1 < 4 or y2 - y1 < 4 or yoksayilir(kutu, kare.shape):
             continue
         parca = kare[y1:y2, x1:x2]
         net = netlik(parca)
