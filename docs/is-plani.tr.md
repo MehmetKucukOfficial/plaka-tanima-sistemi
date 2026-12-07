@@ -10,7 +10,7 @@ Bütün rakamlar tahmindir. Malzeme fiyatları internetten toplandı; kaynaklar�
 |---|---|
 | Dolar kuru | 51,02 TL |
 | Kurulum kâr marjı | %30 |
-| Teknisyen saat ücreti | 750 TL |
+| Kurulum işçiliği (proje başı, götürü) | tek kapılı 17.500 TL, çift kapılı 27.000 TL, AVM 85.000 TL |
 | Kurucu maaşı | 30.000 TL/ay |
 | Başlangıç gideri | 100.000 TL, bir kez |
 | Diğer sabit giderler | 13.500 TL/ay |
@@ -18,13 +18,13 @@ Bütün rakamlar tahmindir. Malzeme fiyatları internetten toplandı; kaynaklar�
 
 ## 1. Kısa cevap
 
-**Bu sistem bize kaça mal olur?** KDV hariç donanım + kurulum işçiliği. Müşterinin bariyeri var sayılır; bariyer gerekirse kapı başına yaklaşık 27–36 bin TL eklenir.
+**Bu sistem bize kaça mal olur?** KDV hariç donanım + kurulum işçiliği (proje başı götürü ücret + yol). Müşterinin bariyeri var sayılır; bariyer gerekirse kapı başına yaklaşık 27–36 bin TL eklenir.
 
 | Senaryo | En ucuz çalışan donanım | Önerilen donanım | İşçilik ve yol | Kurulum süresi |
 |---|---|---|---|---|
-| Tek kapılı site | 26.312 TL | 51.474 TL | 18.750 TL | 2 gün |
+| Tek kapılı site | 26.312 TL | 51.474 TL | 19.000 TL | 2 gün |
 | Çift kapılı site | 36.077 TL | 80.004 TL | 28.500 TL | 3 gün |
-| AVM (8 şerit) | 157.079 TL | 312.066 TL | 90.000 TL | 7 gün |
+| AVM (8 şerit) | 157.079 TL | 312.066 TL | 91.000 TL | 7 gün |
 
 **Rakipler ne kadara yapıyor?** Tek seferlik satış, KDV dahil:
 
@@ -42,8 +42,8 @@ Türkiye'deki rakipler **aylık ücret almıyor**; tek seferlik satıyor. Aylık
 
 | Seviye | Kurulum | Aylık |
 |---|---|---|
-| En ucuz | 70.296 TL | $49 (≈ 3.000 TL) |
-| Önerilen | 109.549 TL | $49 (≈ 3.000 TL) |
+| En ucuz | 70.686 TL | $49 (≈ 3.000 TL) |
+| Önerilen | 109.939 TL | $49 (≈ 3.000 TL) |
 
 En ucuz seviyede rakiplerle aynı fiyattayız. Önerilen seviyede ortanın biraz üstündeyiz. Aylık ücret ise rakiplerde yok; bunu müşteriye neden ödemesi gerektiğiyle anlatmamız lazım (Bölüm 5).
 
@@ -83,7 +83,7 @@ Bizim avantajımız şu: plakayı kendi yazılımımız okuyor. Bu yüzden 20–
 
 ## 3. Kurulum nasıl yapılır
 
-Tek kapılı site 2 kişiyle 2 günde biter. Adımlar Excel'in "Kurulum" sayfasında saat saat yazılı:
+Tek kapılı site 2 kişiyle 2 günde biter. İşçilik proje başına götürü ücrettir; adımlar ve süreleri Excel'in "Kurulum" sayfasında yazılı:
 
 1. **Keşif:**
    - kamera yeri;
@@ -100,7 +100,7 @@ Tek kapılı site 2 kişiyle 2 günde biter. Adımlar Excel'in "Kurulum" sayfas�
 7. **Test:** gündüz ve gece; izinli, izinsiz, elle açma ve çıkış denenir.
 8. **Eğitim:** yönetici ve güvenlik görevlisine kısa eğitim verilir.
 
-Elektrikçi ve teknisyen dışarıdan saatlik tutulabilir. Yazılım ve ayar işini biz yaparız.
+Elektrikçi ve teknisyen dışarıdan proje başı götürü ücretle tutulur. Yazılım ve ayar işini biz yaparız.
 
 ## 4. Kâr-zarar
 
@@ -109,7 +109,7 @@ Aylık ücretler: tek kapılı $49, çift kapılı $79, AVM $299. Müşteriler e
 | Müşteri sayısı | 36 ayda net kâr | Başabaş | Gereken sermaye |
 |---|---|---|---|
 | 10 | −531 bin TL (zarar) | 36 ayda yok | 531 bin TL |
-| 25 | +730 bin TL | 7. ay | 106 bin TL |
+| 25 | +731 bin TL | 7. ay | 106 bin TL |
 | 50 | +2,45 milyon TL | 4. ay | 69 bin TL |
 
 Ne anlama geliyor:
@@ -119,17 +119,17 @@ Ne anlama geliyor:
   - Aylık ücretten müşteri başı yaklaşık 1.400–2.400 TL kalır.
   - 3 yılda aylık ücret, kurulumdan daha çok kazandırır.
   - Müşteri kaybetmemek bu yüzden önemli.
-- **"En ucuz" seviyeyle satarsak**, 25 müşteride kâr 571 bin TL'ye düşer ve başabaş 12. aya kayar. Daha ucuz satış daha az kâr demek. Ama ilk müşterileri kazanmak için kullanılabilir.
+- **"En ucuz" seviyeyle satarsak**, 25 müşteride kâr 573 bin TL'ye düşer ve başabaş 12. aya kayar. Daha ucuz satış daha az kâr demek. Ama ilk müşterileri kazanmak için kullanılabilir.
 
 **Duyarlılık** (25 müşteri, Excel'in "Duyarlılık" sayfası):
 
 | Durum | 36 ay net kâr |
 |---|---|
-| Temel | 730 bin TL |
+| Temel | 731 bin TL |
 | Kur %20 artarsa | 1,21 milyon TL |
-| Donanım %20 pahalanırsa | 791 bin TL |
-| Abonelik %20 düşük satılırsa | 292 bin TL |
-| Müşteriler 2 kat yavaş gelirse | 245 bin TL; başabaş 29. ay |
+| Donanım %20 pahalanırsa | 793 bin TL |
+| Abonelik %20 düşük satılırsa | 294 bin TL |
+| Müşteriler 2 kat yavaş gelirse | 246 bin TL; başabaş 29. ay |
 
 - Kur artınca kâr artar, çünkü aylık ücret dolar bazlı.
 - Donanım %20 pahalanınca kâr azalmaz, biraz artar. Kurulum fiyatı maliyete %30 eklenerek belirleniyor; donanım pahalanınca kurulum da pahalı satılıyor.
@@ -165,7 +165,7 @@ Site yönetim şirketleri en verimli kanaldır: bir şirket onlarca site yöneti
 
 | İtiraz | Cevap |
 |---|---|
-| "Rakip aylık ücret almıyor." | Onlarda arıza ve güncelleme ayrı ücretli ya da hiç yok. Bizde 3 yıllık toplam maliyet açık yazılı: tek kapılı, en ucuz seviyede yaklaşık 178 bin TL, KDV dahil. |
+| "Rakip aylık ücret almıyor." | Onlarda arıza ve güncelleme ayrı ücretli ya da hiç yok. Bizde 3 yıllık toplam maliyet açık yazılı: tek kapılı, en ucuz seviyede yaklaşık 179 bin TL, KDV dahil. |
 | "Kamera plakayı okuyamazsa?" | Deneme süresinde gerçek araçlarla gösterilir. Okunamayan araçta görevli tek tuşla açar ve bu kayda geçer. |
 | "İnternet giderse?" | Sistem sitenin kendi bilgisayarında çalışır; internet olmadan da bariyer açılır. |
 | "Bariyerimiz var." | Mevcut bariyere bağlanırız; yeni bariyer gerekmez. |
@@ -189,7 +189,7 @@ Site yönetim şirketleri en verimli kanaldır: bir şirket onlarca site yöneti
   - Mini bilgisayarın Türkiye fiyatı bulunamadı; yurt dışı fiyatı kurla çevrildi.
   - AVM bilgisayarı, büyük switch, büyük UPS, metal pano ve direk için de fiyat bulunamadı; bunlar tahmin.
 - **Okuma başarısı:** normal kamera gece ve hızlı araçta zorlanabilir. Önerilen seviyede ANPR kamera ve dedektör bu riski azaltır.
-- **Destek yükü:** müşteri sayısı arttıkça arıza ve telefon artar. Modelde müşteri başı ayda 1–4 saat destek var; gerçek süre ilk müşterilerde ölçülmeli.
+- **Destek yükü:** müşteri sayısı arttıkça arıza ve telefon artar. Modelde müşteri başı ayda 750–3.000 TL destek gideri var; gerçek tutar ilk müşterilerde ölçülmeli.
 - **Kur:** donanım dolara bağlı. Aylık ücret de dolar bazlı olduğu için kur artışı genelde lehimize, ama Türk müşteri dolar fiyatına itiraz edebilir. Gerekirse TL fiyatı ve yıllık kur güncellemesi önerilir.
 - **AVM:** ücretli otopark yazılımı büyük bir iş; ilk yıl hedeflenmemeli.
 
