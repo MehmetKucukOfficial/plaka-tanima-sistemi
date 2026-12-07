@@ -22,8 +22,8 @@ Bütün rakamlar tahmindir. Malzeme fiyatları internetten toplandı; kaynaklar�
 
 | Senaryo | En ucuz çalışan donanım | Önerilen donanım | İşçilik ve yol | Kurulum süresi |
 |---|---|---|---|---|
-| Tek kapılı site | 26.312 TL | 51.474 TL | 19.000 TL | 2 gün |
-| Çift kapılı site | 36.077 TL | 80.004 TL | 28.500 TL | 3 gün |
+| Tek kapılı site | 24.438 TL | 48.941 TL | 19.000 TL | 2 gün |
+| Çift kapılı site | 34.203 TL | 77.472 TL | 28.500 TL | 3 gün |
 | AVM (8 şerit) | 157.079 TL | 312.066 TL | 91.000 TL | 7 gün |
 
 **Rakipler ne kadara yapıyor?** Tek seferlik satış, KDV dahil:
@@ -42,8 +42,8 @@ Türkiye'deki rakipler **aylık ücret almıyor**; tek seferlik satıyor. Aylık
 
 | Seviye | Kurulum | Aylık |
 |---|---|---|
-| En ucuz | 70.686 TL | $49 (≈ 3.000 TL) |
-| Önerilen | 109.939 TL | $49 (≈ 3.000 TL) |
+| En ucuz | 67.763 TL | $49 (≈ 3.000 TL) |
+| Önerilen | 105.988 TL | $49 (≈ 3.000 TL) |
 
 En ucuz seviyede rakiplerle aynı fiyattayız. Önerilen seviyede ortanın biraz üstündeyiz. Aylık ücret ise rakiplerde yok; bunu müşteriye neden ödemesi gerektiğiyle anlatmamız lazım (Bölüm 5).
 
@@ -61,11 +61,12 @@ Bizim avantajımız şu: plakayı kendi yazılımımız okuyor. Bu yüzden 20–
   - fotoselin ikinci ucu röle kartına bağlanır, yazılım "çıkış oldu" diye kaydeder.
 - **Malzeme:**
   - 1 kamera, 1 mini bilgisayar, 1 Waveshare röle kartı, 1 fotosel;
-  - 4 portlu PoE switch, 650 VA UPS, dış ortam kutusu, yaklaşık 60 m kablo, direk, sarf malzeme.
+  - 4 portlu PoE switch, dış ortam kutusu, yaklaşık 60 m kablo, direk, sarf malzeme.
+  - UPS isteğe bağlı, fiyata dahil değil. Elektrik kesilince bariyer zaten çalışmaz; elektrik gelince bilgisayar kendiliğinden açılır. Sık kesinti olan sitede 650 VA UPS eklenir (yaklaşık 2.250–3.050 TL).
 - **En ucuz ile önerilen arasındaki fark:**
   - Kamera: normal kamera yerine Hikvision ANPR kamera. Gece ve hızlı araçta daha iyi okur.
   - Döngü dedektörü: aracın geldiğini kesin söyler ve yanlış açmayı azaltır.
-  - Daha iyi UPS ve metal pano.
+  - Metal pano.
 
 ### Çift kapılı site
 - İki giriş-çıkış noktası olur. **Tek bilgisayar ve tek röle kartı yeter**: kart 8 bariyer ve 8 sensörü yönetir.
@@ -92,7 +93,7 @@ Tek kapılı site 2 kişiyle 2 günde biter. İşçilik proje başına götürü
    - bariyerin markası ve "aç" girişi.
 2. **Kablo:** kameradan güvenlik kulübesine CAT6 çekilir.
 3. **Kamera:** plaka görüntüde en az 130 piksel genişlikte görünecek açıda takılır.
-4. **Bilgisayar, switch ve UPS** kulübeye konur.
+4. **Bilgisayar ve switch** (varsa UPS) kulübeye konur.
 5. **Elektrikçi:**
    - bariyerin "aç" girişini röle kartına bağlar;
    - fotoselin ikinci ucunu kartın girişine bağlar.
@@ -108,28 +109,28 @@ Aylık ücretler: tek kapılı $49, çift kapılı $79, AVM $299. Müşteriler e
 
 | Müşteri sayısı | 36 ayda net kâr | Başabaş | Gereken sermaye |
 |---|---|---|---|
-| 10 | −531 bin TL (zarar) | 36 ayda yok | 531 bin TL |
-| 25 | +731 bin TL | 7. ay | 106 bin TL |
-| 50 | +2,45 milyon TL | 4. ay | 69 bin TL |
+| 10 | −534 bin TL (zarar) | 36 ayda yok | 534 bin TL |
+| 25 | +723 bin TL | 7. ay | 107 bin TL |
+| 50 | +2,43 milyon TL | 4. ay | 70 bin TL |
 
 Ne anlama geliyor:
 - **10 müşteri yetmez.** Aylık ücretler kurucu maaşını ve sabit giderleri karşılamıyor. Bu iş en az ~20–25 müşteriyle ayakta durur.
 - **Para kurulumdan değil, aylık ücretten birikir.**
-  - Kurulumdan müşteri başı 21–33 bin TL kâr kalır.
+  - Kurulumdan müşteri başı 20–32 bin TL kâr kalır.
   - Aylık ücretten müşteri başı yaklaşık 1.400–2.400 TL kalır.
   - 3 yılda aylık ücret, kurulumdan daha çok kazandırır.
   - Müşteri kaybetmemek bu yüzden önemli.
-- **"En ucuz" seviyeyle satarsak**, 25 müşteride kâr 573 bin TL'ye düşer ve başabaş 12. aya kayar. Daha ucuz satış daha az kâr demek. Ama ilk müşterileri kazanmak için kullanılabilir.
+- **"En ucuz" seviyeyle satarsak**, 25 müşteride kâr 567 bin TL'ye düşer ve başabaş 13. aya kayar. Daha ucuz satış daha az kâr demek. Ama ilk müşterileri kazanmak için kullanılabilir.
 
 **Duyarlılık** (25 müşteri, Excel'in "Duyarlılık" sayfası):
 
 | Durum | 36 ay net kâr |
 |---|---|
-| Temel | 731 bin TL |
-| Kur %20 artarsa | 1,21 milyon TL |
-| Donanım %20 pahalanırsa | 793 bin TL |
-| Abonelik %20 düşük satılırsa | 294 bin TL |
-| Müşteriler 2 kat yavaş gelirse | 246 bin TL; başabaş 29. ay |
+| Temel | 723 bin TL |
+| Kur %20 artarsa | 1,20 milyon TL |
+| Donanım %20 pahalanırsa | 783 bin TL |
+| Abonelik %20 düşük satılırsa | 286 bin TL |
+| Müşteriler 2 kat yavaş gelirse | 236 bin TL; başabaş 29. ay |
 
 - Kur artınca kâr artar, çünkü aylık ücret dolar bazlı.
 - Donanım %20 pahalanınca kâr azalmaz, biraz artar. Kurulum fiyatı maliyete %30 eklenerek belirleniyor; donanım pahalanınca kurulum da pahalı satılıyor.
@@ -165,7 +166,7 @@ Site yönetim şirketleri en verimli kanaldır: bir şirket onlarca site yöneti
 
 | İtiraz | Cevap |
 |---|---|
-| "Rakip aylık ücret almıyor." | Onlarda arıza ve güncelleme ayrı ücretli ya da hiç yok. Bizde 3 yıllık toplam maliyet açık yazılı: tek kapılı, en ucuz seviyede yaklaşık 179 bin TL, KDV dahil. |
+| "Rakip aylık ücret almıyor." | Onlarda arıza ve güncelleme ayrı ücretli ya da hiç yok. Bizde 3 yıllık toplam maliyet açık yazılı: tek kapılı, en ucuz seviyede yaklaşık 176 bin TL, KDV dahil. |
 | "Kamera plakayı okuyamazsa?" | Deneme süresinde gerçek araçlarla gösterilir. Okunamayan araçta görevli tek tuşla açar ve bu kayda geçer. |
 | "İnternet giderse?" | Sistem sitenin kendi bilgisayarında çalışır; internet olmadan da bariyer açılır. |
 | "Bariyerimiz var." | Mevcut bariyere bağlanırız; yeni bariyer gerekmez. |
