@@ -4,6 +4,7 @@
   degisen piksel orani. Maliyeti ihmal edilebilir (~1 ms).
 - AracSensoru: role kartinin dijital girisinden (ornegin DI1'e bagli dongu dedektoru / fotosel) arac
   varligini arka planda okur.
+- CikisFotoseli: cikistaki fotoselin girisini izler, her araci bir 'cikis' olarak bildirir.
 - IslemKapisi: 'simdi plaka ara' kararini verir:
     sensor tanimliysa -> sensor aktifken (+ bekleme suresi)
     yoksa             -> hareket varken (+ bekleme suresi)
@@ -60,6 +61,56 @@ class AracSensoru:
                 self.son_okuma = time.time()
             except Exception:
                 pass  # okunamazsa son deger korunur; saglik bilgisi son_okuma ile izlenir
+            self._dur.wait(self.aralik)
+
+    def calisiyor_mu(self) -> bool:
+        return time.time() - self.son_okuma < 3.0
+
+    def durdur(self):
+        self._dur.set()
+
+
+class CikisFotoseli:
+    """Cikis fotoselini role kartinin bir girisinden izler; aracin isini kestigi her an icin bir kez geri cagirir.
+
+    Neden kenar (kapali -> acik) sayilir: arac fotoselin onunde birkac saniye durur, bu sure boyunca giris
+    acik kalir. Ayni aracin titresimi iki cikis sayilmasin diye iki sayim arasi en az 'ara_sn' olur.
+    """
+
+    def __init__(self, oku, giris: int, geri_cagir, aralik: float = 0.15, ara_sn: float = 3.0,
+                 saat=time.monotonic, basla: bool = True):
+        self.oku, self.giris, self.geri_cagir = oku, giris, geri_cagir
+        self.aralik, self.ara_sn, self.saat = aralik, ara_sn, saat
+        self._onceki = None  # ilk okuma kenar sayilmaz (program acilirken arac onundeyse cikis yazilmasin)
+        self._son_sayim = -1e9
+        self.son_okuma = 0.0
+        self.sayac = 0
+        self._dur = threading.Event()
+        if basla:
+            threading.Thread(target=self._dongu, daemon=True, name="cikis-fotoseli").start()
+
+    def adim(self):
+        """Bir okuma yapar; cikis saydiysa True. (Testler dogrudan cagirir.)"""
+        try:
+            deger = bool(self.oku()[self.giris - 1])
+        except Exception:
+            return False  # kart cevap vermedi: son durum korunur
+        self.son_okuma = time.time()
+        kenar = self._onceki is False and deger
+        self._onceki = deger
+        if kenar and self.saat() - self._son_sayim >= self.ara_sn:
+            self._son_sayim = self.saat()
+            self.sayac += 1
+            try:
+                self.geri_cagir()
+            except Exception as e:  # kayit yazilamazsa izleme durmasin
+                print(f"UYARI: cikis kaydi yazilamadi: {e}")
+            return True
+        return False
+
+    def _dongu(self):
+        while not self._dur.is_set():
+            self.adim()
             self._dur.wait(self.aralik)
 
     def calisiyor_mu(self) -> bool:

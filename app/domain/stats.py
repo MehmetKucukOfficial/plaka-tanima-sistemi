@@ -1,7 +1,8 @@
 """Panel ozeti: gecis satirlarindan bugunun sayilari, saatlik ve gunluk dagilim.
 
 Saf hesap: dosya ya da ag bilmez; satirlar (gecisler.csv sozlukleri) disaridan verilir.
-Elle acmalar (plaka '-') arac sayilmaz, ayri gosterilir.
+Elle acmalar (plaka '-') arac sayilmaz, ayri gosterilir. Fotoselin yazdigi cikislar (olay 'cikis ...')
+plakasizdir; 'cikis' olarak sayilir.
 """
 from __future__ import annotations
 
@@ -20,10 +21,13 @@ def ozet(satirlar: list[dict], simdi: datetime, gun_sayisi: int = 7) -> dict:
     gunler = [f"{simdi - timedelta(days=i):%Y-%m-%d}" for i in range(gun_sayisi - 1, -1, -1)]
     saatlik = {bugun: [0] * 24, dun: [0] * 24}
     gunluk = {g: {"tarih": g, "toplam": 0, "izinsiz": 0} for g in gunler}
-    b = {"toplam": 0, "acilan": 0, "izinsiz": 0, "elle": 0, "hata": 0}
+    b = {"toplam": 0, "acilan": 0, "izinsiz": 0, "elle": 0, "hata": 0, "cikis": 0}
     plakalar, guvenler, okumalar = set(), [], []
     for s in satirlar:
         tarih, bariyer = s.get("tarih", ""), s.get("bariyer", "")
+        if (s.get("olay") or "").startswith("cikis"):
+            b["cikis"] += tarih == bugun
+            continue
         elle = s.get("plaka", "") in ("", "-")
         if tarih == bugun:
             if elle:

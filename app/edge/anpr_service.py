@@ -40,7 +40,7 @@ from app.adapters import settings  # noqa: E402
 from app.edge.live_stream import CanliYayin, YayinUretici  # noqa: E402
 from app.adapters.file_lock import kilitli  # noqa: E402
 from app.adapters.pass_store import SUTUNLAR, GecisDeposu  # noqa: E402
-from app.edge.motion_gate import AracSensoru, HareketAlgilayici, IslemKapisi  # noqa: E402
+from app.edge.motion_gate import AracSensoru, CikisFotoseli, HareketAlgilayici, IslemKapisi  # noqa: E402
 from app.domain.tracker import Takipci  # noqa: E402
 
 KAMERA_IP = "192.168.1.211"
@@ -461,6 +461,25 @@ def olay_isle(tur, iz, kompakt, bilgi, bariyer=None):
     csv_yaz([plaka, f"{simdi:%Y-%m-%d}", f"{simdi:%H:%M:%S}", ulke, durum, adet, f"{uyum:.2f}", f"{ort:.2f}", tur, dosya])
 
 
+CIKIS_OLAYI = "cikis (fotosel)"
+
+
+def cikis_yaz():
+    """Cikis fotoseli bir arac gordu: plakasi bilinmeyen bir cikis kaydi (bariyeri fotosel kendisi acar)."""
+    simdi = datetime.now()
+    print(f"[{simdi:%H:%M:%S}] CIKIS (fotosel)")
+    csv_yaz(["-", f"{simdi:%Y-%m-%d}", f"{simdi:%H:%M:%S}", "", "", "", "", "", CIKIS_OLAYI, ""])
+
+
+def cikis_fotoseli_kur(role):
+    """Ayarlarda cikis girisi tanimliysa fotoseli izlemeye baslar; yoksa None."""
+    giris = settings.Ayarlar(AYAR_DOSYASI).al("cikis_girisi")
+    if not giris or role is None:
+        return None
+    print(f"Cikis fotoseli: role karti DI{giris}; her arac 'cikis' olarak kaydedilir.")
+    return CikisFotoseli(role.girisler, giris, cikis_yaz)
+
+
 def _yazi(img, metin, org, renk, boyut=0.7):
     cv2.putText(img, metin, org, cv2.FONT_HERSHEY_SIMPLEX, boyut, (0, 0, 0), 4)
     cv2.putText(img, metin, org, cv2.FONT_HERSHEY_SIMPLEX, boyut, renk, 2)
@@ -683,6 +702,7 @@ def canli(alpr: ALPR, pencere: bool = True):
     if ARAC_SENSORU_DI and bariyer.role is not None:
         sensor = AracSensoru(bariyer.role, ARAC_SENSORU_DI)
         print(f"Arac sensoru: role karti DI{ARAC_SENSORU_DI} (hareket algilama yerine).")
+    cikis_fotoseli = cikis_fotoseli_kur(bariyer.role)  # noqa: F841 (arka planda calisir)
     kapi = IslemKapisi(HareketAlgilayici() if HAREKET_KAPISI else None, sensor,
                        HAREKET_BEKLEME_SN, BOS_TARAMA_ARALIGI)
     olcum = Olcum(kamera_sayaci=lambda: kamera.alinan)

@@ -23,9 +23,11 @@ def test_bugunun_sayilari():
         _s("-", "2026-12-04", "17:30:00", "ACILDI", "", "", "manuel (panel)"),
         _s("-", "2026-12-04", "17:31:00", "HATA", "", "", "manuel (panel)"),
         _s("34 AB 123", "2026-12-03", "09:00:00", "IZINSIZ"),
+        _s("-", "2026-12-04", "17:40:00", "", "", "", "cikis (fotosel)"),
+        _s("-", "2026-12-03", "17:40:00", "", "", "", "cikis (fotosel)"),
     ]
     o = ozet(satirlar, SIMDI)
-    assert o["bugun"] == {"toplam": 3, "acilan": 2, "izinsiz": 1, "elle": 2, "hata": 1, "tekil_plaka": 2}, o["bugun"]
+    assert o["bugun"] == {"toplam": 3, "acilan": 2, "izinsiz": 1, "elle": 2, "hata": 1, "cikis": 1, "tekil_plaka": 2}, o["bugun"]
     assert o["kalite"] == {"ortalama_guven": 0.93, "ortalama_okuma": 4.0}, o["kalite"]
 
 
