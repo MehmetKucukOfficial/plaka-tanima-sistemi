@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta
 
 from app.adapters import database
-from app.domain.plate_rules import temizle
+from app.domain.plate_rules import bicimle, temizle
 
 KISI_TURLERI = ("malik", "kiraci", "sakin")
 KARGO_TURLERI = ("kargo", "kurye", "yemek", "diger")
@@ -210,7 +210,8 @@ class Ziyaretciler:
         if daire:
             kosul.append("d.ad = ?"); deger.append(str(daire))
         with database.baglan(self.yol) as b:
-            return [dict(s) for s in b.execute(
+            # plaka kayitta bitisik (35KL120); ekranda okunur bicimde (35 KL 120) verilir
+            return [dict(s) | {"plaka": bicimle(s["plaka"]) if s["plaka"] else ""} for s in b.execute(
                 "SELECT z.id, z.ad, COALESCE(d.ad, '') AS daire, z.plaka, z.telefon, z.neden, z.giris, z.cikis, z.gorevli "
                 f"FROM ziyaretciler z LEFT JOIN daireler d ON d.id = z.daire_id WHERE {' AND '.join(kosul)} "
                 "ORDER BY z.giris DESC LIMIT ?", (*deger, limit))]

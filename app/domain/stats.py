@@ -35,8 +35,9 @@ def ozet(satirlar: list[dict], simdi: datetime, gun_sayisi: int = 7) -> dict:
             else:
                 b["toplam"] += 1
                 plakalar.add(s.get("plaka"))
-                guvenler.append(_sayi(s.get("ortalama_guven")))
-                okumalar.append(_sayi(s.get("okuma_sayisi")))
+                if "elle" not in (s.get("olay") or ""):  # elle girilen plakanin okuma guveni yok
+                    guvenler.append(_sayi(s.get("ortalama_guven")))
+                    okumalar.append(_sayi(s.get("okuma_sayisi")))
                 if bariyer == "ACILDI":
                     b["acilan"] += 1
                 elif bariyer == "IZINSIZ":
