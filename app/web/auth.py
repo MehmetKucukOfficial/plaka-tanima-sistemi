@@ -58,8 +58,9 @@ YETKILER = {
     ("GET", "/api/istekler"): {YONETICI},
     ("POST", "/api/istekler/onayla"): {YONETICI},
     ("POST", "/api/istekler/reddet"): {YONETICI},
-    ("GET", "/api/izinli"): {YONETICI},
-    ("POST", "/api/izinli"): {YONETICI},
+    ("GET", "/api/izinli"): {YONETICI, GOREVLI},  # gorevli plaka ekler/duzenler/pasife alir, silemez
+    ("POST", "/api/izinli"): {YONETICI, GOREVLI},
+    ("POST", "/api/arac/durum"): {YONETICI, GOREVLI},  # araci pasife al / ac (kayit silinmez)
     ("POST", "/api/izinli/sil"): {YONETICI},
     ("GET", "/api/okuma"): {YONETICI, YEREL},
     ("POST", "/api/okuma/durdur"): {YONETICI, YEREL},
@@ -67,6 +68,20 @@ YETKILER = {
     ("POST", "/api/okuma/kimlik_sil"): {YONETICI},
     ("GET", "/api/depolama"): {YONETICI},
     ("POST", "/api/bakim"): {YONETICI},
+    ("GET", "/api/site/daireler"): {YONETICI, GOREVLI},  # blok, kat, arac sayisi
+    ("GET", "/api/site/kisiler"): {YONETICI, GOREVLI},  # malik/kiraci telefonu (kargo, ziyaretci icin)
+    ("POST", "/api/site/daire"): {YONETICI},
+    ("POST", "/api/site/kisi"): {YONETICI},
+    ("POST", "/api/site/kisi/cikar"): {YONETICI},
+    ("POST", "/api/elle_gecis"): {YONETICI, GOREVLI},  # okunamayan plaka, aciklama zorunlu
+    ("GET", "/api/ziyaretciler"): {YONETICI, GOREVLI},  # gorevli: en fazla son 7 gun
+    ("POST", "/api/ziyaretci"): {YONETICI, GOREVLI},
+    ("POST", "/api/ziyaretci/cikis"): {YONETICI, GOREVLI},
+    ("GET", "/api/kargolar"): {YONETICI, GOREVLI},
+    ("POST", "/api/kargo"): {YONETICI, GOREVLI},
+    ("POST", "/api/kargo/teslim"): {YONETICI, GOREVLI},
+    ("GET", "/api/sakin/kargolar"): {SAKIN},  # yalnizca kendi dairesinin bekleyenleri
+    ("GET", "/api/rapor"): {YONETICI},
     ("GET", "/api/ayarlar"): {YONETICI},  # kapi turu, kepenk korumasi, fotosel girisi, arac hakki
     ("POST", "/api/ayarlar"): {YONETICI},
     ("GET", "/arsiv/"): {YONETICI},

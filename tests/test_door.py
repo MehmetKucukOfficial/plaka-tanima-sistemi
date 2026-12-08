@@ -124,8 +124,8 @@ def test_panel_ayarlar_adresi():
     assert kod == 200 and c["ayarlar"]["kapi_turu"] == "kepenk"
     assert iste(taban, "/api/ayarlar", {"kapi_turu": "yok"})[0] == 400
     # elle acma: ikinci basista uyari, role bir kez
-    assert iste(taban, "/api/bariyer/ac", {})[0] == 200
-    kod, c = iste(taban, "/api/bariyer/ac", {})
+    assert iste(taban, "/api/bariyer/ac", {"aciklama": "test"})[0] == 200
+    kod, c = iste(taban, "/api/bariyer/ac", {"aciklama": "test"})
     assert kod == 200 and "zaten" in c.get("uyari", ""), c
     assert sum(1 for g in r.kart["gecmis"] if g[2]) == 1
     p.hesaplar.ekle("gorevli1", "Gizli-12345", auth.GOREVLI)

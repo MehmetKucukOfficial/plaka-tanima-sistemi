@@ -56,9 +56,13 @@ def test_her_adres_her_rol():
               "sakin": kisi_ekle(p, "sakin", auth.SAKIN)}
     beklenen = {  # tablodan bagimsiz: tablo yanlislikla genislerse test yakalasin
         "gorevli": {"/hesabim.js", "/api/kurtarma", "/api/ben", "/api/sifre", "/api/durum", "/api/gecisler", "/kayit/", "/onizleme.jpg", "/canli.mjpg", "/kare.jpg", "/canli.js",
-                    "/api/bariyer/ac", "/api/misafirler", "/api/istatistik"},
+                    "/api/bariyer/ac", "/api/misafirler", "/api/istatistik",
+                    # gorevli islemleri: plaka ekle/duzenle/pasife al (silemez), elle gecis, ziyaretci, kargo
+                    "/api/izinli", "/api/arac/durum", "/api/site/daireler", "/api/site/kisiler", "/api/elle_gecis",
+                    "/api/ziyaretciler", "/api/ziyaretci", "/api/ziyaretci/cikis", "/api/kargolar", "/api/kargo",
+                    "/api/kargo/teslim"},
         "sakin": {"/hesabim.js", "/api/kurtarma", "/api/ben", "/api/sifre", "/api/gecisler", "/kayit/", "/api/bariyer/ac",
-                  "/api/sakin", "/api/sakin/istek", "/api/sakin/iptal"}, "": set()}
+                  "/api/sakin", "/api/sakin/istek", "/api/sakin/iptal", "/api/sakin/kargolar"}, "": set()}
     for (yontem, yol), roller in auth.YETKILER.items():
         if auth.HERKES in roller or yol == "/api/cikis":
             continue
@@ -347,11 +351,12 @@ def test_gorevli_son_24_saat():
 def test_islem_kaydi():
     taban, p, s, r = kur()
     iste(taban, "/api/izinli", {"plaka": "34ABC123"})
-    iste(taban, "/api/bariyer/ac", {})
+    iste(taban, "/api/bariyer/ac", {"aciklama": "kurye"})
     iste(taban, "/api/giris", {"kullanici": "yonetici", "sifre": "Yanlis-Sifre"}, oturum=None)
     k = iste(taban, "/api/islemler")[1]
     assert [(x["kullanici"], x["islem"], x["sonuc"]) for x in k] == [
         ("yonetici", "giris", "hata 401"), ("yonetici", "bariyer/ac", "tamam"), ("yonetici", "izinli", "tamam")], k
+    assert k[1]["ayrinti"] == "kurye", "elle acmanin nedeni kayitta gorunmeli"
     assert k[2]["ayrinti"] == "34ABC123" and "Yanlis-Sifre" not in json.dumps(k)
     kapat(s, r)
 
@@ -363,7 +368,7 @@ def test_kayit_yazilamazsa_bariyer_acilmaz():
         raise sqlite3.OperationalError("disk dolu")
 
     p.islemler.basla = bozuk
-    assert iste(taban, "/api/bariyer/ac", {})[0] == 500 and 5 not in r.kart["istekler"]
+    assert iste(taban, "/api/bariyer/ac", {"aciklama": "test"})[0] == 500 and 5 not in r.kart["istekler"]
     kapat(s, r)
 
 

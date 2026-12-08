@@ -9,6 +9,7 @@ from datetime import date, datetime, timedelta
 
 from app.adapters import database
 from app.adapters.allowlist import kayit_denetle
+from app.adapters.site_store import kota_denetle
 from app.domain.plate_rules import temizle
 
 
@@ -31,6 +32,7 @@ class Istekler:
 
     def __init__(self, yol: str):
         self.yol = yol
+        self.kota = None  # arac hakki: (varsayilan_hak, ikinci_arac) dondurur; panel baglar
 
     def ekle(self, kisi: dict, tur, plaka, ad, baslangic="", bitis=""):
         daire = _daire_no(kisi)
@@ -108,6 +110,8 @@ class Istekler:
                     ad, bas, bit, notu = var["ad"] or ad, var["baslangic"], var["bitis"], var["notu"]
                 elif s["tur"] == "misafir" or var["daire_id"] != s["daire_id"]:
                     raise ValueError("Bu plaka izinli listede zaten var; önce oradaki kaydı düzenleyin ya da isteği reddedin")
+            if s["tur"] == "arac":
+                kota_denetle(b, s["daire_id"], s["plaka"], self.kota() if self.kota else None)
             if var:
                 b.execute("UPDATE araclar SET silinme = ? WHERE id = ?", (an, var["id"]))
             arac = b.execute("INSERT INTO araclar (plaka, ad, baslangic, bitis, notu, daire_id, eklenme) VALUES (?,?,?,?,?,?,?)",

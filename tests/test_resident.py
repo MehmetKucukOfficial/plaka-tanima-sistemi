@@ -182,6 +182,7 @@ def test_arac_istegi_ve_cakisma():
         assert e.istek(plaka="34CC33") == 200 and onayla() == 200 and e.izinli("34CC33")
         # yonetici misafiri degistirdiyse sakin kaldiramaz
         no = [i["id"] for i in e.al("ayse", "/api/sakin")[1]["istekler"] if i["plaka"] == "34CC33"][0]
+        e.p.ayarlar.degistir({"arac_hakki": 5})  # misafir kalici araca donunce daire hakkina sayilir (A-1'de 2 arac var)
         e.p.liste.ekle_veya_guncelle({"plaka": "34CC33", "ad": "kalici"})
         assert e.yap("ayse", "/api/sakin/iptal", no=no) == 400 and e.izinli("34CC33")
         e.p.liste.sil("34CC33")
@@ -216,7 +217,7 @@ def test_kapi_acma_siniri():
         [t.start() for t in isler]; [t.join() for t in isler]
         assert sorted(kodlar) == [200] + [429] * 5 and e.acilma == 1, (kodlar, e.acilma)
         assert e.yap("burak", "/api/bariyer/ac") == 200, "sinir kisi basina"
-        assert e.yap("bekci", "/api/bariyer/ac") == 200 and e.yap("bekci", "/api/bariyer/ac") == 200
+        assert e.yap("bekci", "/api/bariyer/ac", aciklama="kurye") == 200 and e.yap("bekci", "/api/bariyer/ac", aciklama="kurye") == 200
         assert e.al("ayse", "/api/gecisler")[1][0]["plaka"] == "-" and len(e.al("ayse", "/api/gecisler")[1]) == 1
         # gunluk sinir
         n = requests_store.SakinKapisi.GUNLUK

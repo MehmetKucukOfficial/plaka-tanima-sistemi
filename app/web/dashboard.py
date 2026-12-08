@@ -14,6 +14,8 @@ Ek kutuphane gerektirmez (Python'un kendi web sunucusu).
 from __future__ import annotations
 
 import argparse
+import csv
+import io
 import shutil
 import hmac
 import json
@@ -42,11 +44,13 @@ from app.adapters import residents
 from app.adapters import retention
 from app.adapters import tls
 from app.adapters import settings
+from app.adapters import site_store
 from app.adapters import credentials
 from app.adapters.audit import IslemKaydi
 from app.adapters.pass_store import GecisDeposu
 from app.adapters.allowlist import IzinliListe
 from app.edge.service_manager import OkumaYoneticisi
+from app.domain import reports
 from app.domain import stats
 from app.domain.plate_rules import bicimle, temizle, tr_gecerli
 from app.adapters.relay import RoleKarti
@@ -97,6 +101,8 @@ class Panel:
         self.ayarlar = settings.Ayarlar(ayar_dosyasi)
         # kepenkte acilirken ikinci sinyal kapiyi durdurmasin (door.py)
         self.role = settings.kapi_korumasi(role if role is not None else RoleKarti(ROLE_IP), ayar_dosyasi)
+        # arac hakki ayarlardan her eklemede taze okunur
+        self.liste.kota = lambda: (self.ayarlar.al("arac_hakki"), self.ayarlar.al("ikinci_arac"))
         self.kayit_klasoru = kayit_klasoru
         self.csv = os.path.join(kayit_klasoru, "gecisler.csv")
         self.onizleme = onizleme
@@ -104,7 +110,11 @@ class Panel:
         self.hesaplar = auth.Hesaplar(self.liste.yol, lambda: self.postaci.kurulu_mu())
         self.daireler = residents.Daireler(self.liste.yol)
         self.istekler = requests_store.Istekler(self.liste.yol)
+        self.site = site_store.SiteKayitlari(self.liste.yol)
+        self.ziyaretciler = site_store.Ziyaretciler(self.liste.yol)
+        self.kargolar = site_store.Kargolar(self.liste.yol)
         self.sakin_kapisi = requests_store.SakinKapisi(self.liste.yol)
+        self.istekler.kota = self.liste.kota
         self.sakin_acabilir = sakin_acabilir  # bulut panelinde kapali: sakin kapiyi yalnizca binanin agindan acar
         self.manuel_kayit = manuel_kayit  # bulutta kapali: kapi kendi kaydini yazip gonderir
         self.saha_durumu = saha_durumu or self._yerel_durum
@@ -180,6 +190,8 @@ class Panel:
                 self.hesaplar.eski_bekleyenleri_temizle()
                 self.istekler.eskileri_temizle(retention.SAKLAMA_GUN)
                 self.islemler.eskileri_temizle(retention.SAKLAMA_GUN)
+                self.ziyaretciler.eskileri_temizle(retention.SAKLAMA_GUN)
+                self.kargolar.eskileri_temizle(retention.SAKLAMA_GUN)
                 self.son_bakim = {k: v for k, v in r.items()}
             except Exception as e:  # bakim hatasi paneli durdurmasin
                 self.son_bakim = {"zaman": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "hata": str(e)}
@@ -199,14 +211,43 @@ class Panel:
     def bariyeri_ac(self) -> bool:
         return self.role.darbe(BARIYER_KANAL, self.ayarlar.al("darbe_ms") or BARIYER_DARBE_MS)
 
-    def manuel_gecis_yaz(self, sonuc: str):
+    def manuel_gecis_yaz(self, sonuc: str, plaka: str = "-", olay: str = "manuel (panel)"):
         if not self.manuel_kayit:  # iki kez yazilmasin
             return
         os.makedirs(self.kayit_klasoru, exist_ok=True)
         simdi = datetime.now()
-        satir = {"plaka": "-", "tarih": f"{simdi:%Y-%m-%d}", "saat": f"{simdi:%H:%M:%S}", "bariyer": sonuc,
-                 "olay": "manuel (panel)"}
+        satir = {"plaka": plaka, "tarih": f"{simdi:%Y-%m-%d}", "saat": f"{simdi:%H:%M:%S}", "bariyer": sonuc,
+                 "olay": olay}
         self.gecis_deposu.ekle_sozluk(satir)
+
+    def plaka_daireleri(self) -> dict[str, str]:
+        return self.liste.daireleri()
+
+    def rapor(self, q: dict) -> tuple[list[tuple[str, str]], list[dict]]:
+        """(sutunlar, satirlar). q: tur, bas, bit, plaka, daire."""
+        al = lambda a: (q.get(a) or [""])[0].strip()  # noqa: E731
+        tur, bas, bit, daire = al("tur") or "gecis", al("bas"), al("bit"), al("daire")
+        if tur == "ziyaretci":
+            sutun = [("giris", "Giriş"), ("cikis", "Çıkış"), ("ad", "Ziyaretçi"), ("daire", "Daire"), ("plaka", "Plaka"),
+                     ("telefon", "Telefon"), ("neden", "Neden"), ("gorevli", "Kaydı açan")]
+            return sutun, self.ziyaretciler.listele(bas, bit, daire=daire or None, limit=100_000)
+        if tur == "kargo":
+            sutun = [("gelis", "Geliş"), ("daire", "Daire"), ("alici", "Alıcı"), ("firma", "Firma"), ("tur", "Tür"),
+                     ("durum", "Durum"), ("teslim", "Teslim zamanı"), ("teslim_alan", "Teslim alan"),
+                     ("gorevli", "Kaydı açan"), ("teslim_eden", "Teslim eden"), ("aciklama", "Açıklama")]
+            return sutun, self.kargolar.listele(daire=daire or None, bas=bas, bit=bit, limit=100_000)
+        if tur == "islem":
+            sutun = [("zaman", "Zaman"), ("kullanici", "Kim"), ("rol", "Rol"), ("islem", "İşlem"), ("ayrinti", "Ayrıntı"),
+                     ("ip", "Adres"), ("sonuc", "Sonuç")]
+            satirlar = [i for i in self.islemler.listele(100_000)
+                        if (not bas or i["zaman"][:10] >= bas) and (not bit or i["zaman"][:10] <= bit)]
+            return sutun, satirlar
+        satirlar = reports.gecisler(self.gecis_satirlari(), tur if tur != "daire" else "gecis", bas, bit,
+                                    al("plaka"), daire, self.plaka_daireleri())
+        if tur == "daire":
+            return [("daire", "Daire"), ("giris", "Giriş"), ("izinsiz", "İzinsiz deneme"), ("plaka", "Farklı plaka")], \
+                reports.daire_ozeti(satirlar)
+        return reports.GECIS_SUTUNLARI, satirlar
 
     def durum(self):
         return self.saha_durumu() | {"izinli_sayisi": len(self.liste.hepsi()), "saat": f"{datetime.now():%H:%M:%S}"}
@@ -253,6 +294,8 @@ GET_YOLLARI = {
     "/api/izinli": "_g_izinli", "/api/gecisler": "_g_gecisler", "/api/sakin": "_g_sakin", "/api/istekler": "_g_istekler",
     "/api/misafirler": "_g_misafirler", "/api/okuma": "_g_okuma", "/api/durum": "_g_durum", "/api/depolama": "_g_depolama",
     "/api/istatistik": "_g_istatistik", "/api/ayarlar": "_g_ayarlar",
+    "/api/site/daireler": "_g_site_daireler", "/api/site/kisiler": "_g_site_kisiler", "/api/ziyaretciler": "_g_ziyaretciler",
+    "/api/kargolar": "_g_kargolar", "/api/sakin/kargolar": "_g_sakin_kargolar", "/api/rapor": "_g_rapor",
     "/onizleme.jpg": "_g_onizleme", "/kare.jpg": "_g_kare", "/canli.mjpg": "_g_canli",
 }
 # On ekli adresler: ek sonrasi dosya adi isleyiciye verilir
@@ -268,6 +311,9 @@ POST_YOLLARI = {
     "/api/sakin/iptal": "_p_sakin_iptal", "/api/istekler/onayla": "_p_istek_onayla", "/api/istekler/reddet": "_p_istek_reddet",
     "/api/okuma/baslat": "_p_okuma_baslat", "/api/okuma/durdur": "_p_okuma_durdur", "/api/okuma/kimlik_sil": "_p_kimlik_sil",
     "/api/bakim": "_p_bakim", "/api/bariyer/ac": "_p_bariyer_ac", "/api/ayarlar": "_p_ayarlar",
+    "/api/site/daire": "_p_site_daire", "/api/site/kisi": "_p_site_kisi", "/api/site/kisi/cikar": "_p_site_kisi_cikar",
+    "/api/arac/durum": "_p_arac_durum", "/api/elle_gecis": "_p_elle_gecis", "/api/ziyaretci": "_p_ziyaretci",
+    "/api/ziyaretci/cikis": "_p_ziyaretci_cikis", "/api/kargo": "_p_kargo", "/api/kargo/teslim": "_p_kargo_teslim",
 }
 
 
@@ -440,6 +486,8 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
         def do_GET(self):
             try:
                 self._get()
+            except ValueError as e:  # hatali sorgu (tarih bicimi, bilinmeyen rapor turu)
+                self._json({"hata": str(e)}, 400)
             except sqlite3.Error as e:
                 print(f"UYARI: veritabani hatasi: {e}")
                 self._json({"hata": "Veritabanı okunamadı"}, 503)
@@ -498,8 +546,11 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
         def _g_izinli(self, q, rol):
             kayitlar = sorted(panel.liste.hepsi(), key=lambda k: k["plaka"])
             daireler = panel.liste.daireleri()
+            ayrinti = panel.site.arac_ayrintilari()
             for k in kayitlar:
                 k["daire"] = daireler.get(k["plaka"], "")
+                a = ayrinti.get(k["plaka"], {})
+                k.update({x: a.get(x, "") for x in ("marka", "model", "renk", "tip")}, aktif=bool(a.get("aktif", 1)))
                 k["gorunen"] = bicimle(k["plaka"])
                 k["gecerli_mi"], k["aciklama"] = panel.liste.kontrol(k["plaka"])
             return self._json(kayitlar)
@@ -530,6 +581,53 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
 
         def _g_ayarlar(self, q, rol):
             return self._json(panel.ayarlar.hepsi() | {"kepenk_kalan_sn": round(getattr(panel.role, "kalan_kilit", lambda: 0)())})
+
+        def _g_site_daireler(self, q, rol):
+            return self._json(panel.site.daireler())
+
+        def _g_site_kisiler(self, q, rol):
+            return self._json(panel.site.kisiler((q.get("daire") or [""])[0] or None, (q.get("eskiler") or [""])[0] == "1"))
+
+        def _g_ziyaretciler(self, q, rol):
+            al = lambda a: (q.get(a) or [""])[0]  # noqa: E731
+            bas = al("bas") or (f"{datetime.now() - timedelta(hours=GOREVLI_SAAT):%Y-%m-%d}" if rol == auth.GOREVLI else "")
+            if rol == auth.GOREVLI and bas < f"{datetime.now() - timedelta(days=7):%Y-%m-%d}":
+                bas = f"{datetime.now() - timedelta(days=7):%Y-%m-%d}"  # gorevli eski ziyaretcileri gormez
+            return self._json(panel.ziyaretciler.listele(site_store.tarih(bas), site_store.tarih(al("bit")),
+                                                         al("iceride") == "1", limit=300))
+
+        def _g_kargolar(self, q, rol):
+            durum = (q.get("durum") or [""])[0]
+            if durum not in ("", "bekliyor", "teslim", "iade"):
+                raise ValueError("gecersiz durum")
+            return self._json(panel.kargolar.listele(durum, (q.get("daire") or [""])[0] or None, limit=300))
+
+        def _g_sakin_kargolar(self, q, rol):  # sakin yalnizca kendi dairesinin bekleyen kargolarini gorur
+            if not self._kisi.get("daire_id"):
+                return self._json([])
+            daire = next((d["ad"] for d in panel.daireler.listele_idli() if d["id"] == self._kisi["daire_id"]), None)
+            return self._json([{a: k[a] for a in ("gelis", "firma", "tur", "alici")}
+                               for k in panel.kargolar.listele("bekliyor", daire, limit=50)] if daire else [])
+
+        def _g_rapor(self, q, rol):
+            sutunlar, satirlar = panel.rapor(q)
+            if (q.get("bicim") or [""])[0] != "csv":
+                return self._json({"sutunlar": sutunlar, "satirlar": satirlar[:2000], "toplam": len(satirlar)})
+            # Excel'in Turkce harfleri dogru acmasi icin BOM'lu UTF-8 ve noktali virgul
+            tampon = io.StringIO()
+            w = csv.writer(tampon, delimiter=";")
+            w.writerow([b for _, b in sutunlar])
+            w.writerows([[str(s.get(a, "")) for a, _ in sutunlar] for s in satirlar])
+            govde = ("\ufeff" + tampon.getvalue()).encode("utf-8")
+            ad = f"rapor_{(q.get('tur') or ['gecis'])[0]}_{datetime.now():%Y%m%d_%H%M}.csv"
+            self._kaydet("rapor_indir", ad, "tamam")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/csv; charset=utf-8")
+            self.send_header("Content-Disposition", f'attachment; filename="{ad}"')
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(govde)))
+            self.end_headers()
+            self.wfile.write(govde)
 
         def _g_depolama(self, q, rol):
             return self._json(panel.depolama())
@@ -587,7 +685,8 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
                 except ValueError as e:
                     return self._json({"hata": str(e)}, 400)
                 # Kayit islemden ONCE acilir: yazilamiyorsa islem de yapilmaz (bariyer dahil).
-                ayrinti = " -> ".join(str(veri[a]) for a in ("eski_plaka", "plaka", "hedef", "rol", "daire", "no", "tur", "baslangic", "bitis") if veri.get(a))
+                ayrinti = " -> ".join(str(veri[a]) for a in ("eski_plaka", "plaka", "hedef", "rol", "daire", "no", "tur", "yon",
+                                                              "baslangic", "bitis", "ad", "aciklama") if veri.get(a))[:300]
                 adsiz = ("/api/giris", "/api/ilk_kurulum", "/api/kayit_ol", "/api/sifre_unuttum", "/api/sifre_yenile", "/api/sifre_kurtar")
                 kim = str(veri.get("kullanici") or "").strip() if yol in adsiz else None
                 if yol == "/api/ayarlar":
@@ -703,6 +802,8 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
         # --- izinli plakalar ve sakin istekleri ---
         def _p_izinli(self, veri, ip):
             plaka = panel.liste.ekle_veya_guncelle(veri, veri.get("eski_plaka"), veri.get("daire"))
+            if any(a in veri for a in ("marka", "model", "renk", "tip")):
+                panel.site.arac_ayrinti_kaydet(plaka, veri)
             uyari = "" if tr_gecerli(plaka) else "Turk plaka bicimine uymuyor (yabanci plaka olarak kaydedildi)"
             return self._json({"tamam": True, "plaka": plaka, "uyari": uyari})
 
@@ -741,11 +842,60 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
         def _p_ayarlar(self, veri, ip):
             return self._json({"tamam": True, "ayarlar": panel.ayarlar.degistir(veri)})
 
+        # --- site yapisi (yonetici) ---
+        def _p_site_daire(self, veri, ip):
+            panel.site.daire_guncelle(veri.get("hedef"), veri.get("blok", ""), veri.get("kat", ""),
+                                      veri.get("durum", "dolu"), veri.get("arac_hakki"))
+
+        def _p_site_kisi(self, veri, ip):
+            return self._json({"tamam": True, "no": panel.site.kisi_kaydet(veri)})
+
+        def _p_site_kisi_cikar(self, veri, ip):
+            panel.site.kisi_cikar(veri.get("no"))
+
+        def _p_arac_durum(self, veri, ip):
+            panel.site.arac_durum(veri.get("plaka", ""), veri.get("aktif"), panel.liste.kota())
+            panel.liste.yukle()
+
+        # --- gorevli islemleri ---
+        def _gorevli_adi(self):
+            return self._kisi.get("ad") or self._kisi.get("kullanici") or "-"
+
+        def _p_elle_gecis(self, veri, ip):
+            """Okunamayan ya da kamerasiz gecis: plaka elle yazilir. ac=True ise kapi da acilir."""
+            yon = veri.get("yon")
+            if yon not in ("giris", "cikis"):
+                raise ValueError("Yön giriş ya da çıkış olmalı")
+            plaka = temizle(str(veri.get("plaka") or ""))
+            if not 2 <= len(plaka) <= 10:
+                raise ValueError("Plakayı yazın")
+            site_store.metin(veri.get("aciklama"), 200, "Açıklama", zorunlu=True)
+            sonuc = ""
+            if veri.get("ac") is True:
+                sonuc = "ACILDI" if panel.bariyeri_ac() else "HATA"
+            panel.manuel_gecis_yaz(sonuc, bicimle(plaka), f"{yon} (elle)")
+            if sonuc == "HATA":
+                return self._json({"hata": f"Kayıt yazıldı ama kapı açılamadı: {panel.role.son_hata}"}, 502)
+
+        def _p_ziyaretci(self, veri, ip):
+            return self._json({"tamam": True, "no": panel.ziyaretciler.giris(veri, self._gorevli_adi())})
+
+        def _p_ziyaretci_cikis(self, veri, ip):
+            panel.ziyaretciler.cikis(veri.get("no"))
+
+        def _p_kargo(self, veri, ip):
+            return self._json({"tamam": True, "no": panel.kargolar.ekle(veri, self._gorevli_adi())})
+
+        def _p_kargo_teslim(self, veri, ip):
+            panel.kargolar.teslim(veri.get("no"), veri.get("teslim_alan"), self._gorevli_adi(), veri.get("iade") is True)
+
         def _p_bakim(self, veri, ip):
             return self._json(panel.bakim_calistir())
 
         def _p_bariyer_ac(self, veri, ip):
             hak = None
+            if self._kisi["rol"] in (auth.YONETICI, auth.GOREVLI):  # kim, ne zaman, NEDEN acti: islem kaydinda
+                site_store.metin(veri.get("aciklama"), 200, "Açıklama", zorunlu=True)
             if self._kisi["rol"] == auth.SAKIN:  # sakinin gunluk hakki sinirli
                 if not panel.sakin_acabilir:
                     raise ValueError("Kapı yalnızca binanın ağına bağlıyken açılır")

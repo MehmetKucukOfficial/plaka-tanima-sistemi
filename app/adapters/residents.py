@@ -21,6 +21,10 @@ class Daireler:
                 "SELECT d.ad, COUNT(k.id) AS kisi FROM daireler d LEFT JOIN kisiler k ON k.daire_id = d.id "
                 "GROUP BY d.id ORDER BY d.ad")]
 
+    def listele_idli(self) -> list[dict]:
+        with database.baglan(self.yol) as b:
+            return [dict(s) for s in b.execute("SELECT id, ad FROM daireler")]
+
     def ekle(self, ad):
         ad = _ad_denetle(ad)
         with database.baglan(self.yol, yaz=True) as b:
@@ -35,6 +39,8 @@ class Daireler:
                 raise ValueError("Bu dairede kişi var; önce kişilerin dairesini değiştirin")
             if b.execute("SELECT 1 FROM araclar WHERE daire_id = ?", (no,)).fetchone():
                 raise ValueError("Bu dairenin araç geçmişi var, silinemez")
+            if b.execute("SELECT 1 FROM daire_kisileri WHERE daire_id = ?", (no,)).fetchone():
+                raise ValueError("Bu dairenin malik/kiracı kaydı var, silinemez")
             b.execute("DELETE FROM istekler WHERE daire_id = ?", (no,))
             b.execute("DELETE FROM daireler WHERE id = ?", (no,))
 

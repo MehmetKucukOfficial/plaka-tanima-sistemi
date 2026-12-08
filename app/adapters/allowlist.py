@@ -17,6 +17,7 @@ import time
 from datetime import date, datetime, timedelta
 
 from app.adapters import database
+from app.adapters.site_store import kota_denetle
 from app.domain.plate_rules import temizle
 
 ALANLAR = ["plaka", "ad", "baslangic", "bitis", "not"]
@@ -52,7 +53,9 @@ class IzinliListe:
     def __init__(self, yol: str, csv_yolu: str | None = None):
         self.yol = yol
         self._kayitlar: dict[str, dict] = {}
+        self._pasif: set[str] = set()  # pasife alinmis araclar: listede gorunur ama kapiyi acmaz
         self._son_uyari = 0.0
+        self.kota = None  # (varsayilan_hak, ikinci_arac) dondurur ya da None; panel ayarlardan baglar
         try:
             tasinan = database.hazirla(yol, csv_yolu)
             if tasinan:
@@ -70,13 +73,14 @@ class IzinliListe:
         """Listeyi veritabanindan okur. Okunamazsa bellekteki son liste korunur."""
         try:
             with database.baglan(self.yol) as b:
-                satirlar = b.execute("SELECT plaka, ad, baslangic, bitis, notu FROM araclar "
+                satirlar = b.execute("SELECT plaka, ad, baslangic, bitis, notu, aktif FROM araclar "
                                      "WHERE silinme IS NULL ORDER BY id").fetchall()
         except _OKUMA_HATALARI as e:
             self._uyar(f"izinli liste okunamadi ({e}); son okunan liste kullaniliyor ({len(self._kayitlar)} plaka).")
             return False
         self._kayitlar = {s["plaka"]: {"plaka": s["plaka"], "ad": s["ad"], "baslangic": s["baslangic"],
                                        "bitis": s["bitis"], "not": s["notu"]} for s in satirlar}
+        self._pasif = {s["plaka"] for s in satirlar if not s["aktif"]}
         return True
 
     def __len__(self):
@@ -96,13 +100,18 @@ class IzinliListe:
         eski = temizle(eski_plaka or "")
         an = database.simdi()
         with database.baglan(self.yol, yaz=True) as b:
-            onceki = b.execute("SELECT daire_id FROM araclar WHERE plaka = ? AND silinme IS NULL", (eski or plaka,)).fetchone()
+            onceki = b.execute("SELECT daire_id, notu FROM araclar WHERE plaka = ? AND silinme IS NULL", (eski or plaka,)).fetchone()
             no = onceki["daire_id"] if onceki else None
             if daire is not None:
                 s = b.execute("SELECT id FROM daireler WHERE ad = ?", (str(daire),)).fetchone()
                 if daire and not s:
                     raise ValueError("Böyle bir daire yok")
                 no = s["id"] if s else None
+            # arac hakki yalnizca daireye YENI katilan aracta denenir: hakki zaten asan eski dairede
+            # mevcut aracin adini duzeltmek engellenmesin
+            zaten_dairede = onceki and onceki["daire_id"] == no and onceki["notu"] != "misafir"
+            if no is not None and k["not"] != "misafir" and not zaten_dairede:
+                kota_denetle(b, no, (plaka, eski or plaka), self.kota() if self.kota else None)
             # daire degisti: eski kayit kapanir, yeni daire eskisinin gecislerini gormez
             b.execute("UPDATE araclar SET silinme = ? WHERE plaka = ? AND silinme IS NULL AND daire_id IS NOT ?", (an, plaka, no))
             if eski and eski != plaka:  # plaka degisti: eski kayit kapanir, gecmisi karismaz
@@ -161,6 +170,8 @@ class IzinliListe:
         k = self._kayitlar.get(temizle(plaka))
         if not k:
             return False, "listede yok"
+        if k["plaka"] in self._pasif:
+            return False, "arac pasif"
         bugun = an.date()
         try:
             if k["baslangic"] and bugun < date.fromisoformat(k["baslangic"]):

@@ -157,7 +157,7 @@ def test_gecisler_arama_ve_listede_isareti():
 
 def test_bariyeri_elle_ac():
     taban, p, s, r = kur()
-    kod, c = iste(taban, "/api/bariyer/ac", {})
+    kod, c = iste(taban, "/api/bariyer/ac", {"aciklama": "test"})
     assert kod == 200 and r.kart["roleler"][0] is True
     time.sleep(1.3)
     assert r.kart["roleler"][0] is False, "role kendiliginden kapanmali"
@@ -169,7 +169,7 @@ def test_bariyeri_elle_ac():
 def test_bariyer_kart_yoksa_hata():
     taban, p, s, r = kur()
     p.role = RoleKarti("127.0.0.1", 1, zaman_asimi=0.3)
-    kod, c = iste(taban, "/api/bariyer/ac", {})
+    kod, c = iste(taban, "/api/bariyer/ac", {"aciklama": "test"})
     assert kod == 502 and "hata" in c
     assert iste(taban, "/api/gecisler")[1][0]["bariyer"] == "HATA"
     s.shutdown(); r.shutdown()

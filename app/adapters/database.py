@@ -124,6 +124,61 @@ SEMALAR = [
     );
     CREATE INDEX acmalar_kisi ON acmalar(kisi_id, zaman);
     """,
+    # 8: site yapisi ve gorevli islemleri.
+    #    daireler: blok/kat/durum ve daireye ozel arac hakki (NULL = ayarlardaki varsayilan). Daire adi tekil kalir.
+    #    araclar: marka/model/renk/tip; aktif = 0 kaydi silmeden gecici olarak kapatir (pasif arac kapiyi acmaz).
+    #    daire_kisileri: malik/kiraci/sakin bilgisi; kisi cikinca silinmez, 'bitis' dolar (kim ne zaman oturdu belli).
+    #    ziyaretciler / kargolar: gorevlinin elle tuttugu kayitlar; kaydi kimin actigi 'gorevli' alaninda.
+    """
+    ALTER TABLE daireler ADD COLUMN blok TEXT NOT NULL DEFAULT '';
+    ALTER TABLE daireler ADD COLUMN kat TEXT NOT NULL DEFAULT '';
+    ALTER TABLE daireler ADD COLUMN durum TEXT NOT NULL DEFAULT 'dolu';
+    ALTER TABLE daireler ADD COLUMN arac_hakki INTEGER;
+    ALTER TABLE araclar ADD COLUMN marka TEXT NOT NULL DEFAULT '';
+    ALTER TABLE araclar ADD COLUMN model TEXT NOT NULL DEFAULT '';
+    ALTER TABLE araclar ADD COLUMN renk TEXT NOT NULL DEFAULT '';
+    ALTER TABLE araclar ADD COLUMN tip TEXT NOT NULL DEFAULT '';
+    ALTER TABLE araclar ADD COLUMN aktif INTEGER NOT NULL DEFAULT 1;
+    CREATE TABLE daire_kisileri (
+        id INTEGER PRIMARY KEY,
+        daire_id INTEGER NOT NULL REFERENCES daireler(id),
+        tur TEXT NOT NULL CHECK (tur IN ('malik', 'kiraci', 'sakin')),
+        ad TEXT NOT NULL,
+        telefon TEXT NOT NULL DEFAULT '',
+        eposta TEXT NOT NULL DEFAULT '',
+        baslangic TEXT NOT NULL DEFAULT '',
+        bitis TEXT NOT NULL DEFAULT '',
+        eklenme TEXT NOT NULL
+    );
+    CREATE INDEX daire_kisileri_daire ON daire_kisileri(daire_id);
+    CREATE TABLE ziyaretciler (
+        id INTEGER PRIMARY KEY,
+        ad TEXT NOT NULL,
+        daire_id INTEGER REFERENCES daireler(id) ON DELETE SET NULL,
+        plaka TEXT NOT NULL DEFAULT '',
+        telefon TEXT NOT NULL DEFAULT '',
+        neden TEXT NOT NULL DEFAULT '',
+        giris TEXT NOT NULL,
+        cikis TEXT NOT NULL DEFAULT '',
+        gorevli TEXT NOT NULL
+    );
+    CREATE INDEX ziyaretciler_giris ON ziyaretciler(giris);
+    CREATE TABLE kargolar (
+        id INTEGER PRIMARY KEY,
+        daire_id INTEGER REFERENCES daireler(id) ON DELETE SET NULL,
+        alici TEXT NOT NULL DEFAULT '',
+        firma TEXT NOT NULL DEFAULT '',
+        tur TEXT NOT NULL DEFAULT 'kargo' CHECK (tur IN ('kargo', 'kurye', 'yemek', 'diger')),
+        gelis TEXT NOT NULL,
+        durum TEXT NOT NULL DEFAULT 'bekliyor' CHECK (durum IN ('bekliyor', 'teslim', 'iade')),
+        teslim TEXT NOT NULL DEFAULT '',
+        teslim_alan TEXT NOT NULL DEFAULT '',
+        aciklama TEXT NOT NULL DEFAULT '',
+        gorevli TEXT NOT NULL,
+        teslim_eden TEXT NOT NULL DEFAULT ''
+    );
+    CREATE INDEX kargolar_durum ON kargolar(durum, gelis);
+    """,
 ]
 
 
