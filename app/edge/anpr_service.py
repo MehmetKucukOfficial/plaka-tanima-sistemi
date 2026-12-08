@@ -36,6 +36,7 @@ from app.domain.gate import Bariyer  # noqa: E402
 from app.adapters.allowlist import IzinliListe  # noqa: E402
 from app.domain.plate_rules import bicimle, gecerli, mavi_serit_orani, sinifla, tr_duzelt  # noqa: E402
 from app.adapters.relay import RoleKarti  # noqa: E402
+from app.adapters import settings  # noqa: E402
 from app.edge.live_stream import CanliYayin, YayinUretici  # noqa: E402
 from app.adapters.file_lock import kilitli  # noqa: E402
 from app.adapters.pass_store import SUTUNLAR, GecisDeposu  # noqa: E402
@@ -58,6 +59,7 @@ BARIYER_KANAL = 1
 BARIYER_DARBE_MS = 1000
 IZINLI_DOSYASI = os.path.join(KLASOR, "data", "anpr.db")
 IZINLI_CSV = os.path.join(KLASOR, "izinli_plakalar.csv")  # eski dosya: varsa bir kez veritabanina tasinir
+AYAR_DOSYASI = os.path.join(KLASOR, "data", "ayarlar.json")  # kapi turu, kepenk korumasi, fotosel (panelden)
 
 # Islem kapisi (Asama 1): plaka arama yalnizca hareket/arac varken
 HAREKET_KAPISI = True        # False: eskisi gibi surekli ara
@@ -609,18 +611,22 @@ def son_kayitlari_yukle(takipci: Takipci):
 def bariyer_kur(aktif: bool = True):
     """Izinli listeyi ve role kartini hazirlar; durumu ekrana yazar."""
     liste = IzinliListe(IZINLI_DOSYASI, IZINLI_CSV)
-    role = RoleKarti(ROLE_IP)
+    role = settings.kapi_korumasi(RoleKarti(ROLE_IP), AYAR_DOSYASI)
+    ayar = settings.Ayarlar(AYAR_DOSYASI).hepsi()
+    darbe_ms = ayar["darbe_ms"] or BARIYER_DARBE_MS
     if not aktif:
         print(f"Bariyer: TEST MODU (role tetiklenmez). Izinli plaka: {len(liste)}")
-        return Bariyer(None, liste, BARIYER_KANAL, BARIYER_DARBE_MS, aktif=False)
+        return Bariyer(None, liste, BARIYER_KANAL, darbe_ms, aktif=False)
+    if ayar["kapi_turu"] == "kepenk":
+        print(f"Kapi: KEPENK. Son sinyalden sonra {ayar['kepenk_kilit_sn']} sn yeni sinyal gonderilmez.")
     if role.baglanti_var_mi():
-        print(f"Bariyer: role karti {ROLE_IP} bagli, CH{BARIYER_KANAL} {BARIYER_DARBE_MS} ms. Izinli plaka: {len(liste)}")
+        print(f"Bariyer: role karti {ROLE_IP} bagli, CH{BARIYER_KANAL} {darbe_ms} ms. Izinli plaka: {len(liste)}")
     else:
         print(f"UYARI: role kartina ({ROLE_IP}) ulasilamadi: {role.son_hata}. Plaka okuma devam eder; "
               "bariyer acilamazsa kayda HATA yazilir.")
     if not len(liste):
         print("  Not: izinli liste bos. Plakalari yonetim panelinden ekleyin.")
-    return Bariyer(role, liste, BARIYER_KANAL, BARIYER_DARBE_MS, aktif=True)
+    return Bariyer(role, liste, BARIYER_KANAL, darbe_ms, aktif=True)
 
 
 def canli(alpr: ALPR, pencere: bool = True):

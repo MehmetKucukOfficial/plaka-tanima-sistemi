@@ -6,6 +6,7 @@ Kurallar:
   - Ayni arac (takip izi) icin bariyer en fazla bir kez acilir.
   - aktif=False (test modu): her sey hesaplanir ve kaydedilir ama role tetiklenmez.
   - Role karti cevap vermezse program durmaz; sonuc 'HATA' olarak kaydedilir.
+  - Kepenkte role, kapi korumasiyla (door.py) sarili gelir: kapi aciliyorsa yeni sinyal gitmez.
   - Oylama sonucu listede yoksa izin okumalarina bakilir (listeden_duzelt): kamera bir haneyi
     yanlis okuyup oylamayi kaydirmis olabilir (sahada goruldu, 2026-12-04).
 """
@@ -49,5 +50,7 @@ class Bariyer:
             return "IZINLI_TEST", f"{aciklama} (test modu, role tetiklenmedi)"
         if self.role.darbe(self.kanal, self.darbe_ms):
             self._acilan_izler.add(iz_id)
+            if getattr(self.role, "son_atlanan", False):  # kepenk korumasi: kapi zaten aciliyordu
+                return "ACILDI", f"{aciklama} (kepenk zaten aciliyordu, yeni sinyal gonderilmedi)"
             return "ACILDI", aciklama
         return "HATA", f"role karti cevap vermedi: {getattr(self.role, 'son_hata', '')}"

@@ -41,6 +41,7 @@ from app.adapters import requests_store
 from app.adapters import residents
 from app.adapters import retention
 from app.adapters import tls
+from app.adapters import settings
 from app.adapters import credentials
 from app.adapters.audit import IslemKaydi
 from app.adapters.pass_store import GecisDeposu
@@ -68,6 +69,7 @@ YEREL_ANAHTAR = os.path.join(KLASOR, "data", "yerel_anahtar.txt")
 GOREVLI_SAAT = 24  # gorevli yalnizca bu kadar geriyi gorur
 IZINLI_DOSYASI = os.path.join(KLASOR, "data", "anpr.db")
 IZINLI_CSV = os.path.join(KLASOR, "izinli_plakalar.csv")  # eski dosya: varsa bir kez veritabanina tasinir
+AYAR_DOSYASI = os.path.join(KLASOR, "data", "ayarlar.json")  # kapi turu, kepenk korumasi (bkz. settings.py)
 BAKIM_ARALIGI_SN = 6 * 3600  # arsivleme/saklama bakimi (bkz. retention.py)
 CANLI_URL ="http://127.0.0.1:8081/canli.mjpg"  # anpr_service.py'nin canli yayini
 KAMERA_IP, ROLE_IP, BARIYER_KANAL, BARIYER_DARBE_MS = "192.168.1.211", "192.168.1.200", 1, 1000
@@ -86,11 +88,15 @@ class Panel:
 
     def __init__(self, liste=None, role=None, kayit_klasoru=KAYIT_KLASORU, onizleme=ONIZLEME,
                  canli_url=CANLI_URL, yonetici=None, kimlik_dosyasi=credentials.DOSYA, *,
-                 saha_durumu=None, manuel_kayit=True, sakin_acabilir=True):
+                 saha_durumu=None, manuel_kayit=True, sakin_acabilir=True, ayar_dosyasi=None):
         # 'is None' kontrolu sart: bos bir IzinliListe len()==0 oldugu icin 'or' ile yanlislikla
         # gercek dosyaya dusulur (testler gercek listeyi degistirmisti).
         self.liste = liste if liste is not None else IzinliListe(IZINLI_DOSYASI, IZINLI_CSV)
-        self.role = role if role is not None else RoleKarti(ROLE_IP)
+        # ayar dosyasi verilmezse veritabaninin yaninda durur (testte gecici klasor, sahada data/)
+        ayar_dosyasi = ayar_dosyasi or os.path.join(os.path.dirname(os.path.abspath(self.liste.yol)), "ayarlar.json")
+        self.ayarlar = settings.Ayarlar(ayar_dosyasi)
+        # kepenkte acilirken ikinci sinyal kapiyi durdurmasin (door.py)
+        self.role = settings.kapi_korumasi(role if role is not None else RoleKarti(ROLE_IP), ayar_dosyasi)
         self.kayit_klasoru = kayit_klasoru
         self.csv = os.path.join(kayit_klasoru, "gecisler.csv")
         self.onizleme = onizleme
@@ -191,7 +197,7 @@ class Panel:
             f.write(self.yerel_anahtar)
 
     def bariyeri_ac(self) -> bool:
-        return self.role.darbe(BARIYER_KANAL, BARIYER_DARBE_MS)
+        return self.role.darbe(BARIYER_KANAL, self.ayarlar.al("darbe_ms") or BARIYER_DARBE_MS)
 
     def manuel_gecis_yaz(self, sonuc: str):
         if not self.manuel_kayit:  # iki kez yazilmasin
@@ -246,7 +252,7 @@ GET_YOLLARI = {
     "/api/giris": "_g_giris", "/api/ben": "_g_ben", "/api/hesaplar": "_g_hesaplar", "/api/islemler": "_g_islemler",
     "/api/izinli": "_g_izinli", "/api/gecisler": "_g_gecisler", "/api/sakin": "_g_sakin", "/api/istekler": "_g_istekler",
     "/api/misafirler": "_g_misafirler", "/api/okuma": "_g_okuma", "/api/durum": "_g_durum", "/api/depolama": "_g_depolama",
-    "/api/istatistik": "_g_istatistik",
+    "/api/istatistik": "_g_istatistik", "/api/ayarlar": "_g_ayarlar",
     "/onizleme.jpg": "_g_onizleme", "/kare.jpg": "_g_kare", "/canli.mjpg": "_g_canli",
 }
 # On ekli adresler: ek sonrasi dosya adi isleyiciye verilir
@@ -261,7 +267,7 @@ POST_YOLLARI = {
     "/api/izinli": "_p_izinli", "/api/izinli/sil": "_p_izinli_sil", "/api/sakin/istek": "_p_sakin_istek",
     "/api/sakin/iptal": "_p_sakin_iptal", "/api/istekler/onayla": "_p_istek_onayla", "/api/istekler/reddet": "_p_istek_reddet",
     "/api/okuma/baslat": "_p_okuma_baslat", "/api/okuma/durdur": "_p_okuma_durdur", "/api/okuma/kimlik_sil": "_p_kimlik_sil",
-    "/api/bakim": "_p_bakim", "/api/bariyer/ac": "_p_bariyer_ac",
+    "/api/bakim": "_p_bakim", "/api/bariyer/ac": "_p_bariyer_ac", "/api/ayarlar": "_p_ayarlar",
 }
 
 
@@ -522,6 +528,9 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
         def _g_istatistik(self, q, rol):
             return self._json(stats.ozet(panel.gecis_satirlari(), datetime.now()))
 
+        def _g_ayarlar(self, q, rol):
+            return self._json(panel.ayarlar.hepsi() | {"kepenk_kalan_sn": round(getattr(panel.role, "kalan_kilit", lambda: 0)())})
+
         def _g_depolama(self, q, rol):
             return self._json(panel.depolama())
 
@@ -581,6 +590,8 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
                 ayrinti = " -> ".join(str(veri[a]) for a in ("eski_plaka", "plaka", "hedef", "rol", "daire", "no", "tur", "baslangic", "bitis") if veri.get(a))
                 adsiz = ("/api/giris", "/api/ilk_kurulum", "/api/kayit_ol", "/api/sifre_unuttum", "/api/sifre_yenile", "/api/sifre_kurtar")
                 kim = str(veri.get("kullanici") or "").strip() if yol in adsiz else None
+                if yol == "/api/ayarlar":
+                    ayrinti = ", ".join(f"{k}={v}" for k, v in veri.items())[:200]
                 no = self._kaydet(yol.removeprefix("/api/"), ayrinti, kullanici=kim)
                 self._post(yol, veri)
             except sqlite3.Error as e:
@@ -727,6 +738,9 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
             if panel.kimlik_dosyasi:
                 credentials.sil(panel.kimlik_dosyasi)
 
+        def _p_ayarlar(self, veri, ip):
+            return self._json({"tamam": True, "ayarlar": panel.ayarlar.degistir(veri)})
+
         def _p_bakim(self, veri, ip):
             return self._json(panel.bakim_calistir())
 
@@ -742,6 +756,8 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
             panel.manuel_gecis_yaz("ACILDI" if ok else "HATA")
             if not ok:
                 return self._json({"hata": f"Bariyer açılamadı: {panel.role.son_hata}"}, 502)
+            if getattr(panel.role, "son_atlanan", False):  # kepenk: kapi zaten aciliyordu, durmasin diye sinyal gitmedi
+                return self._json({"tamam": True, "uyari": "Kepenk zaten açılıyor; kapı durmasın diye yeni sinyal gönderilmedi."})
 
     return Isleyici
 

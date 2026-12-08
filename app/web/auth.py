@@ -67,6 +67,8 @@ YETKILER = {
     ("POST", "/api/okuma/kimlik_sil"): {YONETICI},
     ("GET", "/api/depolama"): {YONETICI},
     ("POST", "/api/bakim"): {YONETICI},
+    ("GET", "/api/ayarlar"): {YONETICI},  # kapi turu, kepenk korumasi, fotosel girisi, arac hakki
+    ("POST", "/api/ayarlar"): {YONETICI},
     ("GET", "/arsiv/"): {YONETICI},
     ("GET", "/api/islemler"): {YONETICI},
     ("GET", "/api/hesaplar"): {YONETICI},
