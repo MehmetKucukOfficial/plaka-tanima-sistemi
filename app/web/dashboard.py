@@ -45,6 +45,7 @@ from app.adapters import retention
 from app.adapters import tls
 from app.adapters import settings
 from app.adapters import site_store
+from app.adapters import xlsx_writer
 from app.adapters import credentials
 from app.adapters.audit import IslemKaydi
 from app.adapters.pass_store import GecisDeposu
@@ -628,18 +629,24 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
 
         def _g_rapor(self, q, rol):
             sutunlar, satirlar = panel.rapor(q)
-            if (q.get("bicim") or [""])[0] != "csv":
+            bicim = (q.get("bicim") or [""])[0]
+            if bicim not in ("csv", "xlsx"):
                 return self._json({"sutunlar": sutunlar, "satirlar": satirlar[:2000], "toplam": len(satirlar)})
-            # Excel'in Turkce harfleri dogru acmasi icin BOM'lu UTF-8 ve noktali virgul
-            tampon = io.StringIO()
-            w = csv.writer(tampon, delimiter=";")
-            w.writerow([b for _, b in sutunlar])
-            w.writerows([[str(s.get(a, "")) for a, _ in sutunlar] for s in satirlar])
-            govde = ("\ufeff" + tampon.getvalue()).encode("utf-8")
-            ad = f"rapor_{(q.get('tur') or ['gecis'])[0]}_{datetime.now():%Y%m%d_%H%M}.csv"
+            tur = re.sub(r"[^a-z]", "", (q.get("tur") or ["gecis"])[0]) or "gecis"
+            ad = f"rapor_{tur}_{datetime.now():%Y%m%d_%H%M}.{bicim}"
+            if bicim == "xlsx":
+                govde = xlsx_writer.yaz([b for _, b in sutunlar], [[s.get(a, "") for a, _ in sutunlar] for s in satirlar])
+                icerik = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            else:
+                # Excel'in Turkce harfleri dogru acmasi icin BOM'lu UTF-8 ve noktali virgul
+                tampon = io.StringIO()
+                w = csv.writer(tampon, delimiter=";")
+                w.writerow([b for _, b in sutunlar])
+                w.writerows([[str(s.get(a, "")) for a, _ in sutunlar] for s in satirlar])
+                govde, icerik = ("\ufeff" + tampon.getvalue()).encode("utf-8"), "text/csv; charset=utf-8"
             self._kaydet("rapor_indir", ad, "tamam")
             self.send_response(200)
-            self.send_header("Content-Type", "text/csv; charset=utf-8")
+            self.send_header("Content-Type", icerik)
             self.send_header("Content-Disposition", f'attachment; filename="{ad}"')
             self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Length", str(len(govde)))

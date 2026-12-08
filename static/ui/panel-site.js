@@ -91,10 +91,10 @@ document.querySelectorAll("[data-aralik]").forEach((d) => d.addEventListener("cl
   f.bas.value = gunMetni(bas); f.bit.value = gunMetni(bugun);
   raporGoster();
 }));
-function raporAdresi(csv) {
+function raporAdresi(bicim) {
   const v = Object.fromEntries(new FormData($("#rapor-form")));
   const p = new URLSearchParams(Object.entries(v).filter(([, d]) => d));
-  if (csv) p.set("bicim", "csv");
+  if (bicim) p.set("bicim", bicim);
   return "/api/rapor?" + p;
 }
 const RAPOR_DEGER = {
@@ -121,7 +121,7 @@ async function raporGoster() {
   }))));
 }
 $("#rapor-form").addEventListener("submit", (ev) => { ev.preventDefault(); raporGoster(); });
-$("#rapor-indir").addEventListener("click", () => { location.href = raporAdresi(true); });
+$("#rapor-indir").addEventListener("click", () => { location.href = raporAdresi("xlsx"); });
 $("#rapor-yazdir").addEventListener("click", async () => { await raporGoster(); window.print(); });
 
 // --- Kapi ve arac kurallari ---

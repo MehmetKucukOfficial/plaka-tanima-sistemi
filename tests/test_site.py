@@ -143,6 +143,19 @@ def test_rapor_suzme_ve_csv():
         govde = c.read().decode("utf-8")
         assert c.headers.get_content_type() == "text/csv" and "attachment" in c.headers["Content-Disposition"]
     assert govde.startswith("﻿Tarih;Saat;Plaka") and "34 GG 2259" in govde
+    # gercek Excel dosyasi: zip icinde sayfa xml'i, Turkce baslik ve plaka metin olarak
+    istek = urllib.request.Request(taban + "/api/rapor?tur=gecis&bicim=xlsx", headers={"Cookie": "oturum=" + OTURUM[taban]})
+    with urllib.request.urlopen(istek, timeout=5) as c:
+        veri = c.read()
+        assert c.headers.get_content_type().endswith("spreadsheetml.sheet") and ".xlsx" in c.headers["Content-Disposition"]
+    import io, zipfile
+    from xml.etree import ElementTree
+    with zipfile.ZipFile(io.BytesIO(veri)) as z:
+        sayfa = z.read("xl/worksheets/sheet1.xml").decode("utf-8")
+        ElementTree.fromstring(sayfa)  # bozuk xml olursa hata verir
+        ElementTree.fromstring(z.read("xl/workbook.xml"))
+    assert "Okuma güveni" in sayfa or "Plaka" in sayfa
+    assert "34 GG 2259" in sayfa
     for tur in ("ziyaretci", "kargo", "islem", "elle", "cikis", "giris"):
         assert iste(taban, f"/api/rapor?tur={tur}")[0] == 200, tur
     g = gorevli(p)
