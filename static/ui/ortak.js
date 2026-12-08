@@ -43,10 +43,11 @@ const tarihGoster = (t) => t ? t.split("-").reverse().join(".") : "";
 const plakaRozet = (metin, yok = "Elle") => el("span", { class: "plaka" + (!metin || metin === "-" ? " yok" : "") },
   el("span", {}, metin && metin !== "-" ? metin : yok));
 function kararRozeti(g) {
-  const b = g.bariyer || "";
+  const b = g.bariyer || "", olay = g.olay || "";
+  if (olay.startsWith("cikis")) return el("span", { class: "karar diger" }, ikon("cikis"), olay.includes("elle") ? "Çıkış (elle)" : "Çıkış");
   const tur = b === "ACILDI" || b === "IZINLI_TEST" ? "acildi" : b === "IZINSIZ" || b === "HATA" ? "izinsiz" : "diger";
   return el("span", { class: "karar " + tur }, ikon(tur === "acildi" ? "tamam" : tur === "izinsiz" ? "carpi" : "el"),
-    BARIYER_YAZI[b] || (g.olay?.startsWith("manuel") ? "Elle" : "—"));
+    (BARIYER_YAZI[b] && olay.includes("elle") ? BARIYER_YAZI[b] + " (elle)" : BARIYER_YAZI[b]) || (olay.startsWith("manuel") || olay.includes("elle") ? "Elle" : "—"));
 }
 // Durum isigi: renk ve yazi birlikte (yalniz renge guvenilmez)
 function pil(id, iyi, ad) {

@@ -8,10 +8,10 @@
 document.documentElement.dataset.bsTheme = localStorage.getItem("tema") ||
   (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");</script>
 <link rel="stylesheet" href="/ui/bootstrap.min.css">
-<link rel="stylesheet" href="/ui/panel.css?v=5">
+<link rel="stylesheet" href="/ui/panel.css?v=7">
 </head>
 <body class="tek">
-<!-- Gorevli ekrani: kamera, buyuk "Bariyeri ac", bugunku misafirler ve son gecisler -->
+<!-- Gorevli ekrani: kamera, buyuk "Kapiyi ac", bugunku misafirler, son gecisler; altta elle gecis, ziyaretci, kargo, arac -->
 <div class="icerik">
   <header class="ust">
     <span class="logo"><svg class="ikon"><use href="/ui/ikonlar.svg#i-bariyer"/></svg></span>
@@ -41,13 +41,14 @@ document.documentElement.dataset.bsTheme = localStorage.getItem("tema") ||
               <div class="ust-sol"><span class="canli" id="canli-etiket" hidden>CANLI</span></div>
               <div class="not" id="kamera-not"></div>
             </div>
-            <button type="button" class="btn btn-primary btn-lg w-100 mt-3 btn-buyuk" id="ac"><svg class="ikon"><use href="/ui/ikonlar.svg#i-bariyer"/></svg> Bariyeri aç</button>
+            <button type="button" class="btn btn-primary btn-lg w-100 mt-3 btn-buyuk" id="ac"><svg class="ikon"><use href="/ui/ikonlar.svg#i-bariyer"/></svg> Kapıyı aç</button>
           </div>
         </div>
         <div class="row g-3">
-          <div class="col-4"><div class="kart mini-ozet"><b id="o-toplam">–</b><span>bugün geçiş</span></div></div>
-          <div class="col-4"><div class="kart mini-ozet"><b id="o-acilan">–</b><span>açıldı</span></div></div>
-          <div class="col-4"><div class="kart mini-ozet"><b id="o-izinsiz">–</b><span>izinsiz</span></div></div>
+          <div class="col-3"><div class="kart mini-ozet"><b id="o-toplam">–</b><span>bugün geçiş</span></div></div>
+          <div class="col-3"><div class="kart mini-ozet"><b id="o-acilan">–</b><span>açıldı</span></div></div>
+          <div class="col-3"><div class="kart mini-ozet"><b id="o-izinsiz">–</b><span>izinsiz</span></div></div>
+          <div class="col-3"><div class="kart mini-ozet"><b id="o-cikis">–</b><span>çıkış</span></div></div>
         </div>
       </div>
       <div class="col-lg-5">
@@ -61,6 +62,7 @@ document.documentElement.dataset.bsTheme = localStorage.getItem("tema") ||
         </div>
       </div>
     </div>
+    <div class="mt-3" id="islemler"></div>
   </main>
 </div>
 
@@ -69,9 +71,10 @@ document.documentElement.dataset.bsTheme = localStorage.getItem("tema") ||
   <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Kapat"></button></div></div></div>
 
 <script src="/ui/bootstrap.bundle.min.js"></script>
-<script src="/ui/ortak.js?v=5"></script>
+<script src="/ui/ortak.js?v=6"></script>
 <script src="/hesabim.js"></script>
 <script src="/canli.js"></script>
+<script src="/ui/islemler.js?v=1"></script>
 <script>
 // Kamera: okuma calisirken canli akis (canli.js); degilse goruntu yok notu
 const canli = canliIzleyici($("#kamera"), (iyi) => {
@@ -103,7 +106,7 @@ async function gecisler() {
   $("#gecisler").replaceChildren(...(l.length ? l.map((g) => el("li", {},
     el("span", { class: "zaman" }, (g.tarih === bugun() ? "" : "dün ") + (g.saat || "").slice(0, 5)),
     g.dosya ? el("img", { class: "foto", src: "/kayit/" + encodeURIComponent(g.dosya), loading: "lazy", alt: "" }) : el("span", { class: "foto" }),
-    el("div", { class: "bilgi" }, plakaRozet(g.plaka, "Elle açma")),
+    el("div", { class: "bilgi" }, plakaRozet(g.plaka, (g.olay || "").startsWith("cikis") ? "Çıkış" : "Elle açma")),
     kararRozeti(g))) : [bos("Son 24 saatte geçiş yok.")]));
 }
 async function misafirler() {
@@ -113,15 +116,14 @@ async function misafirler() {
     el("div", { class: "bilgi small" }, el("div", {}, m.ad || "-"), el("div", { class: "text-secondary" }, `Daire ${m.daire || "-"} · son gün ${tarihGoster(m.bitis) || "-"}`)))) : [bos("Bugün misafir yok.")]));
 }
 async function ozet() {
-  try { const b = (await api("/api/istatistik")).bugun; $("#o-toplam").textContent = b.toplam; $("#o-acilan").textContent = b.acilan; $("#o-izinsiz").textContent = b.izinsiz; } catch {}
+  try { const b = (await api("/api/istatistik")).bugun; $("#o-toplam").textContent = b.toplam; $("#o-acilan").textContent = b.acilan; $("#o-izinsiz").textContent = b.izinsiz; $("#o-cikis").textContent = b.cikis ?? 0; } catch {}
 }
 $("#ac").addEventListener("click", async () => {
-  if (!confirm("Bariyer şimdi açılsın mı?")) return;
   $("#ac").disabled = true;
-  try { await api("/api/bariyer/ac", {}); bildir("Bariyer açıldı"); gecisler().catch(() => {}); ozet(); }
-  catch (e) { bildir(e.message, true); }
+  await kapiyiAc(() => { gecisler().catch(() => {}); ozet(); });
   setTimeout(() => ($("#ac").disabled = false), 1500);
 });
+islemleriKur($("#islemler"), { aracEkle: true, sonra: () => { gecisler().catch(() => {}); ozet(); } });
 api("/api/ben").then((b) => { $("#ben").textContent = b.ad || b.kullanici; }).catch(() => {});
 durum(); ozet(); misafirler().catch(() => {}); gecisler().catch((e) => bildir(e.message, true));
 setInterval(durum, 5000); setInterval(() => { gecisler().catch(() => {}); ozet(); }, 5000);

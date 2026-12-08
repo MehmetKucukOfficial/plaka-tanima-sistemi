@@ -99,11 +99,11 @@ body { background: var(--zemin); font-family: "Segoe UI", system-ui, -apple-syst
 .cizelge { list-style: none; margin: 0; padding: 0; }
 .cizelge li { display: flex; gap: .9rem; align-items: center; padding: .7rem 0; border-top: 1px solid var(--bs-border-color-translucent); }
 .cizelge li:first-child { border-top: 0; }
-.cizelge .foto { width: 96px; height: 40px; border-radius: 6px; object-fit: contain; background: var(--bs-tertiary-bg); flex: none; }
+.cizelge .foto { width: 96px; height: 40px; border-radius: 6px; object-fit: contain; background: var(--bs-tertiary-bg); flex: 0 1 96px; min-width: 0; }
 .cizelge .zaman { font-variant-numeric: tabular-nums; color: var(--bs-secondary-color); font-size: .85rem; width: 4.2rem; flex: none; }
-.cizelge .bilgi { flex: 1; min-width: 0; }
+.cizelge .bilgi { flex: 1 0 auto; min-width: 0; }
 .cizelge .kalite { font-size: .78rem; color: var(--bs-secondary-color); }
-.karar { display: inline-flex; align-items: center; gap: .3rem; font-size: .78rem; font-weight: 600; padding: .25rem .55rem; border-radius: 999px; }
+.karar { display: inline-flex; align-items: center; gap: .3rem; font-size: .78rem; font-weight: 600; padding: .25rem .55rem; border-radius: 999px; flex-shrink: 0; white-space: nowrap; }
 .karar.acildi { background: rgba(22, 163, 74, .12); color: #15803d; }
 .karar.izinsiz { background: rgba(220, 38, 38, .10); color: #b91c1c; }
 .karar.diger { background: rgba(100, 116, 139, .12); color: #475569; }
@@ -233,4 +233,13 @@ details.istek > summary::-webkit-details-marker { display: none; }
   .arama { flex-basis: 100%; margin-left: 0 !important; }
   .arama input { min-width: 0; width: 100%; }
   .kucuk-resim { width: 96px; height: 40px; }
+}
+
+/* Yazdirma (rapor -> PDF): menu, ust bant, formlar ve dugmeler kagida cikmaz */
+@media print {
+  .yan, .ust, form, .btn, .toast-container { display: none !important; }
+  .icerik { margin-left: 0; }
+  .kart { border: 0; box-shadow: none; }
+  section:not(#s-raporlar) { display: none !important; }
+  #s-raporlar > .kart:first-child { display: none !important; }
 }

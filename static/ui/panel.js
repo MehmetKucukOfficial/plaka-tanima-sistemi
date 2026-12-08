@@ -1,8 +1,10 @@
 // Yonetim paneli: sekmeler, durum, canli kamera, ozet ve grafikler, izinli plakalar, site/hesaplar, kayitlar, ayarlar.
+// Malik/kiraci, raporlar ve kapi ayarlari panel-site.js'te; ziyaretci/kargo islemler.js'te.
 // Ortak yardimcilar (api, el, ikon, bildir, plakaRozet, kararRozeti, pil) ortak.js'te.
 
 // --- Sekmeler ---
-const SEKMELER = { ana: "Ana sayfa", araclar: "Araçlar", site: "Site", kayitlar: "Kayıtlar", ayarlar: "Ayarlar" };
+const SEKMELER = { ana: "Ana sayfa", araclar: "Araçlar", site: "Daire ve sakinler", islemler: "Ziyaretçi ve kargo",
+                   kayitlar: "Kayıtlar", raporlar: "Raporlar", ayarlar: "Ayarlar" };
 let sekme = "ana";
 function sekmeGoster() {
   const istenen = location.hash.slice(1);
@@ -149,7 +151,7 @@ let sonIstatistik = null;
 async function istatistikYenile() {
   try { sonIstatistik = await api("/api/istatistik"); } catch { if (!sonIstatistik) return; }
   const o = sonIstatistik, b = o.bugun;
-  $("#o-toplam").textContent = b.toplam; $("#o-tekil").textContent = `${b.tekil_plaka} farklı araç`;
+  $("#o-toplam").textContent = b.toplam; $("#o-tekil").textContent = `${b.tekil_plaka} farklı araç · ${b.cikis ?? 0} çıkış`;
   $("#o-acilan").textContent = b.acilan; $("#o-oran").textContent = b.toplam ? `geçişlerin %${Math.round(b.acilan / b.toplam * 100)}'i` : " ";
   $("#o-izinsiz").textContent = b.izinsiz; $("#o-elle").textContent = b.elle;
   $("#o-kalite").textContent = o.kalite.ortalama_guven != null ? `okuma güveni %${Math.round(o.kalite.ortalama_guven * 100)}` : " ";
@@ -160,7 +162,8 @@ document.addEventListener("temadegisti", istatistikYenile);
 
 // --- Gecisler: ana sayfa zaman cizelgesi + Kayitlar tablosu ---
 const yuzde = (v) => `%${Math.round(parseFloat(v || 0) * 100)}`;
-const kaliteYazi = (g) => g.okuma_sayisi ? `${g.okuma_sayisi} okuma · uyum ${yuzde(g.uyum_orani)} · güven ${yuzde(g.ortalama_guven)}` : "elle açma";
+const kaliteYazi = (g) => g.okuma_sayisi ? `${g.okuma_sayisi} okuma · uyum ${yuzde(g.uyum_orani)} · güven ${yuzde(g.ortalama_guven)}`
+  : (g.olay || "").startsWith("cikis (fotosel)") ? "fotosel" : (g.olay || "").includes("elle") ? "görevli yazdı" : "elle açma";
 const fotoAdresi = (g) => "/kayit/" + encodeURIComponent(g.dosya);
 function listeyeEkle(plaka) {
   formTemizle(); sekmeAc("araclar");
@@ -205,19 +208,28 @@ function izinliCiz() {
   const ara = $("#izinli-ara").value.trim().toLocaleUpperCase("tr").replace(/\s/g, "");
   const liste = izinliListe.filter((k) => !ara || `${k.plaka}${k.ad}${k.daire}${k.not}`.toLocaleUpperCase("tr").replace(/\s/g, "").includes(ara));
   const tb = $("#izinli-tablo");
-  if (!liste.length) { tb.replaceChildren(el("tr", {}, el("td", { colspan: 6, class: "bos-liste" }, izinliListe.length ? "Eşleşen plaka yok." : "Henüz izinli plaka yok. Yukarıdan ekleyin."))); return; }
+  if (!liste.length) { tb.replaceChildren(el("tr", {}, el("td", { colspan: 7, class: "bos-liste" }, izinliListe.length ? "Eşleşen plaka yok." : "Henüz izinli plaka yok. Yukarıdan ekleyin."))); return; }
   tb.replaceChildren(...liste.map((k) => {
     let gecerlilik = "Süresiz";
     if (k.baslangic || k.bitis) gecerlilik = `${tarihGoster(k.baslangic) || "…"} – ${tarihGoster(k.bitis) || "…"}`;
     const durum = k.gecerli_mi ? el("span", { class: "text-secondary" }, gecerlilik)
                                : el("span", { class: "badge text-bg-danger", title: k.aciklama }, gecerlilik + " · geçersiz");
-    return el("tr", { "data-plaka": k.plaka },
-      el("td", {}, plakaRozet(k.gorunen)), el("td", {}, k.ad || "-"), el("td", {}, k.daire || "-"), el("td", {}, durum),
+    const arac = [k.marka, k.model, k.renk].filter(Boolean).join(" ");
+    return el("tr", { "data-plaka": k.plaka, class: k.aktif === false ? "opacity-50" : null },
+      el("td", {}, plakaRozet(k.gorunen), k.aktif === false ? el("span", { class: "badge text-bg-secondary ms-2" }, "pasif") : null),
+      el("td", {}, k.ad || "-"), el("td", {}, k.daire || "-"), el("td", { class: "small" }, arac || "-"), el("td", {}, durum),
       el("td", { class: "text-secondary small" }, k.not || ""),
       el("td", { class: "text-end text-nowrap" },
+        el("button", { type: "button", class: "btn btn-sm me-1 " + (k.aktif === false ? "btn-outline-success" : "btn-outline-warning"), onclick: () => aracDurumDegistir(k) },
+          k.aktif === false ? "Aç" : "Pasif"),
         el("button", { type: "button", class: "btn btn-sm btn-outline-secondary me-1", onclick: () => duzenle(k), "aria-label": "Düzenle" }, ikon("kalem"), " Düzenle"),
         el("button", { type: "button", class: "btn btn-sm btn-outline-danger", onclick: () => sil(k), "aria-label": "Sil" }, ikon("cop"))));
   }));
+}
+async function aracDurumDegistir(k) {
+  if (k.aktif !== false && !confirm(`${k.gorunen} pasife alınsın mı? Kayıt silinmez ama kapı bu araca açılmaz.`)) return;
+  try { await api("/api/arac/durum", { plaka: k.plaka, aktif: k.aktif === false }); bildir("Kaydedildi"); izinliYenile(); }
+  catch (e) { bildir(e.message, true); }
 }
 function formTemizle() {
   const f = $("#izinli-form"); f.reset(); f.eski_plaka.value = "";
@@ -229,6 +241,7 @@ function duzenle(k) {
   const f = $("#izinli-form");
   f.plaka.value = k.gorunen; f.ad.value = k.ad || ""; f.baslangic.value = k.baslangic || ""; f.bitis.value = k.bitis || "";
   f.not.value = k.not || ""; f.daire.value = k.daire; f.eski_plaka.value = k.plaka;
+  f.marka.value = k.marka || ""; f.model.value = k.model || ""; f.renk.value = k.renk || ""; f.tip.value = k.tip || "";
   $("#kaydet").textContent = "Kaydet"; $("#vazgec").hidden = false; $("#form-baslik").textContent = `Düzenle: ${k.gorunen}`;
   document.querySelectorAll("tr.duzenleniyor").forEach((t) => t.classList.remove("duzenleniyor"));
   document.querySelector(`tr[data-plaka="${CSS.escape(k.plaka)}"]`)?.classList.add("duzenleniyor");
@@ -334,12 +347,23 @@ function daireSecimi(k, daireler) {
   s.value = k.daire;
   return el("td", {}, s);
 }
-function daireGoster(h) {
+let siteDaireleri = [];
+async function daireGoster(h) {
+  try { siteDaireleri = await api("/api/site/daireler"); } catch { /* eski bilgiyle devam */ }
+  const bilgi = Object.fromEntries(siteDaireleri.map((d) => [d.ad, d]));
   $("#daire-sayi").textContent = `(${h.daireler.length})`;
-  $("#daire-tablo").replaceChildren(...h.daireler.map((d) => el("tr", {}, el("td", { class: "fw-semibold" }, d.ad),
-    el("td", { class: "small" }, h.kisiler.filter((k) => k.daire === d.ad).map((k) => k.ad || k.kullanici).join(", ") || "-"),
-    el("td", { class: "text-end" }, el("button", { type: "button", class: "btn btn-sm btn-outline-danger", "aria-label": "Sil", onclick: () => daireSil(d.ad) }, ikon("cop"))))));
-  if (!h.daireler.length) $("#daire-tablo").append(el("tr", {}, el("td", { colspan: 3, class: "bos-liste" }, "Henüz daire yok. Yukarıdan ekleyin.")));
+  $("#daire-tablo").replaceChildren(...h.daireler.map((d) => {
+    const s = bilgi[d.ad] || {};
+    return el("tr", {}, el("td", { class: "fw-semibold" }, d.ad, s.durum === "bos" ? el("span", { class: "badge text-bg-light border ms-2" }, "boş") : null),
+      el("td", { class: "small" }, [s.blok && `${s.blok} blok`, s.kat && `${s.kat}. kat`].filter(Boolean).join(" · ") || "-"),
+      el("td", { class: "small" }, `${s.arac ?? 0} / ${s.arac_hakki || "vars."}`),
+      el("td", { class: "small" }, h.kisiler.filter((k) => k.daire === d.ad).map((k) => k.ad || k.kullanici).join(", ") || "-"),
+      el("td", { class: "text-end text-nowrap" },
+        el("button", { type: "button", class: "btn btn-sm btn-outline-secondary me-1", "aria-label": "Düzenle", onclick: () => daireDuzenle(d.ad, s) }, ikon("kalem")),
+        el("button", { type: "button", class: "btn btn-sm btn-outline-danger", "aria-label": "Sil", onclick: () => daireSil(d.ad) }, ikon("cop"))));
+  }));
+  if (!h.daireler.length) $("#daire-tablo").append(el("tr", {}, el("td", { colspan: 5, class: "bos-liste" }, "Henüz daire yok. Yukarıdan ekleyin.")));
+  document.dispatchEvent(new CustomEvent("dairelerdegisti", { detail: h.daireler.map((d) => d.ad) }));
 }
 function daireSil(ad) { if (confirm(`${ad} dairesi silinsin mi?`)) hesapIslem("/api/daireler/sil", { hedef: ad }, "Daire silindi"); }
 $("#daire-form").addEventListener("submit", async (ev) => {
@@ -389,6 +413,10 @@ const ISLEM_YAZI = { giris: "Giriş", cikis: "Çıkış", sifre: "Şifresini de�
   "hesaplar/eposta": "E-posta değiştirdi", sifre_unuttum: "Şifre kodu istedi", sifre_yenile: "Kodla şifre yeniledi",
   sifre_kurtar: "Kurtarma koduyla şifre yeniledi", kurtarma: "Kurtarma kodu oluşturdu", daireler: "Daire ekledi",
   "daireler/sil": "Daire sildi", "hesaplar/daire": "Kişinin dairesini değiştirdi",
+  ayarlar: "Ayarları değiştirdi", "site/daire": "Daire bilgisini değiştirdi", "site/kisi": "Malik/kiracı kaydetti",
+  "site/kisi/cikar": "Kişiyi daireden çıkardı", "arac/durum": "Aracı pasife aldı/açtı", elle_gecis: "Elle giriş/çıkış yazdı",
+  ziyaretci: "Ziyaretçi girişi", "ziyaretci/cikis": "Ziyaretçi çıkışı", kargo: "Kargo kaydı", "kargo/teslim": "Kargo teslim/iade",
+  rapor_indir: "Rapor indirdi",
   "sakin/istek": "Sakin istek gönderdi", "sakin/iptal": "Sakin isteğini iptal etti", "istekler/onayla": "İsteği onayladı", "istekler/reddet": "İsteği reddetti" };
 const SONUC_YAZI = { tamam: "Tamam", basladi: "Yarım kaldı", "hata 403": "İzin verilmedi", "hata 401": "Yanlış giriş", "hata 429": "Çok deneme" };
 async function islemYenile() {
@@ -483,11 +511,9 @@ $("#bakim-calistir").addEventListener("click", async (ev) => {
 
 // --- Bariyer ---
 $("#bariyer-ac").addEventListener("click", async (ev) => {
-  if (!confirm("Bariyer şimdi açılsın mı?")) return;
   const d = ev.currentTarget; d.disabled = true;
-  try { await api("/api/bariyer/ac", {}); bildir("Bariyer açıldı"); gecisYenile(); istatistikYenile(); }
-  catch (e) { bildir(e.message, true); }
-  finally { setTimeout(() => (d.disabled = false), 1500); }
+  await kapiyiAc(() => { gecisYenile(); istatistikYenile(); });
+  setTimeout(() => (d.disabled = false), 1500);
 });
 
 // --- Baslat ---

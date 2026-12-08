@@ -8,7 +8,7 @@
 document.documentElement.dataset.bsTheme = localStorage.getItem("tema") ||
   (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");</script>
 <link rel="stylesheet" href="/ui/bootstrap.min.css">
-<link rel="stylesheet" href="/ui/panel.css?v=5">
+<link rel="stylesheet" href="/ui/panel.css?v=7">
 </head>
 <body>
 <aside class="yan">
@@ -18,8 +18,11 @@ document.documentElement.dataset.bsTheme = localStorage.getItem("tema") ||
     <a href="#ana"><svg class="ikon"><use href="/ui/ikonlar.svg#i-ana"/></svg><span>Ana sayfa</span>
       <span id="ana-sayac" class="badge rounded-pill text-bg-danger" hidden></span></a>
     <a href="#araclar"><svg class="ikon"><use href="/ui/ikonlar.svg#i-arac"/></svg><span>Araçlar</span></a>
-    <a href="#site"><svg class="ikon"><use href="/ui/ikonlar.svg#i-bina"/></svg><span>Site</span></a>
+    <a href="#site"><svg class="ikon"><use href="/ui/ikonlar.svg#i-bina"/></svg><span>Daire ve sakinler</span></a>
+    <a href="#islemler"><svg class="ikon"><use href="/ui/ikonlar.svg#i-misafir"/></svg><span>Ziyaretçi ve kargo</span>
+      <span id="islem-sayac" class="badge rounded-pill text-bg-warning" hidden></span></a>
     <a href="#kayitlar"><svg class="ikon"><use href="/ui/ikonlar.svg#i-liste"/></svg><span>Kayıtlar</span></a>
+    <a href="#raporlar"><svg class="ikon"><use href="/ui/ikonlar.svg#i-indir"/></svg><span>Raporlar</span></a>
     <a href="#ayarlar"><svg class="ikon"><use href="/ui/ikonlar.svg#i-ayar"/></svg><span>Ayarlar</span></a>
   </nav>
   <div class="alt">Yerel sunucu · veriler bu bilgisayarda</div>
@@ -52,9 +55,9 @@ document.documentElement.dataset.bsTheme = localStorage.getItem("tema") ||
       <a class="alert alert-warning d-flex align-items-center gap-2 text-decoration-none" id="okuma-uyari" href="#ayarlar" hidden></a>
       <div class="row g-3 mb-3">
         <div class="col-6 col-xl-3"><div class="kart ozet"><span class="simge mavi"><svg class="ikon"><use href="/ui/ikonlar.svg#i-arac"/></svg></span>
-          <div><div class="etiket">Bugün geçiş</div><div class="deger" id="o-toplam">–</div><div class="ek" id="o-tekil">&nbsp;</div></div></div></div>
+          <div><div class="etiket">Bugün giriş</div><div class="deger" id="o-toplam">–</div><div class="ek" id="o-tekil">&nbsp;</div></div></div></div>
         <div class="col-6 col-xl-3"><div class="kart ozet"><span class="simge yesil"><svg class="ikon"><use href="/ui/ikonlar.svg#i-tamam"/></svg></span>
-          <div><div class="etiket">Bariyer açıldı</div><div class="deger" id="o-acilan">–</div><div class="ek" id="o-oran">&nbsp;</div></div></div></div>
+          <div><div class="etiket">Kapı açıldı</div><div class="deger" id="o-acilan">–</div><div class="ek" id="o-oran">&nbsp;</div></div></div></div>
         <div class="col-6 col-xl-3"><div class="kart ozet"><span class="simge kirmizi"><svg class="ikon"><use href="/ui/ikonlar.svg#i-carpi"/></svg></span>
           <div><div class="etiket">İzinsiz araç</div><div class="deger" id="o-izinsiz">–</div><div class="ek">listede olmayan plaka</div></div></div></div>
         <div class="col-6 col-xl-3"><div class="kart ozet"><span class="simge mor"><svg class="ikon"><use href="/ui/ikonlar.svg#i-el"/></svg></span>
@@ -63,7 +66,7 @@ document.documentElement.dataset.bsTheme = localStorage.getItem("tema") ||
       <div class="row g-3 mb-3">
         <div class="col-lg-7"><div class="kart h-100">
           <div class="kart-baslik"><svg class="ikon"><use href="/ui/ikonlar.svg#i-kamera"/></svg><h2>Kapı kamerası</h2>
-            <button class="btn btn-primary btn-bariyer sag" id="bariyer-ac" type="button"><svg class="ikon"><use href="/ui/ikonlar.svg#i-bariyer"/></svg> Bariyeri aç</button></div>
+            <button class="btn btn-primary btn-bariyer sag" id="bariyer-ac" type="button"><svg class="ikon"><use href="/ui/ikonlar.svg#i-bariyer"/></svg> Kapıyı aç</button></div>
           <div class="kart-govde">
             <div class="kamera">
               <img id="onizleme" alt="Kapı kamerası" hidden>
@@ -112,7 +115,13 @@ document.documentElement.dataset.bsTheme = localStorage.getItem("tema") ||
             <div class="col-md-4 col-lg-2"><label class="form-label">Daire</label><select class="form-select" name="daire"><option value="">-</option></select></div>
             <div class="col-6 col-lg-2"><label class="form-label">Başlangıç</label><input class="form-control" type="date" name="baslangic"></div>
             <div class="col-6 col-lg-2"><label class="form-label">Bitiş</label><input class="form-control" type="date" name="bitis"></div>
-            <div class="col-md-8"><input class="form-control" name="not" placeholder="Not (isteğe bağlı)"><input type="hidden" name="eski_plaka"></div>
+            <div class="col-6 col-md-3 col-lg-2"><label class="form-label">Marka</label><input class="form-control" name="marka" maxlength="30" placeholder="Fiat"></div>
+            <div class="col-6 col-md-3 col-lg-2"><label class="form-label">Model</label><input class="form-control" name="model" maxlength="30" placeholder="Egea"></div>
+            <div class="col-6 col-md-3 col-lg-2"><label class="form-label">Renk</label><input class="form-control" name="renk" maxlength="20" placeholder="Beyaz"></div>
+            <div class="col-6 col-md-3 col-lg-2"><label class="form-label">Tip</label><select class="form-select" name="tip">
+              <option value="">-</option><option value="otomobil">Otomobil</option><option value="suv">SUV</option><option value="ticari">Ticari</option>
+              <option value="motosiklet">Motosiklet</option><option value="diger">Diğer</option></select></div>
+            <div class="col-md-8 col-lg-4"><label class="form-label">Not</label><input class="form-control" name="not" placeholder="İsteğe bağlı (misafir için: misafir)"><input type="hidden" name="eski_plaka"></div>
             <div class="col-md-4 d-flex gap-2 justify-content-end">
               <button class="btn btn-outline-secondary" type="button" id="vazgec" hidden>Vazgeç</button>
               <button class="btn btn-primary px-4" type="submit" id="kaydet">Ekle</button></div>
@@ -124,7 +133,7 @@ document.documentElement.dataset.bsTheme = localStorage.getItem("tema") ||
         <div class="kart-baslik"><svg class="ikon"><use href="/ui/ikonlar.svg#i-arac"/></svg><h2>İzinli plakalar <span class="text-secondary fw-normal" id="izinli-sayi"></span></h2>
           <div class="sag arama"><svg class="ikon"><use href="/ui/ikonlar.svg#i-ara"/></svg><input class="form-control form-control-sm" id="izinli-ara" placeholder="Plaka, ad ya da daire…"></div></div>
         <div class="kart-govde"><div class="table-responsive"><table class="table align-middle tablo-kart mb-0">
-          <thead><tr><th>Plaka</th><th>Ad</th><th>Daire</th><th>Geçerlilik</th><th>Not</th><th></th></tr></thead>
+          <thead><tr><th>Plaka</th><th>Ad</th><th>Daire</th><th>Araç</th><th>Geçerlilik</th><th>Not</th><th></th></tr></thead>
           <tbody id="izinli-tablo"></tbody></table></div></div>
       </div>
     </section>
@@ -138,8 +147,9 @@ document.documentElement.dataset.bsTheme = localStorage.getItem("tema") ||
             <form class="input-group mb-3" id="daire-form" autocomplete="off">
               <input class="form-control" name="hedef" maxlength="40" placeholder="Daire adı (örnek: B-12)" aria-label="Daire adı" required>
               <button class="btn btn-primary">Ekle</button></form>
-            <div class="liste-kutu"><table class="table align-middle tablo-kart mb-0"><thead><tr><th>Daire</th><th>Kişiler</th><th></th></tr></thead>
+            <div class="liste-kutu"><table class="table align-middle tablo-kart mb-0"><thead><tr><th>Daire</th><th>Blok / kat</th><th>Araç</th><th>Hesaplar</th><th></th></tr></thead>
               <tbody id="daire-tablo"></tbody></table></div>
+            <div class="form-text">Araç: aktif araç / araç hakkı. Hak boşsa Ayarlar'daki varsayılan geçerlidir.</div>
           </div>
         </div></div>
         <div class="col-xxl-8"><div class="kart">
@@ -159,6 +169,69 @@ document.documentElement.dataset.bsTheme = localStorage.getItem("tema") ||
               <tbody id="hesap-tablo"></tbody></table></div>
           </div>
         </div></div>
+        <div class="col-12"><div class="kart">
+          <div class="kart-baslik"><svg class="ikon"><use href="/ui/ikonlar.svg#i-kullanici"/></svg><h2>Malik ve kiracılar <span class="text-secondary fw-normal" id="kisi-sayi"></span></h2>
+            <div class="form-check form-switch sag"><input class="form-check-input" type="checkbox" id="kisi-eskiler"><label class="form-check-label small" for="kisi-eskiler">Ayrılanları da göster</label></div></div>
+          <div class="kart-govde">
+            <form class="row g-2 mb-3" id="kisi-form" autocomplete="off">
+              <div class="col-md-2"><label class="form-label small">Daire</label><select class="form-select" name="daire" required><option value="">-</option></select></div>
+              <div class="col-md-2"><label class="form-label small">Tür</label><select class="form-select" name="tur"><option value="malik">Malik</option><option value="kiraci">Kiracı</option><option value="sakin">Sakin</option></select></div>
+              <div class="col-md-3"><label class="form-label small">Ad soyad</label><input class="form-control" name="ad" maxlength="80" required></div>
+              <div class="col-md-2"><label class="form-label small">Telefon</label><input class="form-control" name="telefon" maxlength="20" inputmode="tel"></div>
+              <div class="col-md-3"><label class="form-label small">E-posta</label><input class="form-control" name="eposta" maxlength="120" type="email"></div>
+              <div class="col-6 col-md-2"><label class="form-label small">Başlangıç</label><input class="form-control" type="date" name="baslangic"></div>
+              <div class="col-6 col-md-2"><label class="form-label small">Bitiş</label><input class="form-control" type="date" name="bitis"></div>
+              <input type="hidden" name="no">
+              <div class="col-md-8 d-flex align-items-end gap-2 justify-content-end">
+                <button class="btn btn-outline-secondary" type="button" id="kisi-vazgec" hidden>Vazgeç</button>
+                <button class="btn btn-primary px-4" id="kisi-kaydet">Ekle</button></div>
+            </form>
+            <div class="table-responsive liste-kutu"><table class="table align-middle tablo-kart mb-0">
+              <thead><tr><th>Daire</th><th>Tür</th><th>Ad</th><th>Telefon</th><th>E-posta</th><th>Tarih</th><th></th></tr></thead>
+              <tbody id="kisi-tablo"></tbody></table></div>
+            <div class="form-text">Kişi taşınınca “Ayrıldı” deyin: kayıt silinmez, bitiş tarihi bugün olur.</div>
+          </div>
+        </div></div>
+      </div>
+    </section>
+
+    <!-- ============ ZIYARETCI VE KARGO ============ -->
+    <section id="s-islemler" hidden>
+      <div id="islemler"></div>
+    </section>
+
+    <!-- ============ RAPORLAR ============ -->
+    <section id="s-raporlar" hidden>
+      <div class="kart mb-3">
+        <div class="kart-baslik"><svg class="ikon"><use href="/ui/ikonlar.svg#i-indir"/></svg><h2>Rapor</h2></div>
+        <div class="kart-govde">
+          <form class="row g-2" id="rapor-form" autocomplete="off">
+            <div class="col-md-3"><label class="form-label small">Rapor</label><select class="form-select" name="tur">
+              <option value="gecis">Tüm geçişler</option><option value="giris">Girişler (kameradan)</option><option value="cikis">Çıkışlar</option>
+              <option value="izinsiz">İzinsiz araçlar</option><option value="elle">Elle yapılan işlemler</option><option value="daire">Daireye göre özet</option>
+              <option value="ziyaretci">Ziyaretçiler</option><option value="kargo">Kargolar</option><option value="islem">Kullanıcı işlemleri</option></select></div>
+            <div class="col-6 col-md-2"><label class="form-label small">Başlangıç</label><input class="form-control" type="date" name="bas"></div>
+            <div class="col-6 col-md-2"><label class="form-label small">Bitiş</label><input class="form-control" type="date" name="bit"></div>
+            <div class="col-6 col-md-2"><label class="form-label small">Plaka</label><input class="form-control" name="plaka" placeholder="hepsi"></div>
+            <div class="col-6 col-md-3"><label class="form-label small">Daire</label><select class="form-select" name="daire"><option value="">hepsi</option></select></div>
+            <div class="col-12 d-flex flex-wrap gap-2">
+              <div class="btn-group btn-group-sm" role="group" aria-label="Hazır aralık">
+                <button type="button" class="btn btn-outline-secondary" data-aralik="0">Bugün</button>
+                <button type="button" class="btn btn-outline-secondary" data-aralik="7">Son 7 gün</button>
+                <button type="button" class="btn btn-outline-secondary" data-aralik="30">Son 30 gün</button>
+                <button type="button" class="btn btn-outline-secondary" data-aralik="ay">Bu ay</button></div>
+              <div class="ms-auto d-flex gap-2">
+                <button class="btn btn-primary">Göster</button>
+                <button type="button" class="btn btn-outline-primary" id="rapor-indir"><svg class="ikon"><use href="/ui/ikonlar.svg#i-indir"/></svg> Excel (CSV)</button>
+                <button type="button" class="btn btn-outline-secondary" id="rapor-yazdir">Yazdır / PDF</button></div>
+            </div>
+          </form>
+        </div>
+      </div>
+      <div class="kart" id="rapor-sonuc">
+        <div class="kart-baslik"><h2 id="rapor-baslik">Sonuç</h2><span class="text-secondary small sag" id="rapor-sayi"></span></div>
+        <div class="kart-govde"><div class="table-responsive"><table class="table table-sm align-middle tablo-kart mb-0">
+          <thead><tr id="rapor-sutunlar"></tr></thead><tbody id="rapor-tablo"><tr><td class="bos-liste">Rapor seçip “Göster”e basın.</td></tr></tbody></table></div></div>
       </div>
     </section>
 
@@ -182,6 +255,26 @@ document.documentElement.dataset.bsTheme = localStorage.getItem("tema") ||
     <!-- ============ AYARLAR ============ -->
     <section id="s-ayarlar" hidden>
       <div class="row g-3">
+        <div class="col-12"><div class="kart">
+          <div class="kart-baslik"><svg class="ikon"><use href="/ui/ikonlar.svg#i-bariyer"/></svg><h2>Kapı ve araç kuralları</h2></div>
+          <div class="kart-govde">
+            <form class="row g-3" id="ayar-form" autocomplete="off">
+              <div class="col-md-3"><label class="form-label small">Kapı türü</label><select class="form-select" name="kapi_turu">
+                <option value="bariyer">Bariyer</option><option value="kepenk">Otomatik kepenk / garaj kapısı</option></select></div>
+              <div class="col-md-3" data-kepenk><label class="form-label small">Kepenk açık kalma süresi (sn)</label><input class="form-control" type="number" min="0" max="600" name="kepenk_kilit_sn">
+                <div class="form-text">Bu sürede yeni “aç” sinyali gönderilmez; kepenk durmaz.</div></div>
+              <div class="col-md-2"><label class="form-label small">Sinyal süresi (ms)</label><input class="form-control" type="number" min="100" max="5000" step="100" name="darbe_ms"></div>
+              <div class="col-md-2"><label class="form-label small">Çıkış fotoseli girişi</label><select class="form-select" name="cikis_girisi">
+                <option value="0">Yok</option><option value="1">DI1</option><option value="2">DI2</option><option value="3">DI3</option><option value="4">DI4</option>
+                <option value="5">DI5</option><option value="6">DI6</option><option value="7">DI7</option><option value="8">DI8</option></select>
+                <div class="form-text">Değişince plaka okumayı yeniden başlatın.</div></div>
+              <div class="col-md-2"><label class="form-label small">Daire başı araç hakkı</label><input class="form-control" type="number" min="1" max="20" name="arac_hakki"></div>
+              <div class="col-md-6"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="ikinci_arac" id="ikinci_arac">
+                <label class="form-check-label" for="ikinci_arac">Daireye birden fazla araç eklenebilir</label></div></div>
+              <div class="col-md-6 text-end"><button class="btn btn-primary px-4">Kaydet</button></div>
+            </form>
+          </div>
+        </div></div>
         <div class="col-lg-6"><div class="kart mb-3">
           <div class="kart-baslik"><svg class="ikon"><use href="/ui/ikonlar.svg#i-kamera"/></svg><h2>Plaka okuma</h2>
             <span class="badge sag" id="okuma-rozet">…</span></div>
@@ -247,14 +340,31 @@ document.documentElement.dataset.bsTheme = localStorage.getItem("tema") ||
   </form>
 </div></div></div>
 
+<div class="modal fade" id="daire-kutu" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+  <form id="daire-duzen-form" autocomplete="off">
+    <div class="modal-header"><h5 class="modal-title" id="daire-duzen-baslik">Daire</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button></div>
+    <div class="modal-body row g-2">
+      <input type="hidden" name="hedef">
+      <div class="col-6"><label class="form-label small">Blok</label><input class="form-control" name="blok" maxlength="20" placeholder="A"></div>
+      <div class="col-6"><label class="form-label small">Kat</label><input class="form-control" name="kat" maxlength="10" placeholder="3"></div>
+      <div class="col-6"><label class="form-label small">Durum</label><select class="form-select" name="durum"><option value="dolu">Dolu</option><option value="bos">Boş</option></select></div>
+      <div class="col-6"><label class="form-label small">Araç hakkı</label><input class="form-control" type="number" min="1" max="20" name="arac_hakki" placeholder="varsayılan"></div>
+      <div class="text-danger small" id="daire-duzen-hata"></div>
+    </div>
+    <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Vazgeç</button><button class="btn btn-primary">Kaydet</button></div>
+  </form>
+</div></div></div>
+
 <div class="toast-container position-fixed top-0 end-0 p-3"><div id="bildirim" class="toast align-items-center border-0" role="status">
   <div class="d-flex"><div class="toast-body" id="bildirim-metin"></div>
   <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Kapat"></button></div></div></div>
 
 <script src="/ui/bootstrap.bundle.min.js"></script>
-<script src="/ui/ortak.js?v=5"></script>
+<script src="/ui/ortak.js?v=6"></script>
 <script src="/hesabim.js"></script>
 <script src="/canli.js"></script>
-<script src="/ui/panel.js?v=5"></script>
+<script src="/ui/islemler.js?v=1"></script>
+<script src="/ui/panel.js?v=6"></script>
+<script src="/ui/panel-site.js?v=1"></script>
 </body>
 </html>

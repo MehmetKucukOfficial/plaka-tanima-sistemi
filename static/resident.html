@@ -8,7 +8,7 @@
 document.documentElement.dataset.bsTheme = localStorage.getItem("tema") ||
   (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");</script>
 <link rel="stylesheet" href="/ui/bootstrap.min.css">
-<link rel="stylesheet" href="/ui/panel.css?v=5">
+<link rel="stylesheet" href="/ui/panel.css?v=7">
 </head>
 <body class="tek">
 <!-- Sakin ekrani (telefon icin): kapiyi ac, araclarim, misafirlerim, gecmisim -->
@@ -32,6 +32,10 @@ document.documentElement.dataset.bsTheme = localStorage.getItem("tema") ||
       <button type="button" class="btn btn-primary btn-lg w-100 btn-buyuk" id="ac"><svg class="ikon"><use href="/ui/ikonlar.svg#i-bariyer"/></svg> Kapıyı aç</button>
       <p class="text-secondary small text-center mt-2 mb-0" id="ac-not"></p>
     </div></section>
+    <section class="kart mb-3 daireli" id="kargo-kart" hidden>
+      <div class="kart-baslik"><svg class="ikon"><use href="/ui/ikonlar.svg#i-disk"/></svg><h2>Güvenlikte bekleyen kargonuz var</h2></div>
+      <div class="kart-govde"><ul class="cizelge" id="kargolar"></ul></div>
+    </section>
     <section class="kart mb-3 daireli">
       <div class="kart-baslik"><svg class="ikon"><use href="/ui/ikonlar.svg#i-arac"/></svg><h2>Araçlarım</h2></div>
       <div class="kart-govde">
@@ -71,7 +75,7 @@ document.documentElement.dataset.bsTheme = localStorage.getItem("tema") ||
   <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Kapat"></button></div></div></div>
 
 <script src="/ui/bootstrap.bundle.min.js"></script>
-<script src="/ui/ortak.js?v=5"></script>
+<script src="/ui/ortak.js?v=6"></script>
 <script src="/hesabim.js"></script>
 <script>
 const DURUM = { bekliyor: ["Bekliyor", "text-bg-warning"], onaylandi: ["Onaylandı", "text-bg-success"], reddedildi: ["Reddedildi", "text-bg-danger"],
@@ -130,6 +134,18 @@ document.querySelectorAll("form[data-tur]").forEach((f) => f.addEventListener("s
   b.disabled = false; yenile();
 }));
 api("/api/ben").then((b) => { ben = b.ad || b.kullanici; $("#ben").textContent = ben; yenile(); }).catch((e) => bildir(e.message, true));
+// Guvenlikte bekleyen kargo (gorevli kaydeder, teslim edince listeden duser)
+const KARGO_YAZI = { kargo: "Kargo", kurye: "Kurye", yemek: "Yemek", diger: "Paket" };
+async function kargolar() {
+  try {
+    const l = await api("/api/sakin/kargolar");
+    $("#kargo-kart").hidden = !l.length;
+    $("#kargolar").replaceChildren(...l.map((k) => el("li", {}, el("span", { class: "zaman" }, tarihGoster(k.gelis.slice(0, 10)) + " " + k.gelis.slice(11, 16)),
+      el("div", { class: "bilgi small" }, [KARGO_YAZI[k.tur], k.firma, k.alici].filter(Boolean).join(" · ")))));
+  } catch { /* sonraki turda */ }
+}
+kargolar();
+setInterval(kargolar, 30000);
 setInterval(yenile, 10000);
 </script>
 </body>
