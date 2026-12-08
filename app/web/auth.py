@@ -294,6 +294,17 @@ class Hesaplar:
         if s and self.posta_acik():
             mailer.kuyruga(b, s[0], konu, metin)
 
+    def yoneticilere_bildir(self, konu: str, metin: str) -> int:
+        """Aktif yoneticilerin hepsine e-posta kuyruga yazar; e-posta kurulu degilse hic yazmaz."""
+        if not self.posta_acik():
+            return 0
+        with database.baglan(self.yol, yaz=True) as b:
+            adresler = [y[0] for y in b.execute(
+                "SELECT eposta FROM kisiler WHERE rol = 'yonetici' AND aktif = 1 AND onay = 1 AND eposta <> ''")]
+            for a in adresler:
+                mailer.kuyruga(b, a, konu, metin)
+        return len(adresler)
+
     def eposta_degistir(self, kullanici, eposta):
         eposta = mailer.adres_denetle(eposta)
         with database.baglan(self.yol, yaz=True) as b:

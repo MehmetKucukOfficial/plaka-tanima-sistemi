@@ -49,6 +49,22 @@ def test_saatlik_ve_gunluk_dagilim():
     assert o["gunluk"][-2] == {"tarih": "2026-12-03", "toplam": 1, "izinsiz": 1}
 
 
+def test_site_icindeki_araclar():
+    satirlar = [
+        _s("35 AA 111", "2026-12-04", "08:00:00", "ACILDI"),
+        _s("35 BB 222", "2026-12-04", "09:00:00", "ACILDI"),
+        _s("35 CC 333", "2026-12-04", "10:00:00", "IZINSIZ"),            # kapi acilmadi: iceride degil
+        _s("35 DD 444", "2026-12-04", "11:00:00", "ACILDI"),
+        _s("35 DD 444", "2026-12-04", "12:00:00", "", olay="cikis (elle)"),  # plakali cikis: duser
+        _s("35 EE 555", "2026-12-02", "10:00:00", "ACILDI"),             # 24 saatten eski
+    ]
+    o = ozet(satirlar, SIMDI)["iceride"]
+    assert o == {"sayi": 2, "tahmini": False, "plakalar": ["35 BB 222", "35 AA 111"], "cikisi_bilinmiyor": 1}, o
+    satirlar.append(_s("-", "2026-12-04", "13:00:00", "", olay="cikis (fotosel)"))
+    o = ozet(satirlar, SIMDI)["iceride"]
+    assert o["sayi"] == 1 and o["tahmini"], o
+
+
 def test_bos_kayit():
     o = ozet([], SIMDI)
     assert o["bugun"]["toplam"] == 0 and o["kalite"]["ortalama_guven"] is None and len(o["gunluk"]) == 7

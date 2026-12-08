@@ -19,6 +19,7 @@ VARSAYILAN = {
     "cikis_girisi": 0,        # cikis fotoselinin bagli oldugu role karti girisi (DI1-8); 0 = yok
     "arac_hakki": 2,          # daire basina varsayilan aktif arac sayisi
     "ikinci_arac": True,      # False: daireye ikinci arac eklenemez
+    "baglanti_epostasi": True,  # kamera/role 2 dk kopuk kalirsa yoneticilere e-posta
 }
 
 # alan -> (tur, en az, en cok) ya da izin verilen degerler
@@ -29,6 +30,7 @@ _KURALLAR = {
     "cikis_girisi": (int, 0, 8),
     "arac_hakki": (int, 1, 20),
     "ikinci_arac": (bool,),
+    "baglanti_epostasi": (bool,),
 }
 
 

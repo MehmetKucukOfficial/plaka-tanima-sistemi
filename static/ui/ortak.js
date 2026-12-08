@@ -49,6 +49,10 @@ function kararRozeti(g) {
   return el("span", { class: "karar " + tur }, ikon(tur === "acildi" ? "tamam" : tur === "izinsiz" ? "carpi" : "el"),
     (BARIYER_YAZI[b] && olay.includes("elle") ? BARIYER_YAZI[b] + " (elle)" : BARIYER_YAZI[b]) || (olay.startsWith("manuel") || olay.includes("elle") ? "Elle" : "—"));
 }
+// Site icindeki arac sayisi; plakasiz fotosel cikisi varsa sayi tahminidir (~)
+const icerideYazi = (ic) => ic ? `içeride ${ic.tahmini ? "~" : ""}${ic.sayi}` : "";
+const icerideAyrinti = (ic) => !ic ? "" : [ic.tahmini ? "Tahmini: fotosel çıkışlarında plaka okunmuyor." : "",
+  ic.cikisi_bilinmiyor ? `${ic.cikisi_bilinmiyor} aracın çıkışı 24 saattir görülmedi.` : ""].filter(Boolean).join(" ");
 // Durum isigi: renk ve yazi birlikte (yalniz renge guvenilmez)
 function pil(id, iyi, ad) {
   const p = $(id); if (!p) return;

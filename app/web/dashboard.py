@@ -51,6 +51,7 @@ from app.adapters.pass_store import GecisDeposu
 from app.adapters.allowlist import IzinliListe
 from app.edge.service_manager import OkumaYoneticisi
 from app.domain import reports
+from app.domain.alerts import BaglantiIzleyici
 from app.domain import stats
 from app.domain.plate_rules import bicimle, temizle, tr_gecerli
 from app.adapters.relay import RoleKarti
@@ -126,6 +127,21 @@ class Panel:
         self.liste_bulutta = False  # buluta baglandiysa liste yalnizca buluttan degisir
         self.son_bakim = None
         self._bakim_kilidi = threading.Lock()
+        self.izleyici = BaglantiIzleyici()
+
+    def baglanti_denetle(self, simdi=None) -> list[tuple[str, str]]:
+        """Kamera/role 2 dk kopuk kalirsa islem kaydina yazar ve (ayar acik ise) yoneticilere e-posta atar."""
+        d = self.saha_durumu()
+        olaylar = self.izleyici.adim({"Kamera": bool(d.get("kamera")), "Röle kartı": bool(d.get("role"))},
+                                     time.time() if simdi is None else simdi)
+        for cihaz, olay in olaylar:
+            yazi = f"{cihaz} bağlantısı koptu" if olay == "koptu" else f"{cihaz} bağlantısı geri geldi"
+            self.islemler.basla("sistem", "sistem", "-", "baglanti", yazi, "tamam")
+            if self.ayarlar.al("baglanti_epostasi"):
+                ek = ("\n\nKapı otomatik açılmıyor olabilir. Kabloyu, adaptörü ve cihazın ışıklarını kontrol edin."
+                      if olay == "koptu" else "")
+                self.hesaplar.yoneticilere_bildir(yazi, f"{datetime.now():%d.%m.%Y %H:%M}: {yazi}.{ek}")
+        return olaylar
 
     def okuma_bilgisi(self):
         b = self.yonetici.bilgi()
@@ -250,7 +266,8 @@ class Panel:
         return reports.GECIS_SUTUNLARI, satirlar
 
     def durum(self):
-        return self.saha_durumu() | {"izinli_sayisi": len(self.liste.hepsi()), "saat": f"{datetime.now():%H:%M:%S}"}
+        return self.saha_durumu() | {"izinli_sayisi": len(self.liste.hepsi()), "saat": f"{datetime.now():%H:%M:%S}",
+                                     "kopuk": self.izleyici.kopuklar(time.time())}
 
     def _yerel_durum(self):
         """Kamera, role ve okuma programi; bu bilgisayardan bakilir."""
@@ -987,6 +1004,17 @@ def main():
         threading.Thread(target=esitleyici.dongu, daemon=True, name="bulut").start()
     threading.Thread(target=panel.postaci.dongu, daemon=True, name="eposta").start()
     threading.Thread(target=bakim_dongusu, daemon=True, name="bakim").start()
+
+    def baglanti_dongusu():  # 30 sn'de bir kamera/role; hata paneli durdurmasin
+        while True:
+            try:
+                for cihaz, olay in panel.baglanti_denetle():
+                    print(f"[{datetime.now():%H:%M:%S}] {cihaz}: baglanti {olay}")
+            except Exception as e:
+                print(f"Baglanti denetimi hatasi: {e}")
+            time.sleep(30)
+
+    threading.Thread(target=baglanti_dongusu, daemon=True, name="baglanti").start()
     threading.Thread(target=camera_config.saat_dongusu, args=(credentials.yukle,), daemon=True, name="kamera-saati").start()
     try:
         sunucu.serve_forever()

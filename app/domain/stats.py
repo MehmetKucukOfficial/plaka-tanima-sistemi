@@ -16,6 +16,30 @@ def _sayi(deger, varsayilan=0.0) -> float:
         return varsayilan
 
 
+def iceride(satirlar: list[dict], simdi: datetime, saat: int = 24) -> dict:
+    """Site icindeki araclar: son `saat` icinde kapisi acilarak giren ve cikisi gorulmeyen plakalar.
+
+    Cikista kamera olmadigindan fotosel cikislari plakasizdir: hangi aracin ciktigi bilinmez, sayi
+    bunlar kadar dusurulur ve 'tahmini' isaretlenir. Son 7 gundeki daha eski girisler 'cikisi bilinmiyor' sayilir.
+    """
+    sinir = f"{simdi - timedelta(hours=saat):%Y-%m-%d %H:%M:%S}"
+    hafta = f"{simdi - timedelta(days=7):%Y-%m-%d %H:%M:%S}"  # daha eskisi artik ilgilendirmez
+    son_giris: dict[str, str] = {}
+    plakasiz = 0
+    for s in sorted(satirlar, key=lambda s: f"{s.get('tarih', '')} {s.get('saat', '')}"):
+        zaman, plaka, olay = f"{s.get('tarih', '')} {s.get('saat', '')}", s.get("plaka", ""), s.get("olay") or ""
+        if olay.startswith("cikis"):
+            if plaka in ("", "-"):
+                plakasiz += zaman >= sinir
+            else:
+                son_giris.pop(plaka, None)
+        elif plaka not in ("", "-") and s.get("bariyer") == "ACILDI":
+            son_giris[plaka] = zaman
+    yeni = sorted((p for p, z in son_giris.items() if z >= sinir), key=lambda p: son_giris[p], reverse=True)
+    return {"sayi": max(0, len(yeni) - plakasiz), "tahmini": plakasiz > 0, "plakalar": yeni,
+            "cikisi_bilinmiyor": sum(hafta <= z < sinir for z in son_giris.values())}
+
+
 def ozet(satirlar: list[dict], simdi: datetime, gun_sayisi: int = 7) -> dict:
     bugun, dun = f"{simdi:%Y-%m-%d}", f"{simdi - timedelta(days=1):%Y-%m-%d}"
     gunler = [f"{simdi - timedelta(days=i):%Y-%m-%d}" for i in range(gun_sayisi - 1, -1, -1)]
@@ -59,5 +83,6 @@ def ozet(satirlar: list[dict], simdi: datetime, gun_sayisi: int = 7) -> dict:
         "gunluk": list(gunluk.values()),
         "kalite": {"ortalama_guven": round(sum(guvenler) / len(guvenler), 2) if guvenler else None,
                    "ortalama_okuma": round(sum(okumalar) / len(okumalar), 1) if okumalar else None},
+        "iceride": iceride(satirlar, simdi),
         "saat": f"{simdi:%H:%M:%S}",
     }

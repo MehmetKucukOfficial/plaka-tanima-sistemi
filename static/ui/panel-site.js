@@ -129,7 +129,7 @@ async function ayarYenile() {
   const a = await api("/api/ayarlar"), f = $("#ayar-form");
   if (f.contains(document.activeElement)) return;
   for (const k of ["kapi_turu", "kepenk_kilit_sn", "darbe_ms", "cikis_girisi", "arac_hakki"]) f.elements[k].value = a[k];
-  f.ikinci_arac.checked = a.ikinci_arac;
+  f.ikinci_arac.checked = a.ikinci_arac; f.baglanti_epostasi.checked = a.baglanti_epostasi;
   f.querySelector("[data-kepenk]").hidden = a.kapi_turu !== "kepenk";
 }
 $("#ayar-form").kapi_turu.addEventListener("change", (ev) => { $("#ayar-form").querySelector("[data-kepenk]").hidden = ev.target.value !== "kepenk"; });
@@ -138,7 +138,8 @@ $("#ayar-form").addEventListener("submit", async (ev) => {
   const f = ev.target, sayi = (ad) => Number(f.elements[ad].value);
   try {
     await api("/api/ayarlar", { kapi_turu: f.kapi_turu.value, kepenk_kilit_sn: sayi("kepenk_kilit_sn"), darbe_ms: sayi("darbe_ms"),
-                                cikis_girisi: sayi("cikis_girisi"), arac_hakki: sayi("arac_hakki"), ikinci_arac: f.ikinci_arac.checked });
+                                cikis_girisi: sayi("cikis_girisi"), arac_hakki: sayi("arac_hakki"), ikinci_arac: f.ikinci_arac.checked,
+                                baglanti_epostasi: f.baglanti_epostasi.checked });
     bildir("Ayarlar kaydedildi"); document.activeElement.blur(); ayarYenile(); islemYenile().catch(() => {});
   } catch (e) { bildir(e.message, true); }
 });

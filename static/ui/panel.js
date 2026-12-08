@@ -151,7 +151,8 @@ let sonIstatistik = null;
 async function istatistikYenile() {
   try { sonIstatistik = await api("/api/istatistik"); } catch { if (!sonIstatistik) return; }
   const o = sonIstatistik, b = o.bugun;
-  $("#o-toplam").textContent = b.toplam; $("#o-tekil").textContent = `${b.tekil_plaka} farklı araç · ${b.cikis ?? 0} çıkış`;
+  $("#o-toplam").textContent = b.toplam; $("#o-tekil").textContent = `${b.tekil_plaka} farklı araç · ${b.cikis ?? 0} çıkış · ${icerideYazi(o.iceride)}`;
+  $("#o-tekil").title = icerideAyrinti(o.iceride);
   $("#o-acilan").textContent = b.acilan; $("#o-oran").textContent = b.toplam ? `geçişlerin %${Math.round(b.acilan / b.toplam * 100)}'i` : " ";
   $("#o-izinsiz").textContent = b.izinsiz; $("#o-elle").textContent = b.elle;
   $("#o-kalite").textContent = o.kalite.ortalama_guven != null ? `okuma güveni %${Math.round(o.kalite.ortalama_guven * 100)}` : " ";
@@ -404,7 +405,7 @@ $("#hesap-form").addEventListener("submit", async (ev) => {
 });
 
 // --- Islem kaydi ---
-const ISLEM_YAZI = { giris: "Giriş", cikis: "Çıkış", sifre: "Şifresini değiştirdi", ilk_kurulum: "İlk hesap kurulumu",
+const ISLEM_YAZI = { giris: "Giriş", cikis: "Çıkış", baglanti: "Bağlantı", sifre: "Şifresini değiştirdi", ilk_kurulum: "İlk hesap kurulumu",
   sifre_sifirla: "Şifre sıfırlama (kısayol)", izinli: "Plaka ekledi/düzenledi", "izinli/sil": "Plaka sildi",
   "bariyer/ac": "Bariyeri açtı", "okuma/baslat": "Plaka okumayı başlattı", "okuma/durdur": "Plaka okumayı durdurdu",
   "okuma/kimlik_sil": "Kamera şifresini sildi", bakim: "Bakım çalıştırdı", arsiv_indir: "Arşiv indirdi",
