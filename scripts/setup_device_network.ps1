@@ -3,6 +3,7 @@
 #  sabit adres verir (varsayilan 10.77.0.1/24, ag gecidi YOK). Boylece sitenin modemi hangi adresi
 #  kullanirsa kullansin cakisma olmaz.
 #  GUVENLIK: Ag gecidi (internet) olan girise ASLA dokunulmaz; uzaktan baglanti ve internet kopmaz.
+#  Cikis kodu: 0 adres verildi, 2 atlandi (giris yok ya da secilmedi), 1 hata.
 #  Yonetici izni ister (Windows onay penceresi). -Deneme: yalnizca uygun girisleri listeler, degistirmez.
 param(
     [string]$Ip = "10.77.0.1",
@@ -32,7 +33,7 @@ $adaylar = @(Adaylar)   # tek giris varsa da dizi kalsin (PowerShell tek ogeyi d
 if (-not $Giris) {
     if ($adaylar.Count -eq 0) {
         Yaz "  Cihaz agi   : ikinci bir Ethernet girisi bulunamadi; kamera ve role internet agiyla ayni agda kalir." "Yellow"
-        exit 0
+        exit 2
     }
     Yaz "  Kamera/role icin kullanilabilecek Ethernet girisleri (internet girisi listede yok):"
     for ($i = 0; $i -lt $adaylar.Count; $i++) {
@@ -41,7 +42,7 @@ if (-not $Giris) {
     }
     if ($Deneme) { Yaz "  (deneme kipi: degisiklik yapilmadi)" "Yellow"; exit 0 }
     $secim = Read-Host "  Kamera ve role hangi girise bagli? Numara yazin (bos: atla)"
-    if (-not $secim) { Yaz "  Cihaz agi   : atlandi" "Yellow"; exit 0 }
+    if (-not $secim) { Yaz "  Cihaz agi   : atlandi" "Yellow"; exit 2 }
     $no = 0
     if (-not [int]::TryParse($secim, [ref]$no) -or $no -lt 1 -or $no -gt $adaylar.Count) { Yaz "  HATA: gecersiz secim" "Red"; exit 1 }
     $Giris = $adaylar[$no - 1].Name
