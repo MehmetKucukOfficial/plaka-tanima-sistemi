@@ -8,7 +8,7 @@
 document.documentElement.dataset.bsTheme = localStorage.getItem("tema") ||
   (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");</script>
 <link rel="stylesheet" href="/ui/bootstrap.min.css">
-<link rel="stylesheet" href="/ui/panel.css?v=7">
+<link rel="stylesheet" href="/ui/panel.css?v=8">
 </head>
 <body>
 <aside class="yan">
@@ -50,6 +50,7 @@ document.documentElement.dataset.bsTheme = localStorage.getItem("tema") ||
   </header>
 
   <main class="sayfa">
+    <div id="dogrula" hidden></div>
     <!-- ============ ANA SAYFA ============ -->
     <section id="s-ana" hidden>
       <a class="alert alert-warning d-flex align-items-center gap-2 text-decoration-none" id="okuma-uyari" href="#ayarlar" hidden></a>
@@ -367,11 +368,11 @@ document.documentElement.dataset.bsTheme = localStorage.getItem("tema") ||
   <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Kapat"></button></div></div></div>
 
 <script src="/ui/bootstrap.bundle.min.js"></script>
-<script src="/ui/ortak.js?v=7"></script>
+<script src="/ui/ortak.js?v=8"></script>
 <script src="/hesabim.js"></script>
 <script src="/canli.js"></script>
 <script src="/ui/islemler.js?v=1"></script>
-<script src="/ui/panel.js?v=8"></script>
+<script src="/ui/panel.js?v=9"></script>
 <script src="/ui/panel-site.js?v=4"></script>
 </body>
 </html>

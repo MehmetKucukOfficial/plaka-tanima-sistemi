@@ -243,3 +243,7 @@ details.istek > summary::-webkit-details-marker { display: none; }
   section:not(#s-raporlar) { display: none !important; }
   #s-raporlar > .kart:first-child { display: none !important; }
 }
+
+/* Dogrula karti: emin olunamayan okuma, gorevli karar verir (sari kenar dikkat ceker) */
+.dogrula { border: 2px solid var(--bs-warning); }
+.dogrula .foto { width: 160px; height: 64px; object-fit: contain; border-radius: 6px; background: var(--bs-tertiary-bg); }

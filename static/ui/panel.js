@@ -29,6 +29,7 @@ async function durumYenile() {
     pil("#d-kamera", d.kamera, "Kamera"); pil("#d-role", d.role, "Röle"); pil("#d-okuma", d.okuma_programi, "Plaka okuma");
     $("#okuma-uyari").hidden = d.okuma_programi;
     performansGoster(d.performans);
+    dogrulaCiz($("#dogrula"), d.dogrula, () => { durumYenile(); gecisYenile().catch(() => {}); });
     if (d.okuma_programi && sekme === "ana") canli.baslat(); else if (canli.calisiyor) canliDurdur();
     if (canli.calisiyor) return;
     $("#onizleme").classList.toggle("eski", !d.okuma_programi);
@@ -405,7 +406,7 @@ $("#hesap-form").addEventListener("submit", async (ev) => {
 });
 
 // --- Islem kaydi ---
-const ISLEM_YAZI = { giris: "Giriş", cikis: "Çıkış", baglanti: "Bağlantı", sifre: "Şifresini değiştirdi", ilk_kurulum: "İlk hesap kurulumu",
+const ISLEM_YAZI = { giris: "Giriş", cikis: "Çıkış", baglanti: "Bağlantı", dogrula: "Plaka doğrulama", sifre: "Şifresini değiştirdi", ilk_kurulum: "İlk hesap kurulumu",
   sifre_sifirla: "Şifre sıfırlama (kısayol)", izinli: "Plaka ekledi/düzenledi", "izinli/sil": "Plaka sildi",
   "bariyer/ac": "Bariyeri açtı", "okuma/baslat": "Plaka okumayı başlattı", "okuma/durdur": "Plaka okumayı durdurdu",
   "okuma/kimlik_sil": "Kamera şifresini sildi", bakim: "Bakım çalıştırdı", arsiv_indir: "Arşiv indirdi",

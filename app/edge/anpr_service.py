@@ -43,6 +43,7 @@ from app.adapters.pass_store import SUTUNLAR, GecisDeposu  # noqa: E402
 from app.edge.motion_gate import AracSensoru, CikisFotoseli, HareketAlgilayici, IslemKapisi  # noqa: E402
 from app.domain.tracker import Takipci  # noqa: E402
 from app.domain.direction import YonBekletici, cikis_mi, yon  # noqa: E402
+from app.adapters.verify_store import DogrulamaDeposu  # noqa: E402
 
 KAMERA_IP = "192.168.1.211"
 AKIS = "stream0"  # stream0 = ana akis (3 MP), stream1 = dusuk cozunurluk
@@ -484,6 +485,12 @@ def olaylari_isle(olaylar, bekletici: YonBekletici, bariyer, zaman: float):
     ayar = settings.Ayarlar(AYAR_DOSYASI).hepsi()
     for olay in olaylar:
         tur, iz = olay[0], olay[1]
+        if getattr(iz, "aday_no", None):  # sonradan net okundu: gorevliye sorulan kart dussun
+            try:
+                DOGRULAMA.kapat(iz.aday_no, "okundu")
+            except OSError:
+                pass
+            iz.aday_no = None
         if getattr(iz, "cikis", False):
             continue  # bu arac cikis diye yazildi: duzeltme yeni kayit acmasin
         if not ayar["kamera_cikis"]:
@@ -494,6 +501,33 @@ def olaylari_isle(olaylar, bekletici: YonBekletici, bariyer, zaman: float):
             bekletici.ekle(olay, zaman)
     for olay, arac_yonu in bekletici.hazir(zaman, lambda o: o[1].kutular):
         _yonlu_isle(olay, arac_yonu, bariyer, ayar)
+
+
+DOGRULAMA = DogrulamaDeposu(os.path.join(KLASOR, "data", "dogrula.json"))
+
+
+def dogrula_kartlari(takipci: Takipci, zaman: float, bariyer):
+    """Karara varamayan okumalari gorevliye 'dogrula' karti olarak gonderir (kapi kendiliginden acilmaz).
+
+    Cikan arac sorulmaz: kepengi fotosel acmistir.
+    """
+    for iz, kompakt, (adet, _, ort) in takipci.adaylar(zaman):
+        ayar = settings.Ayarlar(AYAR_DOSYASI).hepsi()
+        once = time.time() - _SON_FOTOSEL[0] if _SON_FOTOSEL[0] else None
+        if ayar["kamera_cikis"] and cikis_mi(yon(iz.kutular), once, ayar["cikis_pencere_sn"]):
+            continue
+        if bariyer:
+            kompakt = bariyer.listeden_duzelt(kompakt, iz.okumalar)
+        listede, aciklama = bariyer.liste.kontrol(kompakt) if bariyer else (False, "")
+        dosya, parca = "", iz.en_iyi_parca(kompakt)
+        if parca is not None and parca.size:
+            dosya = kayit_dosya_adi(kompakt, datetime.now())
+            resim_yaz(os.path.join(KAYIT_KLASORU, dosya), parca)
+        try:
+            iz.aday_no = DOGRULAMA.ekle(bicimle(kompakt), dosya, bool(listede), aciklama if listede else "", adet, ort)
+            print(f"[{datetime.now():%H:%M:%S}] DOGRULA: {bicimle(kompakt)} (emin degil, gorevliye soruldu)")
+        except OSError as e:
+            print(f"UYARI: dogrulama karti yazilamadi: {e}")
 
 
 def _yonlu_isle(olay, arac_yonu, bariyer, ayar):
@@ -786,6 +820,7 @@ def canli(alpr: ALPR, pencere: bool = True):
                     oy = kompakt if (kompakt and guven >= MIN_OKUMA_GUVENI) else None
                     girdi.append((oy, guven, kutu, plaka_kirp(kare, kutu) if oy else None, ulke, kesin and bool(oy)))
                 olaylari_isle(takipci.guncelle(girdi, zaman), bekletici, bariyer, zaman)
+                dogrula_kartlari(takipci, zaman, bariyer)
                 olcum.islem(islem_ms)
             else:
                 olaylari_isle([], bekletici, bariyer, zaman)  # bekleyen karar varsa suresi dolsun

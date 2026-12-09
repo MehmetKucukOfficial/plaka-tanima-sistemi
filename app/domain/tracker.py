@@ -22,6 +22,7 @@ DUZELTME_OKUMA = 8     # karardan sonra sonucu degistirmek icin gereken okuma
 DUZELTME_UYUM = 0.75   # ... ve uyum orani
 KAPANIS_MIN_OKUMA = 2  # iz kararsiz kapanirsa, en az bu kadar okuma + MIN_UYUM varsa yine kaydet
 TEKRAR_SN = 30.0       # ayni plaka bu sure icinde tekrar kaydedilmez
+ADAY_BEKLE_SN = 2.0    # arac bu kadar sn kapida kalip karar cikmazsa gorevliye 'dogrula' diye sorulur
 
 
 def iou(a, b) -> float:
@@ -66,6 +67,7 @@ class Iz:
     ulkeler: Counter = field(default_factory=Counter)  # ulke tahminleri (TR / yabanci plaka)
     kesin_sayac: Counter = field(default_factory=Counter)  # plaka -> kac karede 'kesin' okundu
     kutular: list = field(default_factory=list)      # [(zaman, kutu)]: aracin yonu icin (direction.py)
+    aday: str | None = None                          # gorevliye 'dogrula' diye sorulan plaka (bir kez)
 
     def ekle(self, kompakt: str, guven: float, parca=None, ulke: str | None = None):
         self.okumalar.append((kompakt, guven))
@@ -213,6 +215,25 @@ class Takipci:
             if iz.karar:
                 self.son_kayit[iz.karar] = zaman  # plaka hala goruluyor
         return olaylar
+
+    def adaylar(self, zaman, bekle_sn=ADAY_BEKLE_SN):
+        """Kapinin onunde bekleyip karara varamayan izler: [(iz, plaka, (adet, uyum, ort))].
+
+        Okumalar tutarli ama guven esigin altinda kaldiysa kapi otomatik acilmaz; gorevli fotografa bakip
+        karar versin diye her iz icin en fazla bir kez dondurulur. Az once kaydedilmis plaka sorulmaz.
+        """
+        cikan = []
+        for iz in self.izler:
+            if iz.karar or iz.aday or zaman - iz.ilk < bekle_sn:
+                continue
+            sonuc = iz.oyla(self.dogrula)
+            if not sonuc:
+                continue
+            plaka, adet, uyum, ort = sonuc
+            if adet >= KAPANIS_MIN_OKUMA and self.dogrula(plaka) and self._kaydedilebilir(plaka, zaman):
+                iz.aday = plaka
+                cikan.append((iz, plaka, (adet, uyum, ort)))
+        return cikan
 
     def _kapat(self, zaman):
         olaylar = []

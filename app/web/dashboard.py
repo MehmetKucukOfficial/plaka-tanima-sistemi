@@ -48,6 +48,7 @@ from app.adapters import site_store
 from app.adapters import xlsx_writer
 from app.adapters import credentials
 from app.adapters.audit import IslemKaydi
+from app.adapters.verify_store import DogrulamaDeposu
 from app.adapters.pass_store import GecisDeposu
 from app.adapters.allowlist import IzinliListe
 from app.edge.service_manager import OkumaYoneticisi
@@ -121,6 +122,8 @@ class Panel:
         self.manuel_kayit = manuel_kayit  # bulutta kapali: kapi kendi kaydini yazip gonderir
         self.saha_durumu = saha_durumu or self._yerel_durum
         self.islemler = IslemKaydi(self.liste.yol)
+        # plaka okuma programinin emin olamadigi okumalar (verify_store.py); dosya veritabaninin yaninda
+        self.dogrulama = DogrulamaDeposu(os.path.join(os.path.dirname(os.path.abspath(self.liste.yol)), "dogrula.json"))
         self.yerel_anahtar = secrets.token_urlsafe(32)
         self.canli_url = canli_url
         self.yonetici = yonetici if yonetici is not None else OkumaYoneticisi()
@@ -268,7 +271,8 @@ class Panel:
 
     def durum(self):
         return self.saha_durumu() | {"izinli_sayisi": len(self.liste.hepsi()), "saat": f"{datetime.now():%H:%M:%S}",
-                                     "kopuk": self.izleyici.kopuklar(time.time())}
+                                     "kopuk": self.izleyici.kopuklar(time.time()),
+                                     "dogrula": self.dogrulama.bekleyenler()}
 
     def _yerel_durum(self):
         """Kamera, role ve okuma programi; bu bilgisayardan bakilir."""
@@ -330,7 +334,7 @@ POST_YOLLARI = {
     "/api/okuma/baslat": "_p_okuma_baslat", "/api/okuma/durdur": "_p_okuma_durdur", "/api/okuma/kimlik_sil": "_p_kimlik_sil",
     "/api/bakim": "_p_bakim", "/api/bariyer/ac": "_p_bariyer_ac", "/api/ayarlar": "_p_ayarlar",
     "/api/site/daire": "_p_site_daire", "/api/site/kisi": "_p_site_kisi", "/api/site/kisi/cikar": "_p_site_kisi_cikar",
-    "/api/arac/durum": "_p_arac_durum", "/api/elle_gecis": "_p_elle_gecis", "/api/ziyaretci": "_p_ziyaretci",
+    "/api/arac/durum": "_p_arac_durum", "/api/elle_gecis": "_p_elle_gecis", "/api/dogrula": "_p_dogrula", "/api/ziyaretci": "_p_ziyaretci",
     "/api/ziyaretci/cikis": "_p_ziyaretci_cikis", "/api/kargo": "_p_kargo", "/api/kargo/teslim": "_p_kargo_teslim",
 }
 
@@ -715,6 +719,8 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
                 kim = str(veri.get("kullanici") or "").strip() if yol in adsiz else None
                 if yol == "/api/ayarlar":
                     ayrinti = ", ".join(f"{k}={v}" for k, v in veri.items())[:200]
+                if yol == "/api/dogrula":
+                    ayrinti = f"kart {veri.get('no')}: {'aç' if veri.get('ac') is True else 'açma'}"
                 no = self._kaydet(yol.removeprefix("/api/"), ayrinti, kullanici=kim)
                 self._post(yol, veri)
             except sqlite3.Error as e:
@@ -898,6 +904,19 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
             if veri.get("ac") is True:
                 sonuc = "ACILDI" if panel.bariyeri_ac() else "HATA"
             panel.manuel_gecis_yaz(sonuc, bicimle(plaka), f"{yon} (elle)")
+            if sonuc == "HATA":
+                return self._json({"hata": f"Kayıt yazıldı ama kapı açılamadı: {panel.role.son_hata}"}, 502)
+
+        def _p_dogrula(self, veri, ip):
+            """Emin olunamayan okuma: ac=True ise kapi acilir ve plakasiyla giris yazilir; False ise kart kapanir."""
+            ac = veri.get("ac") is True
+            kart = panel.dogrulama.kapat(veri.get("no"), "acildi" if ac else "reddedildi", self._gorevli_adi())
+            if kart is None:
+                raise ValueError("Bu kart artık geçerli değil (araç geçmiş ya da başka biri cevaplamış)")
+            if not ac:
+                return
+            sonuc = "ACILDI" if panel.bariyeri_ac() else "HATA"
+            panel.manuel_gecis_yaz(sonuc, kart["plaka"], "giris (elle, dogrulandi)")
             if sonuc == "HATA":
                 return self._json({"hata": f"Kayıt yazıldı ama kapı açılamadı: {panel.role.son_hata}"}, 502)
 

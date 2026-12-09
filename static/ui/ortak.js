@@ -53,6 +53,37 @@ function kararRozeti(g) {
 const icerideYazi = (ic) => ic ? `içeride ${ic.tahmini ? "~" : ""}${ic.sayi}` : "";
 const icerideAyrinti = (ic) => !ic ? "" : [ic.tahmini ? "Tahmini: fotosel çıkışlarında plaka okunmuyor." : "",
   ic.cikisi_bilinmiyor ? `${ic.cikisi_bilinmiyor} aracın çıkışı 24 saattir görülmedi.` : ""].filter(Boolean).join(" ");
+// Dogrula kartlari: plaka okuma emin olamadi, kapi kendiliginden acilmadi; gorevli fotografa bakip karar verir.
+// kutu: kartlarin cizilecegi yer (bos listede gizlenir). sonra: cevaptan sonra cagrilir.
+let _dogrulaSon = "";
+function dogrulaCiz(kutu, kartlar, sonra = () => {}) {
+  if (!kutu) return;
+  const o = JSON.stringify(kartlar || []);
+  if (o === _dogrulaSon) return;
+  _dogrulaSon = o;
+  kutu.hidden = !kartlar || !kartlar.length;
+  const cevapla = async (k, ac, dugme) => {
+    dugme.disabled = true;
+    try { await api("/api/dogrula", { no: k.no, ac }); bildir(ac ? "Kapı açıldı, giriş yazıldı" : "Kapı açılmadı"); }
+    catch (e) { bildir(e.message, true); }
+    _dogrulaSon = ""; sonra();
+  };
+  kutu.replaceChildren(...(kartlar || []).map((k) => {
+    const ac = el("button", { type: "button", class: "btn btn-primary" }, ikon("bariyer"), " Kapıyı aç");
+    const hayir = el("button", { type: "button", class: "btn btn-outline-secondary" }, "Açma");
+    ac.addEventListener("click", () => cevapla(k, true, ac));
+    hayir.addEventListener("click", () => cevapla(k, false, hayir));
+    return el("div", { class: "kart dogrula mb-2", role: "alert" },
+      el("div", { class: "kart-govde d-flex flex-wrap align-items-center gap-3" },
+        k.dosya ? el("img", { class: "foto", src: "/kayit/" + encodeURIComponent(k.dosya), alt: "Okunan plaka" }) : null,
+        el("div", { class: "flex-grow-1" },
+          el("div", { class: "small text-secondary" }, "Plaka net okunamadı, kontrol edin:"),
+          plakaRozet(k.plaka),
+          el("div", { class: "small mt-1" }, k.listede ? `Listede: ${k.ad || "izinli"}` : "Listede yok",
+            el("span", { class: "text-secondary" }, ` · ${k.okuma} okuma · güven %${Math.round((k.guven || 0) * 100)}`))),
+        el("div", { class: "d-flex gap-2" }, ac, hayir)));
+  }));
+}
 // Durum isigi: renk ve yazi birlikte (yalniz renge guvenilmez)
 function pil(id, iyi, ad) {
   const p = $(id); if (!p) return;

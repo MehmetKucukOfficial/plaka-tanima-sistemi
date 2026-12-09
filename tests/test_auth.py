@@ -60,7 +60,7 @@ def test_her_adres_her_rol():
                     # gorevli islemleri: plaka ekle/duzenle/pasife al (silemez), elle gecis, ziyaretci, kargo
                     "/api/izinli", "/api/arac/durum", "/api/site/daireler", "/api/site/kisiler", "/api/elle_gecis",
                     "/api/ziyaretciler", "/api/ziyaretci", "/api/ziyaretci/cikis", "/api/kargolar", "/api/kargo",
-                    "/api/kargo/teslim"},
+                    "/api/kargo/teslim", "/api/dogrula"},
         "sakin": {"/hesabim.js", "/api/kurtarma", "/api/ben", "/api/sifre", "/api/gecisler", "/kayit/", "/api/bariyer/ac",
                   "/api/sakin", "/api/sakin/istek", "/api/sakin/iptal", "/api/sakin/kargolar"}, "": set()}
     for (yontem, yol), roller in auth.YETKILER.items():
