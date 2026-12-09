@@ -23,6 +23,10 @@ VARSAYILAN = {
     # Tek kapili site: kameranin onunden uzaklasan arac (arkasi gorunen) cikis sayilir, kepenge sinyal gitmez
     "kamera_cikis": True,
     "cikis_pencere_sn": 20,   # cikis fotoseli calistiktan sonra bu kadar sn yonu belirsiz okuma cikis sayilir
+    # KVKK saklama (retention.py): bu kadar gun tam kalite, sonra kucuk fotografli aylik arsiv;
+    # saklama_gun dolunca gecis, fotograf, islem kaydi, ziyaretci ve kargo kayitlari silinir
+    "arsiv_gun": 30,
+    "saklama_gun": 365,
 }
 
 # alan -> (tur, en az, en cok) ya da izin verilen degerler
@@ -36,6 +40,8 @@ _KURALLAR = {
     "baglanti_epostasi": (bool,),
     "kamera_cikis": (bool,),
     "cikis_pencere_sn": (int, 0, 120),
+    "arsiv_gun": (int, 7, 365),
+    "saklama_gun": (int, 30, 3650),
 }
 
 

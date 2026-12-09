@@ -206,20 +206,28 @@ class Panel:
         """Arsivleme + saklama suresi temizligi (ayni anda tek bakim)."""
         with self._bakim_kilidi:
             try:
-                r = retention.bakim(self.kayit_klasoru)
-                self.liste.eski_silinenleri_temizle(retention.SAKLAMA_GUN)
+                arsiv, saklama = self.saklama_sureleri()
+                r = retention.bakim(self.kayit_klasoru, arsiv_gun=arsiv, saklama_gun=saklama)
+                self.liste.eski_silinenleri_temizle(saklama)
                 self.hesaplar.eski_bekleyenleri_temizle()
-                self.istekler.eskileri_temizle(retention.SAKLAMA_GUN)
-                self.islemler.eskileri_temizle(retention.SAKLAMA_GUN)
-                self.ziyaretciler.eskileri_temizle(retention.SAKLAMA_GUN)
-                self.kargolar.eskileri_temizle(retention.SAKLAMA_GUN)
+                self.istekler.eskileri_temizle(saklama)
+                self.islemler.eskileri_temizle(saklama)
+                self.ziyaretciler.eskileri_temizle(saklama)
+                self.kargolar.eskileri_temizle(saklama)
                 self.son_bakim = {k: v for k, v in r.items()}
             except Exception as e:  # bakim hatasi paneli durdurmasin
                 self.son_bakim = {"zaman": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "hata": str(e)}
             return self.son_bakim
 
+    def saklama_sureleri(self) -> tuple[int, int]:
+        """(arsiv_gun, saklama_gun) ayarlardan (KVKK). Arsive gecis saklama suresini asamaz."""
+        a = self.ayarlar.hepsi()
+        return min(a["arsiv_gun"], a["saklama_gun"]), a["saklama_gun"]
+
     def depolama(self):
-        return dict(retention.depolama_ozeti(self.kayit_klasoru), son_bakim=self.son_bakim)
+        arsiv, saklama = self.saklama_sureleri()
+        return dict(retention.depolama_ozeti(self.kayit_klasoru), son_bakim=self.son_bakim,
+                    arsiv_gun=arsiv, saklama_gun=saklama)
 
     def yerel_anahtari_yaz(self, yol=YEREL_ANAHTAR):
         """Baslat/durdur betikleri bu anahtarla konusur; yalnizca bu Windows kullanicisi okuyabilir."""

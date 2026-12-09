@@ -203,6 +203,23 @@ def test_panel_depolama_ve_arsiv_indirme():
     s.shutdown(); r.shutdown()
 
 
+def test_saklama_sureleri_ayarlardan():
+    from app.web import dashboard as P
+    p = P.simulasyon_paneli(tempfile.mkdtemp())  # gecici klasorlu panel (gercek veriye dokunmaz)
+    assert p.saklama_sureleri() == (retention.ARSIV_GUN, retention.SAKLAMA_GUN)
+    p.ayarlar.degistir({"arsiv_gun": 60, "saklama_gun": 45})
+    assert p.saklama_sureleri() == (45, 45)  # arsive gecis saklamayi asamaz
+    d = p.depolama()
+    assert (d["arsiv_gun"], d["saklama_gun"]) == (45, 45), d
+    for hatali in ({"saklama_gun": 10}, {"arsiv_gun": 0}, {"saklama_gun": "365"}):
+        try:
+            p.ayarlar.degistir(hatali)
+            assert False, hatali
+        except ValueError:
+            pass
+    assert "hata" not in p.bakim_calistir()
+
+
 if __name__ == "__main__":
     testler = [(ad, f) for ad, f in globals().items() if ad.startswith("test_")]
     hata = 0
