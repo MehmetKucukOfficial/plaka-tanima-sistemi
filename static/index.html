@@ -8,7 +8,7 @@
 document.documentElement.dataset.bsTheme = localStorage.getItem("tema") ||
   (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");</script>
 <link rel="stylesheet" href="/ui/bootstrap.min.css">
-<link rel="stylesheet" href="/ui/panel.css?v=8">
+<link rel="stylesheet" href="/ui/panel.css?v=10">
 </head>
 <body>
 <aside class="yan">
@@ -51,6 +51,20 @@ document.documentElement.dataset.bsTheme = localStorage.getItem("tema") ||
 
   <main class="sayfa">
     <div id="dogrula" hidden></div>
+    <div class="kart mb-3" id="sim-kart" hidden>
+      <div class="kart-baslik"><svg class="ikon"><use href="/ui/ikonlar.svg#i-arac"/></svg><h2>Simülasyon: kameraya araç gönder</h2></div>
+      <div class="kart-govde">
+        <form class="row g-2 align-items-end" id="sim-form" autocomplete="off">
+          <div class="col-sm-3"><label class="form-label small" for="sim-plaka">Plaka</label><input class="form-control" id="sim-plaka" name="plaka" placeholder="35 ABC 123"></div>
+          <div class="col-sm-3"><label class="form-label small" for="sim-yon">Araç</label><select class="form-select" id="sim-yon" name="yon">
+            <option value="giris">Yaklaşıyor (giriş)</option><option value="cikis">Uzaklaşıyor (çıkış)</option></select></div>
+          <div class="col-sm-3"><div class="form-check"><input class="form-check-input" type="checkbox" name="bulanik" id="sim-bulanik">
+            <label class="form-check-label" for="sim-bulanik">Plaka bulanık okunsun</label></div></div>
+          <div class="col-sm-3"><button class="btn btn-primary w-100">Gönder</button></div>
+        </form>
+        <div class="small text-secondary mt-2" id="sim-sonuc" role="status"></div>
+      </div>
+    </div>
     <!-- ============ ANA SAYFA ============ -->
     <section id="s-ana" hidden>
       <a class="alert alert-warning d-flex align-items-center gap-2 text-decoration-none" id="okuma-uyari" href="#ayarlar" hidden></a>
@@ -368,11 +382,11 @@ document.documentElement.dataset.bsTheme = localStorage.getItem("tema") ||
   <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Kapat"></button></div></div></div>
 
 <script src="/ui/bootstrap.bundle.min.js"></script>
-<script src="/ui/ortak.js?v=8"></script>
+<script src="/ui/ortak.js?v=9"></script>
 <script src="/hesabim.js"></script>
 <script src="/canli.js"></script>
 <script src="/ui/islemler.js?v=1"></script>
-<script src="/ui/panel.js?v=9"></script>
+<script src="/ui/panel.js?v=10"></script>
 <script src="/ui/panel-site.js?v=4"></script>
 </body>
 </html>

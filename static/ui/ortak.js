@@ -84,6 +84,13 @@ function dogrulaCiz(kutu, kartlar, sonra = () => {}) {
         el("div", { class: "d-flex gap-2" }, ac, hayir)));
   }));
 }
+// Simulasyon kipinde her ekranin ustunde sabit uyari: deneme verisi gercek sanilmasin
+function simulasyonBandi(acik) {
+  let b = $("#sim-bant");
+  if (!acik) { b?.remove(); return; }
+  if (!b) document.body.prepend(el("div", { id: "sim-bant", class: "sim-bant", role: "status" },
+    "SİMÜLASYON · gerçek kamera ve kapı kullanılmıyor, buradaki veriler deneme verisidir"));
+}
 // Durum isigi: renk ve yazi birlikte (yalniz renge guvenilmez)
 function pil(id, iyi, ad) {
   const p = $(id); if (!p) return;

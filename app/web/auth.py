@@ -75,6 +75,7 @@ YETKILER = {
     ("POST", "/api/site/kisi/cikar"): {YONETICI},
     ("POST", "/api/elle_gecis"): {YONETICI, GOREVLI},  # okunamayan plaka, aciklama zorunlu
     ("POST", "/api/dogrula"): {YONETICI, GOREVLI},  # emin olunamayan okuma: gorevli 'ac' ya da 'acma' der
+    ("POST", "/api/simulasyon/arac"): {YONETICI},  # yalnizca simulasyon kipinde (demo); gercek sistemde 400
     ("GET", "/api/ziyaretciler"): {YONETICI, GOREVLI},  # gorevli: en fazla son 7 gun
     ("POST", "/api/ziyaretci"): {YONETICI, GOREVLI},
     ("POST", "/api/ziyaretci/cikis"): {YONETICI, GOREVLI},

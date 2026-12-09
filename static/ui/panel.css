@@ -247,3 +247,7 @@ details.istek > summary::-webkit-details-marker { display: none; }
 /* Dogrula karti: emin olunamayan okuma, gorevli karar verir (sari kenar dikkat ceker) */
 .dogrula { border: 2px solid var(--bs-warning); }
 .dogrula .foto { width: 160px; height: 64px; object-fit: contain; border-radius: 6px; background: var(--bs-tertiary-bg); }
+/* Simulasyon bandi: her ekranin ustunde sabit, deneme verisi gercek sanilmasin */
+.sim-bant { position: sticky; top: 0; z-index: 1060; background: var(--bs-warning); color: #111827; text-align: center; font-weight: 600; padding: .35rem .75rem; font-size: .9rem; }
+/* 'hidden' ozelligi her zaman gizlesin: Bootstrap'in d-flex gibi !important siniflari onu ezmesin */
+[hidden] { display: none !important; }

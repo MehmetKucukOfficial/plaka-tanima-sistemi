@@ -19,6 +19,8 @@ izinli_plakalar.csv
 
 # Veritabani ve yedekler (kisisel veri)
 /data/
+# Simulasyon kipinin kendi verisi (dashboard.py --simulasyon)
+/simulasyon/
 
 # Kamera sifresi (DPAPI ile sifreli; yine de depoya girmez)
 kamera_kimlik.bin

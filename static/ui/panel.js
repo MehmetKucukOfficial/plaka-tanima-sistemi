@@ -27,7 +27,8 @@ async function durumYenile() {
     const d = await api("/api/durum");
     $("#d-kapi").hidden = d.kapi === undefined; pil("#d-kapi", d.kapi, "Kapı");
     pil("#d-kamera", d.kamera, "Kamera"); pil("#d-role", d.role, "Röle"); pil("#d-okuma", d.okuma_programi, "Plaka okuma");
-    $("#okuma-uyari").hidden = d.okuma_programi;
+    $("#okuma-uyari").hidden = d.okuma_programi || d.simulasyon;
+    simulasyonBandi(d.simulasyon); $("#sim-kart").hidden = !d.simulasyon;
     performansGoster(d.performans);
     dogrulaCiz($("#dogrula"), d.dogrula, () => { durumYenile(); gecisYenile().catch(() => {}); });
     if (d.okuma_programi && sekme === "ana") canli.baslat(); else if (canli.calisiyor) canliDurdur();
@@ -517,6 +518,19 @@ $("#bariyer-ac").addEventListener("click", async (ev) => {
   await kapiyiAc(() => { gecisYenile(); istatistikYenile(); });
   setTimeout(() => (d.disabled = false), 1500);
 });
+
+// --- Simulasyon: kameranin okumasi yerine elle plaka gonderilir (yalnizca --simulasyon ile acilan panelde) ---
+$("#sim-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const f = ev.target;
+  if (!f.plaka.value.trim()) { $("#sim-sonuc").textContent = "Önce plakayı yazın."; f.plaka.focus(); return; }
+  try {
+    const c = await api("/api/simulasyon/arac", { plaka: f.plaka.value, yon: f.yon.value, net: !f.bulanik.checked });
+    $("#sim-sonuc").textContent = `${(BARIYER_YAZI[c.sonuc] || "")} ${c.yazi || ""}`.trim();
+    durumYenile(); istatistikYenile(); gecisYenile().catch(() => {});
+  } catch (e) { $("#sim-sonuc").textContent = e.message; }
+});
+$("#sim-form").plaka.addEventListener("input", () => { $("#sim-sonuc").textContent = ""; });
 
 // --- Baslat ---
 const saatYaz = () => { $("#saat").textContent = new Date().toLocaleString("tr-TR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }); };

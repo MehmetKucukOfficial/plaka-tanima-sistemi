@@ -123,6 +123,7 @@ class Panel:
         self.saha_durumu = saha_durumu or self._yerel_durum
         self.islemler = IslemKaydi(self.liste.yol)
         # plaka okuma programinin emin olamadigi okumalar (verify_store.py); dosya veritabaninin yaninda
+        self.simulasyon = None  # simulasyon kipinde simulation.Simulator (simulasyon_paneli kurar)
         self.dogrulama = DogrulamaDeposu(os.path.join(os.path.dirname(os.path.abspath(self.liste.yol)), "dogrula.json"))
         self.yerel_anahtar = secrets.token_urlsafe(32)
         self.canli_url = canli_url
@@ -272,7 +273,7 @@ class Panel:
     def durum(self):
         return self.saha_durumu() | {"izinli_sayisi": len(self.liste.hepsi()), "saat": f"{datetime.now():%H:%M:%S}",
                                      "kopuk": self.izleyici.kopuklar(time.time()),
-                                     "dogrula": self.dogrulama.bekleyenler()}
+                                     "dogrula": self.dogrulama.bekleyenler(), "simulasyon": bool(self.simulasyon)}
 
     def _yerel_durum(self):
         """Kamera, role ve okuma programi; bu bilgisayardan bakilir."""
@@ -334,7 +335,8 @@ POST_YOLLARI = {
     "/api/okuma/baslat": "_p_okuma_baslat", "/api/okuma/durdur": "_p_okuma_durdur", "/api/okuma/kimlik_sil": "_p_kimlik_sil",
     "/api/bakim": "_p_bakim", "/api/bariyer/ac": "_p_bariyer_ac", "/api/ayarlar": "_p_ayarlar",
     "/api/site/daire": "_p_site_daire", "/api/site/kisi": "_p_site_kisi", "/api/site/kisi/cikar": "_p_site_kisi_cikar",
-    "/api/arac/durum": "_p_arac_durum", "/api/elle_gecis": "_p_elle_gecis", "/api/dogrula": "_p_dogrula", "/api/ziyaretci": "_p_ziyaretci",
+    "/api/arac/durum": "_p_arac_durum", "/api/elle_gecis": "_p_elle_gecis", "/api/dogrula": "_p_dogrula",
+    "/api/simulasyon/arac": "_p_simulasyon_arac", "/api/ziyaretci": "_p_ziyaretci",
     "/api/ziyaretci/cikis": "_p_ziyaretci_cikis", "/api/kargo": "_p_kargo", "/api/kargo/teslim": "_p_kargo_teslim",
 }
 
@@ -920,6 +922,13 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
             if sonuc == "HATA":
                 return self._json({"hata": f"Kayıt yazıldı ama kapı açılamadı: {panel.role.son_hata}"}, 502)
 
+        def _p_simulasyon_arac(self, veri, ip):
+            """Simulasyon: kameranin okumasi yerine panelden plaka gonderilir."""
+            if not panel.simulasyon:
+                raise ValueError("Simülasyon kipi kapalı")
+            return self._json({"tamam": True} | panel.simulasyon.arac(veri.get("plaka"), veri.get("yon", "giris"),
+                                                                      veri.get("net", True) is not False))
+
         def _p_ziyaretci(self, veri, ip):
             return self._json({"tamam": True, "no": panel.ziyaretciler.giris(veri, self._gorevli_adi())})
 
@@ -971,14 +980,54 @@ def sunucu_kur(panel: Panel, adres="127.0.0.1", port=8080, sertifika=None):
     return sunucu
 
 
+SIMULASYON_KLASORU = os.path.join(KLASOR, "simulasyon")
+
+
+def simulasyon_calistir(port: int):
+    """Simulasyon panelini acar. Bulut, e-posta uyarisi ve kamera programi calismaz; durdurma betigi
+    gercek panelle karismasin diye yerel anahtar yazilmaz."""
+    panel = simulasyon_paneli()
+    try:
+        sunucu = sunucu_kur(panel, port=port)
+    except OSError:
+        raise SystemExit(f"Port {port} kullanimda: simulasyon zaten acik olabilir (http://localhost:{port}).")
+    print(f"SIMULASYON calisiyor: http://localhost:{port}  (gercek kamera/role kullanilmaz; veri: {SIMULASYON_KLASORU})")
+    if not panel.hesaplar.yonetici_var_mi():
+        print("  Ilk giris: tarayicida bir yonetici hesabi olusturun (yalnizca simulasyonda gecerli).")
+    try:
+        sunucu.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+def simulasyon_paneli(klasor: str = SIMULASYON_KLASORU) -> Panel:
+    """Donanimsiz deneme paneli: ayri klasor, sahte role, kamera programi yok. Gercek veriye dokunmaz."""
+    from app.edge import simulation
+
+    data, kayit = os.path.join(klasor, "data"), os.path.join(klasor, "kayitlar")
+    os.makedirs(data, exist_ok=True)
+    os.makedirs(kayit, exist_ok=True)
+    panel = Panel(IzinliListe(os.path.join(data, "anpr.db"), os.path.join(data, "izinli_plakalar.csv")),
+                  simulation.SahteRole(), kayit, os.path.join(klasor, "onizleme.jpg"), canli_url=None,
+                  yonetici=simulation.SahteYonetici(), kimlik_dosyasi=None, saha_durumu=simulation.saha_durumu)
+    panel.simulasyon = simulation.Simulator(panel)
+    return panel
+
+
 def main():
     ap = argparse.ArgumentParser(description="Plaka tanima yonetim paneli")
-    ap.add_argument("--port", type=int, default=8080)
+    ap.add_argument("--simulasyon", action="store_true",
+                    help="Kamera ve role olmadan deneme (ayri veri klasoru, varsayilan port 8090)")
+    ap.add_argument("--port", type=int, default=None)
     ap.add_argument("--ag", action="store_true", help="Agdaki diger cihazlara HTTPS ile ac (once yonetici hesabi gerekir)")
     ap.add_argument("--https-port", type=int, default=8443)
     ap.add_argument("--otomatik-baslatma-yok", action="store_true",
                     help="Kayitli kamera sifresi olsa da plaka okumayi kendiliginden baslatma")
     a = ap.parse_args()
+    if a.simulasyon:
+        simulasyon_calistir(a.port or 8090)
+        return
+    a.port = a.port or 8080
     panel = Panel()
     try:
         yonetici_var = panel.hesaplar.yonetici_var_mi()
