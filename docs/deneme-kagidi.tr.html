@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Plaka Tanıma – Deneme Kâğıdı</title>
+<!-- Sahada ya da evde sistemi adım adım denemek için yazdırılacak tek sayfa (A4). PDF'i: deneme-kagidi.tr.pdf -->
+<style>
+  @page { size: A4; margin: 11mm 12mm; }
+  * { box-sizing: border-box; }
+  body { font-family: Arial, Helvetica, sans-serif; font-size: 10pt; color: #111; margin: 0; line-height: 1.35; }
+  h1 { font-size: 15pt; margin: 0; white-space: nowrap; }
+  .ust { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #111; padding-bottom: 4px; margin-bottom: 6px; }
+  .bilgi { font-size: 9pt; white-space: nowrap; margin-left: 6mm; }
+  .bilgi span { display: inline-block; min-width: 26mm; border-bottom: 1px solid #777; margin-left: 2px; }
+  h2 { font-size: 10.5pt; margin: 8px 0 3px; padding: 2px 6px; background: #e9e9e9; border-left: 4px solid #111; }
+  h2 small { font-weight: normal; font-size: 8.5pt; }
+  ul { margin: 2px 0; padding-left: 0; list-style: none; }
+  li { margin: 1.5px 0; }
+  .kutu { display: inline-block; width: 10px; height: 10px; border: 1.3px solid #111; margin-right: 5px; vertical-align: -1px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 3px; }
+  th, td { border: 1px solid #555; padding: 3.5px 4px; text-align: left; vertical-align: middle; }
+  th { background: #f3f3f3; font-size: 8.6pt; }
+  td.n { text-align: center; width: 8mm; }
+  td.c { text-align: center; }
+  .uyari { border: 1.5px solid #111; padding: 4px 6px; margin: 4px 0; font-weight: bold; }
+  .not { font-size: 8.5pt; color: #333; }
+  .iki { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+  .sonuc td { height: 8mm; white-space: nowrap; }
+  .cizgi { border-bottom: 1px solid #777; height: 7mm; }
+</style>
+</head>
+<body>
+
+<div class="ust">
+  <h1>Plaka Tanıma – Deneme Kâğıdı</h1>
+  <div class="bilgi">Tarih: <span></span> &nbsp; Yer: <span></span> &nbsp; Işık: gündüz / akşam / gece</div>
+</div>
+<p class="not" style="margin:0 0 4px">Her satırda sonucu işaretle: <b>✓</b> doğru, <b>✗</b> yanlış. Plakaları yazmana gerek yok. Kâğıt plakayla evde denerken odanın ışığını aç (kameranın kızılötesi ışığı kâğıtta parlama yapar).</p>
+
+<h2>0 · Hazırlık</h2>
+<div class="iki">
+<ul>
+  <li><span class="kutu"></span>Panelde kamera görüntüsü geliyor</li>
+  <li><span class="kutu"></span>"Bağlan ve başlat" basıldı, plaka okuma <b>çalışıyor</b></li>
+  <li><span class="kutu"></span>Deneme aracı (ya da kâğıt plaka) izinli listede</li>
+</ul>
+<ul>
+  <li><span class="kutu"></span>Ayarlar › Kapı türü: <b>Otomatik kepenk</b></li>
+  <li><span class="kutu"></span>Ayarlar › "Tek kapı: uzaklaşan araç çıkış" <b>açık</b></li>
+  <li><span class="kutu"></span>Ayarlar › Cihaz adresleri doğru (kamera / röle)</li>
+</ul>
+</div>
+
+<h2>1 · Sadece kamera <small>— röle kablosu takılı değil (kayıtta "hata" yazması normal)</small></h2>
+<table>
+  <tr><th>#</th><th>Ne yaptım</th><th>Beklenen panel kaydı</th><th style="width:15mm">1</th><th style="width:15mm">2</th><th style="width:15mm">3</th><th style="width:15mm">4</th><th style="width:15mm">5</th></tr>
+  <tr><td class="n">1a</td><td>İzinli araç kameraya <b>yaklaştı</b> (önü göründü)</td><td>giriş + plaka</td><td></td><td></td><td></td><td></td><td></td></tr>
+  <tr><td class="n">1b</td><td>İzinli araç kameradan <b>uzaklaştı</b> (arkası göründü)</td><td>çıkış (kamera) + plaka</td><td></td><td></td><td></td><td></td><td></td></tr>
+  <tr><td class="n">1c</td><td>Listede <b>olmayan</b> araç yaklaştı</td><td>izinsiz</td><td></td><td></td><td></td><td></td><td></td></tr>
+  <tr><td class="n">1d</td><td>Yan açıdan / hızlı geçiş</td><td>giriş, plaka doğru</td><td></td><td></td><td></td><td></td><td></td></tr>
+</table>
+
+<h2>2 · Röle bağlı, kepenk bağlı değil</h2>
+<table>
+  <tr><th>#</th><th>Ne yaptım</th><th>Beklenen</th><th style="width:15mm">1</th><th style="width:15mm">2</th><th style="width:15mm">3</th></tr>
+  <tr><td class="n">2a</td><td>İzinli araç girdi</td><td>Röle "tık-tık" (1 sn), ışığı yandı</td><td></td><td></td><td></td></tr>
+  <tr><td class="n">2b</td><td>İzinsiz araç girdi</td><td>Ses yok</td><td></td><td></td><td></td></tr>
+  <tr><td class="n">2c</td><td>İzinli araç çıktı (arkası göründü)</td><td>Ses yok, "çıkış" yazıldı</td><td></td><td></td><td></td></tr>
+  <tr><td class="n">2d</td><td>Plaka yarı kapalı / bulanık</td><td>Ekranda "doğrula" kartı; "Aç" deyince tık</td><td></td><td></td><td></td></tr>
+</table>
+
+<h2>3 · Kepenk bağlı <small>— elektrikçiyle birlikte</small></h2>
+<div class="uyari">⚠ Denemeden önce kepengin altında kimse ve hiçbir araç olmasın. Elin kumandanın STOP düğmesinde olsun.</div>
+<table>
+  <tr><th>#</th><th>Ne yaptım</th><th>Beklenen</th><th style="width:15mm">1</th><th style="width:15mm">2</th><th style="width:15mm">3</th></tr>
+  <tr><td class="n">3a</td><td>İzinli araç girdi</td><td>Kepenk tam açıldı</td><td></td><td></td><td></td></tr>
+  <tr><td class="n">3b</td><td>Kepenk açılırken ikinci araç geldi</td><td>Kepenk durmadı (30 sn ikinci sinyal yok)</td><td></td><td></td><td></td></tr>
+  <tr><td class="n">3c</td><td>Araç geçti, beklendi</td><td>Kepenk kendi süresinde kapandı</td><td></td><td></td><td></td></tr>
+</table>
+
+<h2>4 · Çıkış fotoseli <small>— elektrikçi DI2'ye bağladıktan sonra · Ayarlar › Çıkış fotoseli girişi: <b>DI2</b></small></h2>
+<table>
+  <tr><th>#</th><th>Ne yaptım</th><th>Beklenen</th><th style="width:15mm">1</th><th style="width:15mm">2</th><th style="width:15mm">3</th></tr>
+  <tr><td class="n">4a</td><td>Araç çıktı, plaka okundu</td><td>Tek "çıkış" kaydı (iki kez değil)</td><td></td><td></td><td></td></tr>
+  <tr><td class="n">4b</td><td>Araç çıktı, plaka okunmadı</td><td>Plakasız "çıkış"; içerideki sayı "tahmini"</td><td></td><td></td><td></td></tr>
+</table>
+
+<h2>Sonuç <small>— bu kâğıdın fotoğrafını Claude'a gönder, ayarları kamerana göre düzeltsin</small></h2>
+<table class="sonuc">
+  <tr><th style="width:42%">Toplam deneme / doğru</th><th>Yanlış olanlar (hangi satır, ne oldu?)</th></tr>
+  <tr><td>Giriş: ____ / ____ &nbsp; Çıkış: ____ / ____</td><td></td></tr>
+  <tr><td>İzinsiz: ____ / ____ &nbsp; Röle: ____ / ____</td><td></td></tr>
+</table>
+<div class="cizgi"></div>
+<div class="cizgi"></div>
+
+</body>
+</html>
