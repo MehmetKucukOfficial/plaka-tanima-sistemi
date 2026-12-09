@@ -18,6 +18,8 @@ try {
     Yaz "  Plaka okuma : panel cevap vermedi (zaten kapali olabilir)" "Yellow"
 }
 
+# Bekci gorevi (start_system.ps1 -Sessiz) bilerek kapatilan sistemi yeniden acmasin; 'Baslat' bu isareti siler
+Set-Content (Join-Path $proje "data\durduruldu.txt") (Get-Date -Format s) -ErrorAction SilentlyContinue
 $surecler = Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object { $_.CommandLine -match "dashboard\.py|anpr_service\.py" }
 foreach ($s in $surecler) { Stop-Process -Id $s.ProcessId -Force -ErrorAction SilentlyContinue }
 Start-Sleep -Milliseconds 800

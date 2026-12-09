@@ -4,7 +4,9 @@
 #  3) Calismiyorsa paneli kucultulmus pencerede baslatir (kayitli kamera sifresiyle plaka okuma kendiliginden baslar)
 #  4) Plaka okuma hazir olunca paneli tarayicida acar
 #  -Telefon: paneli evdeki aga da acar (HTTPS, 8443). Kapatmak icin: Durdur, sonra normal Baslat.
-param([switch]$Telefon)
+#  -Sessiz: bekci gorevi (Gorev Zamanlayici, 5 dk'da bir). Panel kapanmissa sessizce acar; tarayici
+#   acmaz, soru sormaz. 'Durdur' ile bilerek kapatildiysa (data\durduruldu.txt) dokunmaz.
+param([switch]$Telefon, [switch]$Sessiz)
 $ErrorActionPreference = "Continue"
 $Host.UI.RawUI.WindowTitle = "Plaka Tanima - Baslatiliyor"
 $proje = Split-Path -Parent $PSScriptRoot
@@ -24,6 +26,15 @@ function PortAcik($ip, $port, $ms = 1500) {
 function YerelBaslik { @{ "X-Yerel-Anahtar" = [string](Get-Content (Join-Path $proje "data\yerel_anahtar.txt") -ErrorAction SilentlyContinue) } }
 # /api/saglik giris istemez ve veri vermez
 function PanelCalisiyor { try { (Invoke-WebRequest "$api/api/saglik" -UseBasicParsing -TimeoutSec 3).StatusCode -eq 200 } catch { $false } }
+
+function Bitir($kod) { if (-not $Sessiz) { Read-Host "  Kapatmak icin Enter" }; exit $kod }
+
+$durdurIsareti = Join-Path $proje "data\durduruldu.txt"   # stop_system.ps1 yazar
+if ($Sessiz) {
+    if (Test-Path $durdurIsareti) { exit 0 }   # kullanici bilerek durdurdu
+} else {
+    Remove-Item $durdurIsareti -ErrorAction SilentlyContinue
+}
 
 Yaz ""
 Yaz "  PLAKA TANIMA SISTEMI" "Cyan"
@@ -52,12 +63,12 @@ if ($Telefon) {
 if (PanelCalisiyor) {
     Yaz "  Panel       : zaten calisiyor" "Green"
 } else {
-    if (-not (Test-Path $python)) { Yaz "  HATA: Python ortami bulunamadi ($python)" "Red"; Read-Host "  Kapatmak icin Enter"; exit 1 }
+    if (-not (Test-Path $python)) { Yaz "  HATA: Python ortami bulunamadi ($python)" "Red"; Bitir 1 }
     Yaz "  Panel       : baslatiliyor..."
     Start-Process -FilePath $python -ArgumentList $argumanlar -WorkingDirectory $proje -WindowStyle Minimized | Out-Null
     $bitis = (Get-Date).AddSeconds(30)
     while (-not (PanelCalisiyor) -and (Get-Date) -lt $bitis) { Start-Sleep -Milliseconds 500 }
-    if (-not (PanelCalisiyor)) { Yaz "  HATA: Panel 30 sn icinde acilmadi." "Red"; Read-Host "  Kapatmak icin Enter"; exit 1 }
+    if (-not (PanelCalisiyor)) { Yaz "  HATA: Panel 30 sn icinde acilmadi." "Red"; Bitir 1 }
     Yaz "  Panel       : calisiyor" "Green"
 }
 if ($Telefon) {
@@ -67,10 +78,12 @@ if ($Telefon) {
     if (-not (PortAcik "127.0.0.1" 8443)) {
         Yaz "  HATA: Telefon erisimi acilamadi. Once yonetici hesabi olusturulmus olmali." "Red"
         Yaz "  Sistemi normal acmak icin 'Plaka Tanima Baslat' kisayolunu kullanin." "Gray"
-        Read-Host "  Kapatmak icin Enter"; exit 1
+        Bitir 1
     }
     $telefonAdresi = "https://" + (& $python -c "from app.adapters import tls; print(tls.ag_adresi())") + ":8443"
 }
+
+if ($Sessiz) { exit 0 }   # bekci: panel acik, gerisi (tarayici, bekleme) gereksiz
 
 # 4) Plaka okuma
 Yaz "  Plaka okuma : bekleniyor..."
