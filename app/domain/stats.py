@@ -1,8 +1,8 @@
 """Panel ozeti: gecis satirlarindan bugunun sayilari, saatlik ve gunluk dagilim.
 
 Saf hesap: dosya ya da ag bilmez; satirlar (gecisler.csv sozlukleri) disaridan verilir.
-Elle acmalar (plaka '-') arac sayilmaz, ayri gosterilir. Fotoselin yazdigi cikislar (olay 'cikis ...')
-plakasizdir; 'cikis' olarak sayilir.
+Elle acmalar (plaka '-') arac sayilmaz, ayri gosterilir. Cikislar (olay 'cikis ...'): fotoselin yazdigi
+plakasizdir, kameranin yazdigi ('cikis (kamera)') plakalidir; ayni araca aitse bir kez sayilir.
 """
 from __future__ import annotations
 
@@ -16,19 +16,59 @@ def _sayi(deger, varsayilan=0.0) -> float:
         return varsayilan
 
 
+ESLESME_SN = 60  # fotosel cikisindan sonra bu kadar sn icinde kamera plakayi okursa ikisi ayni aractir
+
+
+def _zaman(s: dict) -> str:
+    return f"{s.get('tarih', '')} {s.get('saat', '')}"
+
+
+def _sn(z: str) -> float:
+    try:
+        return datetime.strptime(z, "%Y-%m-%d %H:%M:%S").timestamp()
+    except ValueError:
+        return 0.0
+
+
+def eslesen_fotoseller(satirlar: list[dict]) -> set[int]:
+    """Kameranin plakasini okudugu cikisla eslesen plakasiz fotosel cikislari (id(satir) kumesi).
+
+    Tek kapili sitede cikan arac once fotoseli keser, sonra kamera arkasini okur: ayni cikis iki kez
+    yazilir. Eslesen fotosel satiri sayimda yok sayilir. Her fotosel en fazla bir kamera cikisiyla eslesir.
+    """
+    cikislar = sorted((s for s in satirlar if (s.get("olay") or "").startswith("cikis")), key=_zaman)
+    bos: list[dict] = []  # henuz eslesmemis fotosel cikislari
+    eslesen: set[int] = set()
+    for s in cikislar:
+        plakasiz = s.get("plaka", "") in ("", "-")
+        if plakasiz and "fotosel" in (s.get("olay") or ""):
+            bos.append(s)
+        elif not plakasiz and "kamera" in (s.get("olay") or ""):
+            t = _sn(_zaman(s))
+            adaylar = [f for f in bos if 0 <= t - _sn(_zaman(f)) <= ESLESME_SN]
+            if adaylar:
+                eslesen.add(id(adaylar[0]))
+                bos.remove(adaylar[0])
+    return eslesen
+
+
 def iceride(satirlar: list[dict], simdi: datetime, saat: int = 24) -> dict:
     """Site icindeki araclar: son `saat` icinde kapisi acilarak giren ve cikisi gorulmeyen plakalar.
 
-    Cikista kamera olmadigindan fotosel cikislari plakasizdir: hangi aracin ciktigi bilinmez, sayi
-    bunlar kadar dusurulur ve 'tahmini' isaretlenir. Son 7 gundeki daha eski girisler 'cikisi bilinmiyor' sayilir.
+    Plakasi okunan cikis (kamera, elle) o plakayi iceriden cikarir. Plakasiz fotosel cikisinda hangi aracin
+    ciktigi bilinmez: sayi bunlar kadar dusurulur ve 'tahmini' isaretlenir. Son 7 gundeki daha eski
+    girisler 'cikisi bilinmiyor' sayilir.
     """
     sinir = f"{simdi - timedelta(hours=saat):%Y-%m-%d %H:%M:%S}"
     hafta = f"{simdi - timedelta(days=7):%Y-%m-%d %H:%M:%S}"  # daha eskisi artik ilgilendirmez
     son_giris: dict[str, str] = {}
     plakasiz = 0
-    for s in sorted(satirlar, key=lambda s: f"{s.get('tarih', '')} {s.get('saat', '')}"):
-        zaman, plaka, olay = f"{s.get('tarih', '')} {s.get('saat', '')}", s.get("plaka", ""), s.get("olay") or ""
+    eslesen = eslesen_fotoseller(satirlar)
+    for s in sorted(satirlar, key=_zaman):
+        zaman, plaka, olay = _zaman(s), s.get("plaka", ""), s.get("olay") or ""
         if olay.startswith("cikis"):
+            if id(s) in eslesen:
+                continue
             if plaka in ("", "-"):
                 plakasiz += zaman >= sinir
             else:
@@ -47,10 +87,11 @@ def ozet(satirlar: list[dict], simdi: datetime, gun_sayisi: int = 7) -> dict:
     gunluk = {g: {"tarih": g, "toplam": 0, "izinsiz": 0} for g in gunler}
     b = {"toplam": 0, "acilan": 0, "izinsiz": 0, "elle": 0, "hata": 0, "cikis": 0}
     plakalar, guvenler, okumalar = set(), [], []
+    eslesen = eslesen_fotoseller(satirlar)
     for s in satirlar:
         tarih, bariyer = s.get("tarih", ""), s.get("bariyer", "")
         if (s.get("olay") or "").startswith("cikis"):
-            b["cikis"] += tarih == bugun
+            b["cikis"] += tarih == bugun and id(s) not in eslesen  # ayni cikis fotosel + kamera iki kez sayilmasin
             continue
         elle = s.get("plaka", "") in ("", "-")
         if tarih == bugun:

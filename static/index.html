@@ -273,7 +273,12 @@ document.documentElement.dataset.bsTheme = localStorage.getItem("tema") ||
                 <label class="form-check-label" for="ikinci_arac">Daireye birden fazla araç eklenebilir</label></div></div>
               <div class="col-md-6"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="baglanti_epostasi" id="baglanti_epostasi">
                 <label class="form-check-label" for="baglanti_epostasi">Kamera/röle 2 dk koparsa yöneticilere e-posta</label></div></div>
-              <div class="col-md-6 text-end"><button class="btn btn-primary px-4">Kaydet</button></div>
+              <div class="col-md-6"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="kamera_cikis" id="kamera_cikis">
+                <label class="form-check-label" for="kamera_cikis">Tek kapı: kameradan uzaklaşan araç çıkış sayılır</label></div>
+                <div class="form-text">Arkası görünen araca kepenk sinyali gönderilmez, plakasıyla çıkış yazılır.</div></div>
+              <div class="col-md-3"><label class="form-label small">Fotoselden sonra çıkış sayma (sn)</label><input class="form-control" type="number" min="0" max="120" name="cikis_pencere_sn">
+                <div class="form-text">Fotosel çalıştıktan sonra yönü belirsiz okuma çıkış sayılır.</div></div>
+              <div class="col-md-3 text-end align-self-end"><button class="btn btn-primary px-4">Kaydet</button></div>
             </form>
           </div>
         </div></div>
@@ -367,6 +372,6 @@ document.documentElement.dataset.bsTheme = localStorage.getItem("tema") ||
 <script src="/canli.js"></script>
 <script src="/ui/islemler.js?v=1"></script>
 <script src="/ui/panel.js?v=8"></script>
-<script src="/ui/panel-site.js?v=3"></script>
+<script src="/ui/panel-site.js?v=4"></script>
 </body>
 </html>

@@ -42,6 +42,7 @@ from app.adapters.file_lock import kilitli  # noqa: E402
 from app.adapters.pass_store import SUTUNLAR, GecisDeposu  # noqa: E402
 from app.edge.motion_gate import AracSensoru, CikisFotoseli, HareketAlgilayici, IslemKapisi  # noqa: E402
 from app.domain.tracker import Takipci  # noqa: E402
+from app.domain.direction import YonBekletici, cikis_mi, yon  # noqa: E402
 
 KAMERA_IP = "192.168.1.211"
 AKIS = "stream0"  # stream0 = ana akis (3 MP), stream1 = dusuk cozunurluk
@@ -439,13 +440,21 @@ BARIYER_YAZI = {"ACILDI": ">> BARIYER ACILDI", "IZINLI_TEST": ">> izinli (test m
                 "IZINLI_ACILMADI": ">> izinli", "IZINSIZ": "XX IZINSIZ", "HATA": "!! BARIYER HATASI"}
 
 
-def olay_isle(tur, iz, kompakt, bilgi, bariyer=None):
+CIKIS_KAMERA = "cikis (kamera)"
+
+
+def olay_isle(tur, iz, kompakt, bilgi, bariyer=None, cikis=False):
+    """cikis=True: arac kameranin onunden uzaklasiyor; kepenge sinyal gitmez, 'cikis (kamera)' yazilir."""
     adet, uyum, ort = bilgi
     # Once bariyer (gecikme olmasin), sonra kayit
     if bariyer:
         kompakt = bariyer.listeden_duzelt(kompakt, iz.okumalar)
-    durum, aciklama = bariyer.karar(tur, iz.id, kompakt) if bariyer else ("", "")
-    iz.bariyer = durum
+    if cikis:
+        durum, aciklama = "", ""
+    else:
+        durum, aciklama = bariyer.karar(tur, iz.id, kompakt) if bariyer else ("", "")
+    iz.bariyer = "CIKIS" if cikis else durum
+    iz.cikis = cikis
     plaka = bicimle(kompakt)
     simdi = datetime.now()
     dosya = ""
@@ -457,15 +466,48 @@ def olay_isle(tur, iz, kompakt, bilgi, bariyer=None):
     ek = {"karar": "", "duzeltme": "  (duzeltildi)", "kapanis": "  (az okuma)"}[tur]
     ulke_ek = "" if ulke in ("", "Turkiye") else f"  [{ulke}]"
     bariyer_ek = f"   {BARIYER_YAZI.get(durum, durum)}: {aciklama}" if durum else ""
+    if cikis:
+        bariyer_ek = "   << CIKIS (arac uzaklasiyor, kepenge sinyal gonderilmedi)"
     print(f"[{simdi:%H:%M:%S}] PLAKA: {plaka}{ulke_ek}{ek}{bariyer_ek}")
-    csv_yaz([plaka, f"{simdi:%Y-%m-%d}", f"{simdi:%H:%M:%S}", ulke, durum, adet, f"{uyum:.2f}", f"{ort:.2f}", tur, dosya])
+    csv_yaz([plaka, f"{simdi:%Y-%m-%d}", f"{simdi:%H:%M:%S}", ulke, durum, adet, f"{uyum:.2f}", f"{ort:.2f}",
+             CIKIS_KAMERA if cikis else tur, dosya])
+
+
+def olaylari_isle(olaylar, bekletici: YonBekletici, bariyer, zaman: float):
+    """Takipci olaylarini aracin yonune gore isler (tek kapili site: giris ve cikis ayni kepenkten).
+
+    Ayar kapaliysa her okuma eskisi gibi giristir. Aciksa canli kararlar yon belli olana kadar kisa sure
+    bekletilir (direction.py); uzaklasan arac ya da fotoselden hemen sonraki belirsiz okuma cikis yazilir.
+    """
+    if not olaylar and not len(bekletici):
+        return
+    ayar = settings.Ayarlar(AYAR_DOSYASI).hepsi()
+    for olay in olaylar:
+        tur, iz = olay[0], olay[1]
+        if getattr(iz, "cikis", False):
+            continue  # bu arac cikis diye yazildi: duzeltme yeni kayit acmasin
+        if not ayar["kamera_cikis"]:
+            olay_isle(*olay, bariyer=bariyer)
+        elif tur == "kapanis":  # iz bitti, butun kutular elde
+            _yonlu_isle(olay, yon(iz.kutular), bariyer, ayar)
+        else:
+            bekletici.ekle(olay, zaman)
+    for olay, arac_yonu in bekletici.hazir(zaman, lambda o: o[1].kutular):
+        _yonlu_isle(olay, arac_yonu, bariyer, ayar)
+
+
+def _yonlu_isle(olay, arac_yonu, bariyer, ayar):
+    once = time.time() - _SON_FOTOSEL[0] if _SON_FOTOSEL[0] else None
+    olay_isle(*olay, bariyer=bariyer, cikis=cikis_mi(arac_yonu, once, ayar["cikis_pencere_sn"]))
 
 
 CIKIS_OLAYI = "cikis (fotosel)"
+_SON_FOTOSEL = [0.0]  # cikis fotoselinin son calistigi an (time.time); kamera okumasini cikisa baglamak icin
 
 
 def cikis_yaz():
     """Cikis fotoseli bir arac gordu: plakasi bilinmeyen bir cikis kaydi (bariyeri fotosel kendisi acar)."""
+    _SON_FOTOSEL[0] = time.time()
     simdi = datetime.now()
     print(f"[{simdi:%H:%M:%S}] CIKIS (fotosel)")
     csv_yaz(["-", f"{simdi:%Y-%m-%d}", f"{simdi:%H:%M:%S}", "", "", "", "", "", CIKIS_OLAYI, ""])
@@ -708,6 +750,7 @@ def canli(alpr: ALPR, pencere: bool = True):
     olcum = Olcum(kamera_sayaci=lambda: kamera.alinan)
     son_gosterilen, son_islem_zamani, son_onizleme, islem_ms = 0.0, 0.0, 0.0, 0.0
     parca_sirasi = 0  # canli modda her karede bir parca, sirayla
+    bekletici = YonBekletici()  # yonu henuz belli olmayan kararlar (giris mi cikis mi)
     tespitler = []
     pencere_adi = "Plaka okuma - q: cikis"
     print("Hazir. Okunan plakalar asagida listelenir; kayitlar/ klasorune ve gecisler.csv'ye yazilir. Cikis: pencerede q")
@@ -742,11 +785,12 @@ def canli(alpr: ALPR, pencere: bool = True):
                 for ham, guven, kompakt, kutu, net, ulke, kesin in tespitler:
                     oy = kompakt if (kompakt and guven >= MIN_OKUMA_GUVENI) else None
                     girdi.append((oy, guven, kutu, plaka_kirp(kare, kutu) if oy else None, ulke, kesin and bool(oy)))
-                for olay in takipci.guncelle(girdi, zaman):
-                    olay_isle(*olay, bariyer=bariyer)
+                olaylari_isle(takipci.guncelle(girdi, zaman), bekletici, bariyer, zaman)
                 olcum.islem(islem_ms)
-            elif not takipci.izler:
-                tespitler = []  # eski kutular ekranda kalmasin
+            else:
+                olaylari_isle([], bekletici, bariyer, zaman)  # bekleyen karar varsa suresi dolsun
+                if not takipci.izler:
+                    tespitler = []  # eski kutular ekranda kalmasin
 
             # Cizim pahalidir: burada yalnizca pencere ya da onizleme icin; canli goruntuyu YayinUretici cizer
             sahne = (tuple(takipci.izler), tespitler, islem_ms, f"{kapi.sebep} | {olcum.ozet()}")
@@ -767,8 +811,7 @@ def canli(alpr: ALPR, pencere: bool = True):
         pass
     finally:
         # Kapanirken acik izleri de degerlendir
-        for olay in takipci.guncelle([], time.time() + 3600):
-            olay_isle(*olay, bariyer=bariyer)
+        olaylari_isle(takipci.guncelle([], time.time() + 3600), bekletici, bariyer, time.time() + 3600)
         if bariyer.role is not None:
             bariyer.role.kapat(BARIYER_KANAL)  # cikista bariyer rolesi acik kalmasin
         if uretici is not None:

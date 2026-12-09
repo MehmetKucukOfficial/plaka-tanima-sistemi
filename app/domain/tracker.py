@@ -65,6 +65,7 @@ class Iz:
     karar_bilgi: tuple | None = None                 # (adet, uyum, ort_guven)
     ulkeler: Counter = field(default_factory=Counter)  # ulke tahminleri (TR / yabanci plaka)
     kesin_sayac: Counter = field(default_factory=Counter)  # plaka -> kac karede 'kesin' okundu
+    kutular: list = field(default_factory=list)      # [(zaman, kutu)]: aracin yonu icin (direction.py)
 
     def ekle(self, kompakt: str, guven: float, parca=None, ulke: str | None = None):
         self.okumalar.append((kompakt, guven))
@@ -170,6 +171,9 @@ class Takipci:
                 self.izler.append(iz)
             kullanilan.add(id(iz))
             iz.kutu, iz.son = kutu, zaman
+            iz.kutular.append((zaman, kutu))
+            if len(iz.kutular) > 60:  # uzun duran aracta liste sismesin; ilk kutular yon icin kalir
+                del iz.kutular[2:32]
             if kompakt:
                 iz.ekle(kompakt, guven, parca, ulke)
                 if kesin:

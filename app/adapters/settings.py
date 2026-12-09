@@ -20,6 +20,9 @@ VARSAYILAN = {
     "arac_hakki": 2,          # daire basina varsayilan aktif arac sayisi
     "ikinci_arac": True,      # False: daireye ikinci arac eklenemez
     "baglanti_epostasi": True,  # kamera/role 2 dk kopuk kalirsa yoneticilere e-posta
+    # Tek kapili site: kameranin onunden uzaklasan arac (arkasi gorunen) cikis sayilir, kepenge sinyal gitmez
+    "kamera_cikis": True,
+    "cikis_pencere_sn": 20,   # cikis fotoseli calistiktan sonra bu kadar sn yonu belirsiz okuma cikis sayilir
 }
 
 # alan -> (tur, en az, en cok) ya da izin verilen degerler
@@ -31,6 +34,8 @@ _KURALLAR = {
     "arac_hakki": (int, 1, 20),
     "ikinci_arac": (bool,),
     "baglanti_epostasi": (bool,),
+    "kamera_cikis": (bool,),
+    "cikis_pencere_sn": (int, 0, 120),
 }
 
 
