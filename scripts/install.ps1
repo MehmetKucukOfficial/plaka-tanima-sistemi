@@ -113,6 +113,21 @@ if (Test-Path $modeller) {
     Yaz "  Modeller    : pakette yok, ilk acilista internetten indirilecek" "Yellow"
 }
 
+# 4b) Cihaz agi: kamera/role icin 2. Ethernet girisine sabit adres (internet girisine dokunmaz)
+$agBetigi = Join-Path $Hedef "scripts\setup_device_network.ps1"
+if ($Deneme) {
+    & $agBetigi -Deneme
+} else {
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $agBetigi
+    if ($LASTEXITCODE -eq 0 -and (Read-Host "  Kamera 10.77.0.11, role 10.77.0.12 adresine ayarlandi mi? Ayarlara yazayim mi? (E/H)") -match "^[EeYy]") {
+        New-Item -ItemType Directory -Force (Join-Path $Hedef "data") | Out-Null
+        Push-Location $Hedef   # 'app' paketi bu klasorden yuklenir
+        & $venvPython -c "from app.adapters import settings; settings.Ayarlar('data/ayarlar.json').degistir({'kamera_ip': '10.77.0.11', 'role_ip': '10.77.0.12'})"
+        Pop-Location
+        if ($LASTEXITCODE -eq 0) { Yaz "  Ayarlar     : kamera 10.77.0.11, role 10.77.0.12" "Green" }
+    }
+}
+
 # 5) Kisayollar
 $kabuk = New-Object -ComObject WScript.Shell
 function Kisayol($klasor, $ad, $betik, $ek = "") {
