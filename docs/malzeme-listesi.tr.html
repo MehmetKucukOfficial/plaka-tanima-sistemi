@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plaka Tanıma – Kurulum Malzeme Listesi</title>
+<!-- Bir site kurulumu icin alinacak malzemeler (A4 tek sayfa). PDF'i: malzeme-listesi.tr.pdf
+     Ekranda doldurulabilir: satira dokun -> "alındı" isareti; metre/adet kutulari yazilir.
+     Bilgiler bu tarayicida saklanir (localStorage), hicbir yere gonderilmez. -->
+<style>
+  @page { size: A4; margin: 11mm 12mm; }
+  * { box-sizing: border-box; }
+  body { font-family: Arial, Helvetica, sans-serif; font-size: 10pt; color: #111; margin: 0; line-height: 1.35; }
+  .ust { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #111; padding-bottom: 4px; margin-bottom: 6px; }
+  h1 { font-size: 15pt; margin: 0; white-space: nowrap; }
+  .bilgi { font-size: 9pt; white-space: nowrap; margin-left: 6mm; }
+  .bilgi span { display: inline-block; min-width: 30mm; border-bottom: 1px solid #777; margin-left: 2px; }
+  h2 { font-size: 10.5pt; margin: 9px 0 3px; padding: 2px 6px; background: #e9e9e9; border-left: 4px solid #111; }
+  h2 small { font-weight: normal; font-size: 8.5pt; }
+  table { width: 100%; border-collapse: collapse; margin-top: 3px; }
+  th, td { border: 1px solid #555; padding: 3.5px 5px; text-align: left; vertical-align: middle; }
+  th { background: #f3f3f3; font-size: 8.6pt; }
+  td.al { width: 9mm; text-align: center; }
+  td.miktar { width: 24mm; }
+  .kutu { display: inline-block; width: 11px; height: 11px; border: 1.3px solid #111; }
+  .not { font-size: 8.5pt; color: #333; }
+  .uyari { border: 1.5px solid #111; padding: 4px 6px; margin: 6px 0; font-weight: bold; }
+  .olcu td { height: 8mm; }
+  /* Ekranda doldurma */
+  tr.secilir { cursor: pointer; user-select: none; }
+  tr.alindi td { background: #e6f6ea; }
+  tr.alindi .kutu { background: #0a7a2f; border-color: #0a7a2f; box-shadow: inset 0 0 0 2px #fff; }
+  [contenteditable] { outline: none; cursor: text; }
+  [contenteditable]:empty::before { content: attr(data-ipucu); color: #aaa; }
+  .araclar { display: flex; gap: 8px; margin: 10px 0 4px; }
+  .araclar button { font: inherit; padding: 8px 14px; border: 1px solid #555; background: #f3f3f3; border-radius: 6px; }
+  @media print { .araclar { display: none; } [contenteditable]:empty::before { content: ""; } }
+  @media screen and (max-width: 700px) {
+    body { padding: 10px; font-size: 11pt; }
+    .ust { flex-direction: column; align-items: flex-start; gap: 4px; }
+    h1, .bilgi { white-space: normal; margin-left: 0; }
+    table { display: block; overflow-x: auto; }
+    td { padding: 8px 5px; }
+    .kutu { width: 16px; height: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="ust">
+  <h1>Kurulum Malzeme Listesi</h1>
+  <div class="bilgi">Site: <span></span> &nbsp; Tarih: <span></span></div>
+</div>
+<p class="not" style="margin:0 0 4px">Elde olanlar: <b>kamera (OPAX), röle kartı (Waveshare), switch, Lenovo mini bilgisayar.</b>
+Aldığın satıra dokun (yeşil = alındı). Metre / adet kutusuna dokunup yaz.</p>
+
+<h2>1 · Önce sahada ölç <small>— her mesafeye %20 pay ekle</small></h2>
+<table class="olcu">
+  <tr><th>Mesafe</th><th style="width:30mm">Ölçülen (m)</th><th style="width:30mm">+%20 (m)</th></tr>
+  <tr><td>A · Kamera → switch'in duracağı yer</td><td></td><td></td></tr>
+  <tr><td>B · Switch'in yeri → kepenk kumanda kutusu</td><td></td><td></td></tr>
+  <tr><td>C · Çıkış fotoseli → switch'in yeri</td><td></td><td></td></tr>
+</table>
+
+<h2>2 · Mutlaka gerekenler</h2>
+<table class="liste">
+  <tr><th>✓</th><th>Malzeme</th><th>Ne için</th><th>Metre / adet</th></tr>
+  <tr><td class="al"><span class="kutu"></span></td><td><b>Dış ortam Cat6 kablo</b> (UV dayanımlı)</td><td>Kamera → switch. Tek parça, ek yok, en fazla 100 m</td><td class="miktar" data-ipucu="A kadar"></td></tr>
+  <tr><td class="al"><span class="kutu"></span></td><td><b>RJ45 jak + pense</b> (ya da hazır uçlu kablo)</td><td>Kablo uçları; birkaç yedek</td><td class="miktar" data-ipucu="~10 jak"></td></tr>
+  <tr><td class="al"><span class="kutu"></span></td><td><b>Kısa Ethernet kablosu</b> (1–2 m)</td><td>Switch → mini bilgisayar, switch → röle kartı</td><td class="miktar" data-ipucu="2–3 adet"></td></tr>
+  <tr><td class="al"><span class="kutu"></span></td><td><b>Kamera bağlantı aparatı</b> (duvar/direk)</td><td>Kamerayı 1,5–2,5 m yüksekliğe sabitlemek</td><td class="miktar" data-ipucu="1"></td></tr>
+  <tr><td class="al"><span class="kutu"></span></td><td><b>Dış ortam bağlantı kutusu</b> (IP66)</td><td>Kameranın kablo eklerini yağmurdan korumak</td><td class="miktar" data-ipucu="1"></td></tr>
+  <tr><td class="al"><span class="kutu"></span></td><td><b>2 damarlı kablo</b> 0,75 mm²</td><td>Röle kartı → kepenk kumanda kutusu ("aç" ucu)</td><td class="miktar" data-ipucu="B kadar"></td></tr>
+  <tr><td class="al"><span class="kutu"></span></td><td><b>2 damarlı kablo</b> 0,75 mm²</td><td>Çıkış fotoseli → röle kartı DI2 girişi</td><td class="miktar" data-ipucu="C kadar"></td></tr>
+  <tr><td class="al"><span class="kutu"></span></td><td><b>Plastik pano kutusu</b></td><td>Röle kartı, switch, priz içine</td><td class="miktar" data-ipucu="1"></td></tr>
+  <tr><td class="al"><span class="kutu"></span></td><td><b>Grup priz</b></td><td>Switch, mini bilgisayar, adaptörler</td><td class="miktar" data-ipucu="1"></td></tr>
+  <tr><td class="al"><span class="kutu"></span></td><td><b>Kablo kanalı / spiral boru, kelepçe, dübel-vida</b></td><td>Kabloları düzgün ve korumalı geçirmek</td><td class="miktar" data-ipucu="A+B+C"></td></tr>
+</table>
+
+<h2>3 · Duruma göre gerekenler <small>— önce etiketlere bak</small></h2>
+<table class="liste">
+  <tr><th>✓</th><th>Malzeme</th><th>Ne zaman gerekir</th><th>Metre / adet</th></tr>
+  <tr><td class="al"><span class="kutu"></span></td><td><b>12 V adaptör</b> (kamera için)</td><td>Kamera etiketinde "PoE" yoksa ya da switch PoE değilse</td><td class="miktar" data-ipucu="1"></td></tr>
+  <tr><td class="al"><span class="kutu"></span></td><td><b>12 V adaptör</b> (röle kartı için, 7–36 V olur)</td><td>Switch PoE değilse</td><td class="miktar" data-ipucu="1"></td></tr>
+  <tr><td class="al"><span class="kutu"></span></td><td><b>USB-Ethernet çevirici</b></td><td>Mini bilgisayarda tek Ethernet var ve Wi-Fi yoksa</td><td class="miktar" data-ipucu="1"></td></tr>
+  <tr><td class="al"><span class="kutu"></span></td><td><b>UPS</b> (600–850 VA)</td><td>Önerilir: elektrik kesilince sistem kapanmasın</td><td class="miktar" data-ipucu="1"></td></tr>
+  <tr><td class="al"><span class="kutu"></span></td><td><b>Ekran, klavye, fare</b></td><td>Mini bilgisayarı ilk kurarken (evdekiler olur)</td><td class="miktar" data-ipucu="ödünç"></td></tr>
+</table>
+
+<div class="uyari">⚠ Röleyi kepenk kumanda kutusuna bağlamak 220 V'luk kutunun içinde iştir: bu kısmı mutlaka elektrikçi yapsın.</div>
+
+<h2>Notlar</h2>
+<div class="notlar" style="border-bottom:1px solid #777; min-height:8mm" data-ipucu="dokun, yaz"></div>
+
+<div class="araclar">
+  <button type="button" id="yazdir">Yazdır / PDF</button>
+  <button type="button" id="temizle">Hepsini temizle</button>
+</div>
+
+<script>
+// Ekranda doldurma: satira dokununca "alindi", olcu/miktar/not alanlari yazilir. Hepsi bu tarayicida kalir.
+(function () {
+  const ANAHTAR = "malzeme-listesi-v1";
+  const satirlar = [...document.querySelectorAll("table.liste tr")].filter((tr) => tr.querySelector("td.al"));
+  const yazilar = [];
+  document.querySelectorAll(".bilgi span").forEach((s, i) => { s.dataset.ipucu = i ? "tarih" : "site adı"; yazilar.push(s); });
+  document.querySelectorAll(".olcu tr").forEach((tr, i) => {
+    if (i) [...tr.children].slice(1).forEach((td) => { td.dataset.ipucu = "m"; yazilar.push(td); });
+  });
+  document.querySelectorAll("td.miktar, .notlar").forEach((el) => yazilar.push(el));
+  yazilar.forEach((el) => {
+    el.contentEditable = "true";
+    el.addEventListener("click", (e) => e.stopPropagation());   // yazarken satir isareti degismesin
+    el.addEventListener("input", kaydet);
+  });
+  satirlar.forEach((tr) => {
+    tr.classList.add("secilir");
+    tr.addEventListener("click", () => { tr.classList.toggle("alindi"); kaydet(); });
+  });
+
+  function kaydet() {
+    try {
+      localStorage.setItem(ANAHTAR, JSON.stringify({
+        a: satirlar.map((tr) => tr.classList.contains("alindi")),
+        y: yazilar.map((el) => el.textContent),
+      }));
+    } catch (e) { /* saklama kapali: isaretler yalnizca sayfa acikken durur */ }
+  }
+  try {
+    const k = JSON.parse(localStorage.getItem(ANAHTAR) || "null");
+    if (k) {
+      satirlar.forEach((tr, i) => tr.classList.toggle("alindi", !!k.a[i]));
+      yazilar.forEach((el, i) => { el.textContent = k.y[i] || ""; });
+    }
+  } catch (e) { /* bozuk ya da kapali saklama: bos listeyle baslanir */ }
+
+  document.getElementById("yazdir").addEventListener("click", () => window.print());
+  document.getElementById("temizle").addEventListener("click", () => {
+    if (!confirm("Tüm işaretler ve yazılar silinsin mi?")) return;
+    try { localStorage.removeItem(ANAHTAR); } catch (e) { /* saklama kapali */ }
+    location.reload();
+  });
+})();
+</script>
+</body>
+</html>
