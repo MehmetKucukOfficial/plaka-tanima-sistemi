@@ -2,8 +2,11 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plaka Tanıma – Deneme Kâğıdı</title>
-<!-- Sahada ya da evde sistemi adım adım denemek için yazdırılacak tek sayfa (A4). PDF'i: deneme-kagidi.tr.pdf -->
+<!-- Sahada ya da evde sistemi adım adım denemek için tek sayfa (A4). PDF'i: deneme-kagidi.tr.pdf
+     Ekranda (telefon/bilgisayar) doldurulabilir: deneme kutusuna dokun -> ✓ -> ✗ -> boş. Yazılanlar bu
+     tarayıcıda saklanır (localStorage); sayfa kapanıp açılınca kaybolmaz. Yazdırınca dolu hali çıkar. -->
 <style>
   @page { size: A4; margin: 11mm 12mm; }
   * { box-sizing: border-box; }
@@ -27,6 +30,27 @@
   .iki { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
   .sonuc td { height: 8mm; white-space: nowrap; }
   .cizgi { border-bottom: 1px solid #777; height: 7mm; }
+  /* Doldurulabilir alanlar */
+  td.deneme { text-align: center; font-size: 13pt; font-weight: bold; cursor: pointer; user-select: none; }
+  td.deneme.ok { color: #0a7a2f; background: #e6f6ea; }
+  td.deneme.hata { color: #b3261e; background: #fbe9e7; }
+  li.isaret { cursor: pointer; user-select: none; }
+  li.isaret.var .kutu { background: #111; box-shadow: inset 0 0 0 2px #fff; }
+  [contenteditable] { outline: none; }
+  [contenteditable]:empty::before { content: attr(data-ipucu); color: #aaa; }
+  .araclar { display: flex; gap: 8px; margin: 10px 0 4px; }
+  .araclar button { font: inherit; padding: 8px 14px; border: 1px solid #555; background: #f3f3f3; border-radius: 6px; }
+  @media print { .araclar { display: none; } }
+  @media screen and (max-width: 700px) {
+    body { padding: 10px; font-size: 11pt; }
+    .ust { flex-direction: column; align-items: flex-start; gap: 4px; }
+    h1, .bilgi { white-space: normal; margin-left: 0; }
+    .iki { grid-template-columns: 1fr; }
+    li { padding: 5px 0; }
+    .kutu { width: 16px; height: 16px; }
+    table { display: block; overflow-x: auto; }
+    td.deneme { min-width: 40px; height: 40px; }
+  }
 </style>
 </head>
 <body>
@@ -93,6 +117,68 @@
 </table>
 <div class="cizgi"></div>
 <div class="cizgi"></div>
+
+<div class="araclar">
+  <button type="button" id="yazdir">Yazdır / PDF</button>
+  <button type="button" id="temizle">Hepsini temizle</button>
+</div>
+
+<script>
+// Ekranda doldurma: deneme kutusu ✓ / ✗ / bos dongusu, hazirlik maddeleri isaret, yazi alanlari elle yazilir.
+// Hepsi bu tarayicida saklanir; sunucuya bir sey gonderilmez.
+(function () {
+  const ANAHTAR = "deneme-kagidi-v1";
+  const SIRA = ["", "✓", "✗"], SINIF = { "✓": "ok", "✗": "hata" };
+  const denemeler = [], isaretler = [], yazilar = [];
+
+  // Deneme kutulari: "Ne yaptım / Beklenen" sonrasindaki bos hucreler (sonuç tablosu haric)
+  document.querySelectorAll("table:not(.sonuc) tr").forEach((tr) => {
+    [...tr.querySelectorAll("td")].slice(3).forEach((td) => { td.classList.add("deneme"); denemeler.push(td); });
+  });
+  document.querySelectorAll(".iki li").forEach((li) => { li.classList.add("isaret"); isaretler.push(li); });
+  document.querySelectorAll(".bilgi span").forEach((s, i) => { s.dataset.ipucu = i ? "yer" : "tarih"; yazilar.push(s); });
+  document.querySelectorAll(".sonuc tr").forEach((tr, i) => {
+    if (i) { const td = tr.children[1]; td.dataset.ipucu = "dokun, yaz"; yazilar.push(td); }
+  });
+  document.querySelectorAll(".cizgi").forEach((d) => { d.dataset.ipucu = "not"; yazilar.push(d); });
+  yazilar.forEach((el) => { el.contentEditable = "true"; el.addEventListener("input", kaydet); });
+
+  function ciz(td, deger) {
+    td.textContent = deger;
+    td.classList.remove("ok", "hata");
+    if (SINIF[deger]) td.classList.add(SINIF[deger]);
+  }
+  function kaydet() {
+    try {
+      localStorage.setItem(ANAHTAR, JSON.stringify({
+        d: denemeler.map((td) => td.textContent),
+        i: isaretler.map((li) => li.classList.contains("var")),
+        y: yazilar.map((el) => el.textContent),
+      }));
+    } catch (e) { /* saklama kapali (gizli sekme vb.): isaretler yalnizca sayfa acikken durur */ }
+  }
+  denemeler.forEach((td) => td.addEventListener("click", () => {
+    ciz(td, SIRA[(SIRA.indexOf(td.textContent) + 1) % SIRA.length]); kaydet();
+  }));
+  isaretler.forEach((li) => li.addEventListener("click", () => { li.classList.toggle("var"); kaydet(); }));
+
+  try {
+    const k = JSON.parse(localStorage.getItem(ANAHTAR) || "null");
+    if (k) {
+      denemeler.forEach((td, i) => ciz(td, k.d[i] || ""));
+      isaretler.forEach((li, i) => li.classList.toggle("var", !!k.i[i]));
+      yazilar.forEach((el, i) => { el.textContent = k.y[i] || ""; });
+    }
+  } catch (e) { /* bozuk kayit: bos kagitla baslanir */ }
+
+  document.getElementById("yazdir").addEventListener("click", () => window.print());
+  document.getElementById("temizle").addEventListener("click", () => {
+    if (!confirm("Tüm işaretler ve yazılar silinsin mi?")) return;
+    try { localStorage.removeItem(ANAHTAR); } catch (e) { /* saklama kapali */ }
+    location.reload();
+  });
+})();
+</script>
 
 </body>
 </html>
