@@ -33,3 +33,5 @@ OpaxCamera.jpeg
 
 # Gunluk dosyalari
 *.log
+# Kurulum paketi ciktisi (scripts/build_package.ps1)
+/dist/
