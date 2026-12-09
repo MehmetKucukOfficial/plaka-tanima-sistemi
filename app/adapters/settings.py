@@ -5,6 +5,7 @@ yapilan degisiklik okumayi yeniden baslatmadan gecerli olur. Dosya yoksa ya da b
 """
 from __future__ import annotations
 
+import ipaddress
 import json
 import os
 
@@ -27,6 +28,10 @@ VARSAYILAN = {
     # saklama_gun dolunca gecis, fotograf, islem kaydi, ziyaretci ve kargo kayitlari silinir
     "arsiv_gun": 30,
     "saklama_gun": 365,
+    # Cihaz adresleri. Kamera ve role ayri bir cihaz aginda (2. Ethernet) olabilir; degisiklik plaka
+    # okuma ve panel yeniden baslayinca gecerli olur.
+    "kamera_ip": "192.168.1.211",
+    "role_ip": "192.168.1.200",
 }
 
 # alan -> (tur, en az, en cok) ya da izin verilen degerler
@@ -42,6 +47,8 @@ _KURALLAR = {
     "cikis_pencere_sn": (int, 0, 120),
     "arsiv_gun": (int, 7, 365),
     "saklama_gun": (int, 30, 3650),
+    "kamera_ip": ("ip",),
+    "role_ip": ("ip",),
 }
 
 
@@ -60,6 +67,15 @@ def denetle(degisiklik: dict) -> dict:
         elif kural[0] is int:
             if isinstance(deger, bool) or not isinstance(deger, int) or not kural[1] <= deger <= kural[2]:
                 raise ValueError(f"{ad}: {kural[1]}-{kural[2]} arasında tam sayı olmalı")
+        elif kural[0] == "ip":
+            # Yalnizca yerel ag adresi: panelden internetteki bir adrese baglanilmasin
+            try:
+                adres = ipaddress.IPv4Address(deger if isinstance(deger, str) else "")
+            except ValueError:
+                raise ValueError(f"{ad}: 192.168.1.211 gibi bir IP adresi olmalı") from None
+            if not adres.is_private or adres.is_loopback or adres.is_link_local:
+                raise ValueError(f"{ad}: yerel ağ adresi olmalı (192.168.x.x, 10.x.x.x, 172.16-31.x.x)")
+            deger = str(adres)
         elif deger not in kural:
             raise ValueError(f"{ad}: {', '.join(kural)} olmalı")
         temiz[ad] = deger

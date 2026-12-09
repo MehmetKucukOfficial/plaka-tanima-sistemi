@@ -52,7 +52,7 @@ def test_dongu_hatada_durmaz_ve_kimlik_yazdirmaz():
     sureler, eski = [], c.Kamera
     sirali = [Sahte(SIMDI.replace(year=2018), "<Fault>gizliAd</Fault>"), None]
 
-    def kamera(*_):
+    def kamera(*_, **__):
         k = sirali.pop(0)
         if k is None:
             raise OSError("gizliAd")

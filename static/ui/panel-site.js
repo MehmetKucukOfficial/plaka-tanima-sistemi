@@ -128,7 +128,7 @@ $("#rapor-yazdir").addEventListener("click", async () => { await raporGoster(); 
 async function ayarYenile() {
   const a = await api("/api/ayarlar"), f = $("#ayar-form");
   if (f.contains(document.activeElement)) return;
-  for (const k of ["kapi_turu", "kepenk_kilit_sn", "darbe_ms", "cikis_girisi", "arac_hakki", "cikis_pencere_sn", "arsiv_gun", "saklama_gun"]) f.elements[k].value = a[k];
+  for (const k of ["kapi_turu", "kepenk_kilit_sn", "darbe_ms", "cikis_girisi", "arac_hakki", "cikis_pencere_sn", "arsiv_gun", "saklama_gun", "kamera_ip", "role_ip"]) f.elements[k].value = a[k];
   f.ikinci_arac.checked = a.ikinci_arac; f.baglanti_epostasi.checked = a.baglanti_epostasi; f.kamera_cikis.checked = a.kamera_cikis;
   f.querySelector("[data-kepenk]").hidden = a.kapi_turu !== "kepenk";
 }
@@ -140,7 +140,8 @@ $("#ayar-form").addEventListener("submit", async (ev) => {
     await api("/api/ayarlar", { kapi_turu: f.kapi_turu.value, kepenk_kilit_sn: sayi("kepenk_kilit_sn"), darbe_ms: sayi("darbe_ms"),
                                 cikis_girisi: sayi("cikis_girisi"), arac_hakki: sayi("arac_hakki"), ikinci_arac: f.ikinci_arac.checked,
                                 baglanti_epostasi: f.baglanti_epostasi.checked, kamera_cikis: f.kamera_cikis.checked,
-                                cikis_pencere_sn: sayi("cikis_pencere_sn"), arsiv_gun: sayi("arsiv_gun"), saklama_gun: sayi("saklama_gun") });
+                                cikis_pencere_sn: sayi("cikis_pencere_sn"), arsiv_gun: sayi("arsiv_gun"), saklama_gun: sayi("saklama_gun"),
+                                kamera_ip: f.kamera_ip.value.trim(), role_ip: f.role_ip.value.trim() });
     bildir("Ayarlar kaydedildi"); document.activeElement.blur(); ayarYenile(); islemYenile().catch(() => {});
   } catch (e) { bildir(e.message, true); }
 });

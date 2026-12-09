@@ -79,7 +79,7 @@ IZINLI_CSV = os.path.join(KLASOR, "izinli_plakalar.csv")  # eski dosya: varsa bi
 AYAR_DOSYASI = os.path.join(KLASOR, "data", "ayarlar.json")  # kapi turu, kepenk korumasi (bkz. settings.py)
 BAKIM_ARALIGI_SN = 6 * 3600  # arsivleme/saklama bakimi (bkz. retention.py)
 CANLI_URL ="http://127.0.0.1:8081/canli.mjpg"  # anpr_service.py'nin canli yayini
-KAMERA_IP, ROLE_IP, BARIYER_KANAL, BARIYER_DARBE_MS = "192.168.1.211", "192.168.1.200", 1, 1000
+BARIYER_KANAL, BARIYER_DARBE_MS = 1, 1000  # kamera/role adresi Ayarlar'da (kamera_ip, role_ip)
 
 
 # liste buluttaysa bunlar yalnizca bulut panelinde yapilir
@@ -103,7 +103,7 @@ class Panel:
         ayar_dosyasi = ayar_dosyasi or os.path.join(os.path.dirname(os.path.abspath(self.liste.yol)), "ayarlar.json")
         self.ayarlar = settings.Ayarlar(ayar_dosyasi)
         # kepenkte acilirken ikinci sinyal kapiyi durdurmasin (door.py)
-        self.role = settings.kapi_korumasi(role if role is not None else RoleKarti(ROLE_IP), ayar_dosyasi)
+        self.role = settings.kapi_korumasi(role if role is not None else RoleKarti(self.ayarlar.al("role_ip")), ayar_dosyasi)
         # arac hakki ayarlardan her eklemede taze okunur
         self.liste.kota = lambda: (self.ayarlar.al("arac_hakki"), self.ayarlar.al("ikinci_arac"))
         self.kayit_klasoru = kayit_klasoru
@@ -303,7 +303,7 @@ class Panel:
             pass
         return {
             "performans": performans,
-            "kamera": port_acik(KAMERA_IP, 554),
+            "kamera": port_acik(self.ayarlar.al("kamera_ip"), 554),
             "role": self.role.baglanti_var_mi(),
             "okuma_programi": yas is not None and yas < 10,
             "onizleme_yasi_sn": None if yas is None else round(yas),
@@ -1098,7 +1098,8 @@ def main():
             time.sleep(30)
 
     threading.Thread(target=baglanti_dongusu, daemon=True, name="baglanti").start()
-    threading.Thread(target=camera_config.saat_dongusu, args=(credentials.yukle,), daemon=True, name="kamera-saati").start()
+    threading.Thread(target=camera_config.saat_dongusu, args=(credentials.yukle,),
+                     kwargs={"ip_al": lambda: panel.ayarlar.al("kamera_ip")}, daemon=True, name="kamera-saati").start()
     try:
         sunucu.serve_forever()
     except KeyboardInterrupt:

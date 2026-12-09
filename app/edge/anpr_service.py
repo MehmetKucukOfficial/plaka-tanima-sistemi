@@ -45,7 +45,7 @@ from app.domain.tracker import Takipci  # noqa: E402
 from app.domain.direction import YonBekletici, cikis_mi, yon  # noqa: E402
 from app.adapters.verify_store import DogrulamaDeposu  # noqa: E402
 
-KAMERA_IP = "192.168.1.211"
+KAMERA_IP = "192.168.1.211"  # varsayilan; gercek adres Ayarlar'dan (kamera_ip)
 AKIS = "stream0"  # stream0 = ana akis (3 MP), stream1 = dusuk cozunurluk
 from app.paths import KLASOR
 KAYIT_KLASORU = os.path.join(KLASOR, "kayitlar")
@@ -56,7 +56,7 @@ CANLI_YAYIN_PORTU = 8081  # panelin canli goruntusu (sadece bu bilgisayar)
 CANLI_YAYIN_FPS = 10
 
 # Bariyer (role karti): izinli plaka okununca CH1'e darbe
-ROLE_IP = "192.168.1.200"
+ROLE_IP = "192.168.1.200"  # varsayilan; gercek adres Ayarlar'dan (role_ip)
 BARIYER_KANAL = 1
 BARIYER_DARBE_MS = 1000
 IZINLI_DOSYASI = os.path.join(KLASOR, "data", "anpr.db")
@@ -706,8 +706,9 @@ def son_kayitlari_yukle(takipci: Takipci):
 def bariyer_kur(aktif: bool = True):
     """Izinli listeyi ve role kartini hazirlar; durumu ekrana yazar."""
     liste = IzinliListe(IZINLI_DOSYASI, IZINLI_CSV)
-    role = settings.kapi_korumasi(RoleKarti(ROLE_IP), AYAR_DOSYASI)
     ayar = settings.Ayarlar(AYAR_DOSYASI).hepsi()
+    role_ip = ayar["role_ip"]
+    role = settings.kapi_korumasi(RoleKarti(role_ip), AYAR_DOSYASI)
     darbe_ms = ayar["darbe_ms"] or BARIYER_DARBE_MS
     if not aktif:
         print(f"Bariyer: TEST MODU (role tetiklenmez). Izinli plaka: {len(liste)}")
@@ -715,9 +716,9 @@ def bariyer_kur(aktif: bool = True):
     if ayar["kapi_turu"] == "kepenk":
         print(f"Kapi: KEPENK. Son sinyalden sonra {ayar['kepenk_kilit_sn']} sn yeni sinyal gonderilmez.")
     if role.baglanti_var_mi():
-        print(f"Bariyer: role karti {ROLE_IP} bagli, CH{BARIYER_KANAL} {darbe_ms} ms. Izinli plaka: {len(liste)}")
+        print(f"Bariyer: role karti {role_ip} bagli, CH{BARIYER_KANAL} {darbe_ms} ms. Izinli plaka: {len(liste)}")
     else:
-        print(f"UYARI: role kartina ({ROLE_IP}) ulasilamadi: {role.son_hata}. Plaka okuma devam eder; "
+        print(f"UYARI: role kartina ({role_ip}) ulasilamadi: {role.son_hata}. Plaka okuma devam eder; "
               "bariyer acilamazsa kayda HATA yazilir.")
     if not len(liste):
         print("  Not: izinli liste bos. Plakalari yonetim panelinden ekleyin.")
@@ -746,7 +747,7 @@ def canli(alpr: ALPR, pencere: bool = True):
         return durdur.is_set()
 
     kullanici, sifre = os.environ.get(ENV_KULLANICI, ""), os.environ.get(ENV_SIFRE, "")
-    url = f"rtsp://{quote(kullanici, safe='')}:{quote(sifre, safe='')}@{KAMERA_IP}:554/{AKIS}"
+    url = f"rtsp://{quote(kullanici, safe='')}:{quote(sifre, safe='')}@{settings.Ayarlar(AYAR_DOSYASI).al('kamera_ip')}:554/{AKIS}"
     print("Kameraya baglaniliyor...")
     kamera = SonKare(url)
     if not kamera.calisiyor:

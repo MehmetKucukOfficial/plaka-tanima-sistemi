@@ -30,8 +30,13 @@ Yaz "  PLAKA TANIMA SISTEMI" "Cyan"
 Yaz "  ---------------------" "Cyan"
 
 # 1) Cihazlar
-$kamera = PortAcik "192.168.1.211" 554
-$role = PortAcik "192.168.1.200" 502
+# Adresler panelin Ayarlar sayfasindan (data\ayarlar.json); dosya yoksa varsayilan
+$ayar = $null
+try { $ayar = Get-Content (Join-Path $proje "data\ayarlar.json") -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json } catch { }
+$kameraIp = if ($ayar -and $ayar.kamera_ip) { $ayar.kamera_ip } else { "192.168.1.211" }
+$roleIp = if ($ayar -and $ayar.role_ip) { $ayar.role_ip } else { "192.168.1.200" }
+$kamera = PortAcik $kameraIp 554
+$role = PortAcik $roleIp 502
 Yaz ("  Kamera      : " + $(if ($kamera) { "bagli" } else { "ULASILAMIYOR (kablo / adaptor / 1-2 dk acilis suresi)" })) $(if ($kamera) { "Green" } else { "Yellow" })
 Yaz ("  Role karti  : " + $(if ($role) { "bagli" } else { "ULASILAMIYOR (kablo / adaptor)" })) $(if ($role) { "Green" } else { "Yellow" })
 

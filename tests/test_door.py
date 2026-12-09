@@ -97,6 +97,21 @@ def test_ayarlar_varsayilan_ve_denetim():
     assert a.al("kapi_turu") == "kepenk"
 
 
+def test_cihaz_adresleri_yalnizca_yerel_ip():
+    yol = os.path.join(tempfile.mkdtemp(), "ayarlar.json")
+    a = settings.Ayarlar(yol)
+    assert a.al("kamera_ip") == "192.168.1.211" and a.al("role_ip") == "192.168.1.200"
+    a.degistir({"kamera_ip": "10.77.0.11", "role_ip": "172.16.5.20"})
+    assert settings.Ayarlar(yol).al("kamera_ip") == "10.77.0.11"
+    for kotu in ("8.8.8.8", "127.0.0.1", "169.254.1.1", "192.168.1", "kamera.local", "", 5, "10.0.0.1:554"):
+        try:
+            a.degistir({"kamera_ip": kotu})
+            raise AssertionError(f"kabul edilmemeliydi: {kotu}")
+        except ValueError:
+            pass
+    assert a.al("kamera_ip") == "10.77.0.11"
+
+
 def test_bozuk_ayar_dosyasi_varsayilana_doner():
     yol = os.path.join(tempfile.mkdtemp(), "ayarlar.json")
     with open(yol, "w", encoding="utf-8") as f:

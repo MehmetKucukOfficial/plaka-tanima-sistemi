@@ -45,14 +45,15 @@ def guvenlik(kullanici, sifre):
 
 
 class Kamera:
-    def __init__(self, kullanici, sifre):
+    def __init__(self, kullanici, sifre, ip=None):
         self.k, self.s = kullanici, sifre
+        self.adres = f"http://{ip}" if ip else KAMERA
 
     def soap(self, servis, govde, ek_ns=""):
         zarf = ('<?xml version="1.0" encoding="utf-8"?>'
                 f'<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:tt="{TT}" {ek_ns}>'
                 f"{guvenlik(self.k, self.s)}<s:Body>{govde}</s:Body></s:Envelope>")
-        istek = urllib.request.Request(f"{KAMERA}/onvif/{servis}", data=zarf.encode(),
+        istek = urllib.request.Request(f"{self.adres}/onvif/{servis}", data=zarf.encode(),
                                        headers={"Content-Type": "application/soap+xml; charset=utf-8"})
         try:
             with urllib.request.urlopen(istek, timeout=8) as r:
@@ -160,14 +161,14 @@ def saati_duzelt(kam, simdi=None):
     return "duzeltildi" if "SetSystemDateAndTimeResponse" in c and "Fault" not in c else "kabul_edilmedi"
 
 
-def saat_dongusu(kimlik_al, bekle=time.sleep):
+def saat_dongusu(kimlik_al, bekle=time.sleep, ip_al=None):
     """Panel acikken kamera saatini dogru tutar (kamera elektrik gidince 2018'e doner).
     Hata metni yazdirilmaz: kamera cevabi kullanici adini icerebilir."""
     onceki = None
     while True:
         try:
             kimlik = kimlik_al()
-            sonuc = saati_duzelt(Kamera(*kimlik)) if kimlik else "sifre_yok"
+            sonuc = saati_duzelt(Kamera(*kimlik, ip=ip_al() if ip_al else None)) if kimlik else "sifre_yok"
         except Exception as e:  # kamera kapaliyken de panel calissin
             sonuc = type(e).__name__
         if sonuc == "duzeltildi" or sonuc != onceki:

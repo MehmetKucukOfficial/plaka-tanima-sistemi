@@ -293,6 +293,10 @@ document.documentElement.dataset.bsTheme = localStorage.getItem("tema") ||
                 <div class="form-text">Arkası görünen araca kepenk sinyali gönderilmez, plakasıyla çıkış yazılır.</div></div>
               <div class="col-md-3"><label class="form-label small">Fotoselden sonra çıkış sayma (sn)</label><input class="form-control" type="number" min="0" max="120" name="cikis_pencere_sn">
                 <div class="form-text">Fotosel çalıştıktan sonra yönü belirsiz okuma çıkış sayılır.</div></div>
+              <div class="col-12"><h3 class="h6 mt-2 mb-0">Cihaz adresleri</h3></div>
+              <div class="col-md-3"><label class="form-label small" for="kamera_ip">Kamera IP</label><input class="form-control" name="kamera_ip" id="kamera_ip" inputmode="decimal" autocomplete="off"></div>
+              <div class="col-md-3"><label class="form-label small" for="role_ip">Röle kartı IP</label><input class="form-control" name="role_ip" id="role_ip" inputmode="decimal" autocomplete="off"></div>
+              <div class="col-md-6 align-self-end"><div class="form-text">Değişiklik, sistem Durdur + Başlat ile yeniden açılınca geçerli olur.</div></div>
               <div class="col-12"><h3 class="h6 mt-2 mb-0">Kişisel veri saklama (KVKK)</h3></div>
               <div class="col-md-3"><label class="form-label small" for="arsiv_gun">Tam kalite saklama (gün)</label><input class="form-control" type="number" min="7" max="365" name="arsiv_gun" id="arsiv_gun">
                 <div class="form-text">Sonra küçük fotoğraflı aylık arşive geçer.</div></div>
@@ -392,6 +396,6 @@ document.documentElement.dataset.bsTheme = localStorage.getItem("tema") ||
 <script src="/canli.js"></script>
 <script src="/ui/islemler.js?v=1"></script>
 <script src="/ui/panel.js?v=10"></script>
-<script src="/ui/panel-site.js?v=5"></script>
+<script src="/ui/panel-site.js?v=6"></script>
 </body>
 </html>
