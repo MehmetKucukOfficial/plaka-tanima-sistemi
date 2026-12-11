@@ -28,6 +28,9 @@ async function durumYenile() {
     $("#d-kapi").hidden = d.kapi === undefined; pil("#d-kapi", d.kapi, "Kapı");
     pil("#d-kamera", d.kamera, "Kamera"); pil("#d-role", d.role, "Röle"); pil("#d-okuma", d.okuma_programi, "Plaka okuma");
     $("#okuma-uyari").hidden = d.okuma_programi || d.simulasyon;
+    // otomatik bulma bir adresi duzelttiyse (ya da secim gerekiyorsa) bilgi karti
+    $("#adres-olayi").hidden = !d.adres_olayi;
+    if (d.adres_olayi) $("#adres-olayi").textContent = `${d.adres_olayi.zaman} · ${d.adres_olayi.yazi}`;
     simulasyonBandi(d.simulasyon); $("#sim-kart").hidden = !d.simulasyon;
     performansGoster(d.performans);
     dogrulaCiz($("#dogrula"), d.dogrula, () => { durumYenile(); gecisYenile().catch(() => {}); });

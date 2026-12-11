@@ -300,8 +300,10 @@ def tespit_et(alpr: ALPR, kare, parca=None, ilgi=()):
 class SonKare:
     """Kameradan surekli okuyup sadece en son kareyi tutar; baglanti koparsa yeniden baglanir."""
 
-    def __init__(self, url: str):
-        self.url = url
+    def __init__(self, url):
+        # url: metin ya da fonksiyon. Fonksiyon her yeniden baglanmada cagrilir: kameranin adresi degisip
+        # panel yeni adresi bulunca (discovery.py) okuma programi yeniden baslamadan yeni adrese baglanir.
+        self._url_al = url if callable(url) else (lambda: url)
         self.cap = self._ac()
         self.kare = None
         self.zaman = 0.0
@@ -311,7 +313,7 @@ class SonKare:
         threading.Thread(target=self._dongu, daemon=True).start()
 
     def _ac(self):
-        cap = cv2.VideoCapture(self.url, cv2.CAP_FFMPEG)
+        cap = cv2.VideoCapture(self._url_al(), cv2.CAP_FFMPEG)
         cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
         return cap
 
@@ -708,7 +710,8 @@ def bariyer_kur(aktif: bool = True):
     liste = IzinliListe(IZINLI_DOSYASI, IZINLI_CSV)
     ayar = settings.Ayarlar(AYAR_DOSYASI).hepsi()
     role_ip = ayar["role_ip"]
-    role = settings.kapi_korumasi(RoleKarti(role_ip), AYAR_DOSYASI)
+    # adres her sinyalde ayardan okunur: panel adresi degistirirse (otomatik bulma) okuma yeniden baslamaz
+    role = settings.kapi_korumasi(RoleKarti(ip_al=lambda: settings.Ayarlar(AYAR_DOSYASI).al("role_ip")), AYAR_DOSYASI)
     darbe_ms = ayar["darbe_ms"] or BARIYER_DARBE_MS
     if not aktif:
         print(f"Bariyer: TEST MODU (role tetiklenmez). Izinli plaka: {len(liste)}")
@@ -747,7 +750,10 @@ def canli(alpr: ALPR, pencere: bool = True):
         return durdur.is_set()
 
     kullanici, sifre = os.environ.get(ENV_KULLANICI, ""), os.environ.get(ENV_SIFRE, "")
-    url = f"rtsp://{quote(kullanici, safe='')}:{quote(sifre, safe='')}@{settings.Ayarlar(AYAR_DOSYASI).al('kamera_ip')}:554/{AKIS}"
+    def url():  # adres her baglanmada ayardan okunur
+        ip = settings.Ayarlar(AYAR_DOSYASI).al("kamera_ip")
+        return f"rtsp://{quote(kullanici, safe='')}:{quote(sifre, safe='')}@{ip}:554/{AKIS}"
+
     print("Kameraya baglaniliyor...")
     kamera = SonKare(url)
     if not kamera.calisiyor:

@@ -8,6 +8,7 @@ from __future__ import annotations
 import ipaddress
 import json
 import os
+import re
 
 from app.adapters.file_lock import kilitli
 
@@ -28,10 +29,15 @@ VARSAYILAN = {
     # saklama_gun dolunca gecis, fotograf, islem kaydi, ziyaretci ve kargo kayitlari silinir
     "arsiv_gun": 30,
     "saklama_gun": 365,
-    # Cihaz adresleri. Kamera ve role ayri bir cihaz aginda (2. Ethernet) olabilir; degisiklik plaka
-    # okuma ve panel yeniden baslayinca gecerli olur.
+    # Cihaz adresleri. Kamera ve role ayri bir cihaz aginda (2. Ethernet) olabilir. Role adresi her
+    # sinyalde, kamera adresi her yeniden baglanmada okunur: yeniden baslatma gerekmez.
     "kamera_ip": "192.168.1.211",
     "role_ip": "192.168.1.200",
+    # Cihazin degismeyen donanim numarasi (discovery.py): adres degisirse cihaz bununla yeniden bulunur.
+    # Bos: henuz okunmadi (calisan cihazdan ilk denetimde okunur).
+    "kamera_mac": "",
+    "role_mac": "",
+    "otomatik_bul": True,     # kamera/role cevap vermezse agda arayip adresi kendiliginden duzelt
 }
 
 # alan -> (tur, en az, en cok) ya da izin verilen degerler
@@ -49,6 +55,9 @@ _KURALLAR = {
     "saklama_gun": (int, 30, 3650),
     "kamera_ip": ("ip",),
     "role_ip": ("ip",),
+    "kamera_mac": ("mac",),
+    "role_mac": ("mac",),
+    "otomatik_bul": (bool,),
 }
 
 
@@ -76,6 +85,12 @@ def denetle(degisiklik: dict) -> dict:
             if not adres.is_private or adres.is_loopback or adres.is_link_local:
                 raise ValueError(f"{ad}: yerel ağ adresi olmalı (192.168.x.x, 10.x.x.x, 172.16-31.x.x)")
             deger = str(adres)
+        elif kural[0] == "mac":
+            # bos = bilinmiyor; yoksa aa-bb-cc-dd-ee-ff (':' de kabul edilir, '-' ile saklanir)
+            temiz_mac = deger.strip().lower().replace(":", "-") if isinstance(deger, str) else None
+            if temiz_mac is None or (temiz_mac and not re.fullmatch(r"(?:[0-9a-f]{2}-){5}[0-9a-f]{2}", temiz_mac)):
+                raise ValueError(f"{ad}: aa-bb-cc-dd-ee-ff biçiminde donanım adresi olmalı")
+            deger = temiz_mac
         elif deger not in kural:
             raise ValueError(f"{ad}: {', '.join(kural)} olmalı")
         temiz[ad] = deger

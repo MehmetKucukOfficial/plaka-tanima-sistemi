@@ -130,8 +130,44 @@ async function ayarYenile() {
   if (f.contains(document.activeElement)) return;
   for (const k of ["kapi_turu", "kepenk_kilit_sn", "darbe_ms", "cikis_girisi", "arac_hakki", "cikis_pencere_sn", "arsiv_gun", "saklama_gun", "kamera_ip", "role_ip"]) f.elements[k].value = a[k];
   f.ikinci_arac.checked = a.ikinci_arac; f.baglanti_epostasi.checked = a.baglanti_epostasi; f.kamera_cikis.checked = a.kamera_cikis;
+  f.otomatik_bul.checked = a.otomatik_bul;
   f.querySelector("[data-kepenk]").hidden = a.kapi_turu !== "kepenk";
 }
+
+// --- Cihazlari bul: agdaki kamera ve role kartlari listelenir, biri secilince adres + donanim no kaydedilir ---
+$("#cihaz-bul").addEventListener("click", async (ev) => {
+  const dugme = ev.currentTarget, kutu = $("#cihaz-listesi");
+  dugme.disabled = true; dugme.textContent = "Aranıyor… (10 sn kadar)";
+  kutu.hidden = true; kutu.replaceChildren();
+  try {
+    const b = await api("/api/cihaz_bul"), a = await api("/api/ayarlar");
+    const satir = (tur, c) => {
+      const secili = a[`${tur}_ip`] === c.ip;
+      const kullan = el("button", { type: "button", class: "btn btn-sm " + (secili ? "btn-success" : "btn-primary"), disabled: secili },
+        secili ? "Kullanılıyor" : "Bunu kullan");
+      kullan.addEventListener("click", async () => {
+        try {
+          await api("/api/cihaz_sec", { tur, ip: c.ip, mac: c.mac || "" });
+          bildir(`${tur === "kamera" ? "Kamera" : "Röle kartı"} adresi: ${c.ip}`);
+          ayarYenile(); $("#cihaz-bul").click();
+        } catch (e) { bildir(e.message, true); }
+      });
+      return el("tr", {}, el("td", {}, tur === "kamera" ? "Kamera" : "Röle kartı"), el("td", {}, el("code", {}, c.ip)),
+        el("td", { class: "small text-secondary" }, c.ad || "—"), el("td", { class: "small text-secondary d-none d-md-table-cell" }, c.mac || "—"),
+        el("td", { class: "text-end" }, kullan));
+    };
+    const satirlar = [...b.kameralar.map((c) => satir("kamera", c)), ...b.roleler.map((c) => satir("role", c))];
+    kutu.append(satirlar.length
+      ? el("div", { class: "table-responsive" }, el("table", { class: "table table-sm align-middle mb-1" },
+          el("thead", {}, el("tr", {}, el("th", {}, "Cihaz"), el("th", {}, "Adres"), el("th", {}, "Marka / model"),
+            el("th", { class: "d-none d-md-table-cell" }, "Donanım no"), el("th", {}))),
+          el("tbody", {}, satirlar)))
+      : el("div", { class: "alert alert-warning mb-1" }, "Ağda kamera ya da röle kartı bulunamadı. Kablosu takılı ve ışığı yanıyor mu?"),
+      el("div", { class: "form-text" }, b.simulasyon ? "SİMÜLASYON: gerçek ağ taranmadı." : `Taranan ağlar: ${b.aglar.join(", ") || "—"}`));
+    kutu.hidden = false;
+  } catch (e) { bildir(e.message, true); }
+  finally { dugme.disabled = false; dugme.textContent = "Cihazları bul"; }
+});
 $("#ayar-form").kapi_turu.addEventListener("change", (ev) => { $("#ayar-form").querySelector("[data-kepenk]").hidden = ev.target.value !== "kepenk"; });
 $("#ayar-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
@@ -141,7 +177,7 @@ $("#ayar-form").addEventListener("submit", async (ev) => {
                                 cikis_girisi: sayi("cikis_girisi"), arac_hakki: sayi("arac_hakki"), ikinci_arac: f.ikinci_arac.checked,
                                 baglanti_epostasi: f.baglanti_epostasi.checked, kamera_cikis: f.kamera_cikis.checked,
                                 cikis_pencere_sn: sayi("cikis_pencere_sn"), arsiv_gun: sayi("arsiv_gun"), saklama_gun: sayi("saklama_gun"),
-                                kamera_ip: f.kamera_ip.value.trim(), role_ip: f.role_ip.value.trim() });
+                                kamera_ip: f.kamera_ip.value.trim(), role_ip: f.role_ip.value.trim(), otomatik_bul: f.otomatik_bul.checked });
     bildir("Ayarlar kaydedildi"); document.activeElement.blur(); ayarYenile(); islemYenile().catch(() => {});
   } catch (e) { bildir(e.message, true); }
 });

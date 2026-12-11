@@ -56,6 +56,7 @@ from app.domain import reports
 from app.domain.alerts import BaglantiIzleyici
 from app.domain import stats
 from app.domain.plate_rules import bicimle, temizle, tr_gecerli
+from app.adapters import discovery
 from app.adapters.relay import RoleKarti
 
 from app.paths import KLASOR
@@ -103,7 +104,11 @@ class Panel:
         ayar_dosyasi = ayar_dosyasi or os.path.join(os.path.dirname(os.path.abspath(self.liste.yol)), "ayarlar.json")
         self.ayarlar = settings.Ayarlar(ayar_dosyasi)
         # kepenkte acilirken ikinci sinyal kapiyi durdurmasin (door.py)
-        self.role = settings.kapi_korumasi(role if role is not None else RoleKarti(self.ayarlar.al("role_ip")), ayar_dosyasi)
+        self.role = settings.kapi_korumasi(
+            role if role is not None else RoleKarti(ip_al=lambda: self.ayarlar.al("role_ip")), ayar_dosyasi)
+        # yalnizca sahadaki panelde (main) kurulur: testler ve bulut paneli gercek agi taramasin
+        self.adres_takibi = None  # discovery.AdresTakibi
+        self.cihaz_bulucu = None  # discovery.cihazlari_bul
         # arac hakki ayarlardan her eklemede taze okunur
         self.liste.kota = lambda: (self.ayarlar.al("arac_hakki"), self.ayarlar.al("ikinci_arac"))
         self.kayit_klasoru = kayit_klasoru
@@ -146,7 +151,26 @@ class Panel:
                 ek = ("\n\nKapı otomatik açılmıyor olabilir. Kabloyu, adaptörü ve cihazın ışıklarını kontrol edin."
                       if olay == "koptu" else "")
                 self.hesaplar.yoneticilere_bildir(yazi, f"{datetime.now():%d.%m.%Y %H:%M}: {yazi}.{ek}")
+        if self.adres_takibi is not None:  # uzun kopuklukta cihazi agda ara (adresi degismis olabilir)
+            aranacak = self.adres_takibi.adim({"kamera": bool(d.get("kamera")), "role": bool(d.get("role"))})
+            if aranacak:  # tarama birkac sn surer: denetim dongusu beklemesin
+                threading.Thread(target=self.adres_takibi.ara, args=(aranacak,), daemon=True, name="cihaz-ara").start()
         return olaylar
+
+    def adres_bildir(self, yazi: str):
+        """Otomatik bulma bir adresi duzeltince (ya da secim gerekince) islem kaydi + yoneticilere e-posta."""
+        self.islemler.basla("sistem", "sistem", "-", "ayar", yazi, "tamam")
+        if self.ayarlar.al("baglanti_epostasi"):
+            self.hesaplar.yoneticilere_bildir(yazi, f"{datetime.now():%d.%m.%Y %H:%M}: {yazi}.")
+
+    def cihaz_sec(self, tur: str, ip: str, mac: str = "") -> dict:
+        """Paneldeki 'Bunu kullan': adres ve donanim numarasi birlikte kaydedilir."""
+        if tur not in ("kamera", "role"):
+            raise ValueError("tur: kamera ya da role olmali")
+        yeni = self.ayarlar.degistir({f"{tur}_ip": ip, f"{tur}_mac": mac or ""})
+        self.islemler.basla("sistem", "panel", "-", "ayar", f"{'Kamera' if tur == 'kamera' else 'Röle kartı'} "
+                            f"adresi seçildi: {ip}", "tamam")
+        return yeni
 
     def okuma_bilgisi(self):
         b = self.yonetici.bilgi()
@@ -281,7 +305,8 @@ class Panel:
     def durum(self):
         return self.saha_durumu() | {"izinli_sayisi": len(self.liste.hepsi()), "saat": f"{datetime.now():%H:%M:%S}",
                                      "kopuk": self.izleyici.kopuklar(time.time()),
-                                     "dogrula": self.dogrulama.bekleyenler(), "simulasyon": bool(self.simulasyon)}
+                                     "dogrula": self.dogrulama.bekleyenler(), "simulasyon": bool(self.simulasyon),
+                                     "adres_olayi": self.adres_takibi.son_olay if self.adres_takibi else None}
 
     def _yerel_durum(self):
         """Kamera, role ve okuma programi; bu bilgisayardan bakilir."""
@@ -324,7 +349,7 @@ GET_YOLLARI = {
     "/api/giris": "_g_giris", "/api/ben": "_g_ben", "/api/hesaplar": "_g_hesaplar", "/api/islemler": "_g_islemler",
     "/api/izinli": "_g_izinli", "/api/gecisler": "_g_gecisler", "/api/sakin": "_g_sakin", "/api/istekler": "_g_istekler",
     "/api/misafirler": "_g_misafirler", "/api/okuma": "_g_okuma", "/api/durum": "_g_durum", "/api/depolama": "_g_depolama",
-    "/api/istatistik": "_g_istatistik", "/api/ayarlar": "_g_ayarlar",
+    "/api/istatistik": "_g_istatistik", "/api/ayarlar": "_g_ayarlar", "/api/cihaz_bul": "_g_cihaz_bul",
     "/api/site/daireler": "_g_site_daireler", "/api/site/kisiler": "_g_site_kisiler", "/api/ziyaretciler": "_g_ziyaretciler",
     "/api/kargolar": "_g_kargolar", "/api/sakin/kargolar": "_g_sakin_kargolar", "/api/rapor": "_g_rapor",
     "/onizleme.jpg": "_g_onizleme", "/kare.jpg": "_g_kare", "/canli.mjpg": "_g_canli",
@@ -342,6 +367,7 @@ POST_YOLLARI = {
     "/api/sakin/iptal": "_p_sakin_iptal", "/api/istekler/onayla": "_p_istek_onayla", "/api/istekler/reddet": "_p_istek_reddet",
     "/api/okuma/baslat": "_p_okuma_baslat", "/api/okuma/durdur": "_p_okuma_durdur", "/api/okuma/kimlik_sil": "_p_kimlik_sil",
     "/api/bakim": "_p_bakim", "/api/bariyer/ac": "_p_bariyer_ac", "/api/ayarlar": "_p_ayarlar",
+    "/api/cihaz_sec": "_p_cihaz_sec",
     "/api/site/daire": "_p_site_daire", "/api/site/kisi": "_p_site_kisi", "/api/site/kisi/cikar": "_p_site_kisi_cikar",
     "/api/arac/durum": "_p_arac_durum", "/api/elle_gecis": "_p_elle_gecis", "/api/dogrula": "_p_dogrula",
     "/api/simulasyon/arac": "_p_simulasyon_arac", "/api/ziyaretci": "_p_ziyaretci",
@@ -880,7 +906,27 @@ def isleyici_sinifi(panel: Panel, https: bool = False):
                 credentials.sil(panel.kimlik_dosyasi)
 
         def _p_ayarlar(self, veri, ip):
+            if isinstance(veri, dict):
+                eski = panel.ayarlar.hepsi()
+                for tur in ("kamera", "role"):  # adres elle degisti: eski cihazin donanim numarasi artik gecersiz
+                    if f"{tur}_ip" in veri and veri[f"{tur}_ip"] != eski[f"{tur}_ip"] and f"{tur}_mac" not in veri:
+                        veri[f"{tur}_mac"] = ""
             return self._json({"tamam": True, "ayarlar": panel.ayarlar.degistir(veri)})
+
+        def _g_cihaz_bul(self, q, rol):
+            if panel.simulasyon:  # demo: gercek ag taranmaz
+                return self._json({"kameralar": [{"ip": "192.168.1.211", "mac": "", "ad": "SİMÜLASYON kamera"}],
+                                   "roleler": [{"ip": "192.168.1.200", "mac": "", "ad": "SİMÜLASYON röle"}],
+                                   "aglar": [], "simulasyon": True})
+            if panel.cihaz_bulucu is None:
+                raise ValueError("Cihaz arama yalnızca kapıdaki bilgisayarın panelinde çalışır.")
+            return self._json(panel.cihaz_bulucu())
+
+        def _p_cihaz_sec(self, veri, ip):
+            if not isinstance(veri, dict):
+                raise ValueError("gecersiz istek")
+            return self._json({"tamam": True, "ayarlar": panel.cihaz_sec(veri.get("tur", ""), veri.get("ip", ""),
+                                                                        veri.get("mac", ""))})
 
         # --- site yapisi (yonetici) ---
         def _p_site_daire(self, veri, ip):
@@ -1097,6 +1143,9 @@ def main():
                 print(f"Baglanti denetimi hatasi: {e}")
             time.sleep(30)
 
+    # kamera/role uzun sure cevap vermezse agda arar, adresi degismisse ayari kendisi duzeltir
+    panel.adres_takibi = discovery.AdresTakibi(panel.ayarlar, panel.adres_bildir)
+    panel.cihaz_bulucu = discovery.cihazlari_bul
     threading.Thread(target=baglanti_dongusu, daemon=True, name="baglanti").start()
     threading.Thread(target=camera_config.saat_dongusu, args=(credentials.yukle,),
                      kwargs={"ip_al": lambda: panel.ayarlar.al("kamera_ip")}, daemon=True, name="kamera-saati").start()

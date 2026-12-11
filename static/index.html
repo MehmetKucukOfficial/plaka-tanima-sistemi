@@ -68,6 +68,7 @@ document.documentElement.dataset.bsTheme = localStorage.getItem("tema") ||
     <!-- ============ ANA SAYFA ============ -->
     <section id="s-ana" hidden>
       <a class="alert alert-warning d-flex align-items-center gap-2 text-decoration-none" id="okuma-uyari" href="#ayarlar" hidden></a>
+      <a class="alert alert-info d-block text-decoration-none" id="adres-olayi" href="#ayarlar" hidden></a>
       <div class="row g-3 mb-3">
         <div class="col-6 col-xl-3"><div class="kart ozet"><span class="simge mavi"><svg class="ikon"><use href="/ui/ikonlar.svg#i-arac"/></svg></span>
           <div><div class="etiket">Bugün giriş</div><div class="deger" id="o-toplam">–</div><div class="ek" id="o-tekil">&nbsp;</div></div></div></div>
@@ -296,7 +297,12 @@ document.documentElement.dataset.bsTheme = localStorage.getItem("tema") ||
               <div class="col-12"><h3 class="h6 mt-2 mb-0">Cihaz adresleri</h3></div>
               <div class="col-md-3"><label class="form-label small" for="kamera_ip">Kamera IP</label><input class="form-control" name="kamera_ip" id="kamera_ip" inputmode="decimal" autocomplete="off"></div>
               <div class="col-md-3"><label class="form-label small" for="role_ip">Röle kartı IP</label><input class="form-control" name="role_ip" id="role_ip" inputmode="decimal" autocomplete="off"></div>
-              <div class="col-md-6 align-self-end"><div class="form-text">Değişiklik, sistem Durdur + Başlat ile yeniden açılınca geçerli olur.</div></div>
+              <div class="col-md-6 align-self-end"><button class="btn btn-outline-primary" type="button" id="cihaz-bul">Cihazları bul</button>
+                <div class="form-text">Ağdaki kamerayı ve röle kartını bulur; listeden seçin. Cihazlara dokunmaz, yalnızca sorar.</div></div>
+              <div class="col-12" id="cihaz-listesi" hidden></div>
+              <div class="col-md-6"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="otomatik_bul" id="otomatik_bul">
+                <label class="form-check-label" for="otomatik_bul">Adres değişirse kendiliğinden bul</label></div>
+                <div class="form-text">Kamera ya da röle 1,5 dk cevap vermezse ağda aranır; aynı cihaz (donanım numarasından tanınır) yeni adresteyse ayar düzeltilir.</div></div>
               <div class="col-12"><h3 class="h6 mt-2 mb-0">Kişisel veri saklama (KVKK)</h3></div>
               <div class="col-md-3"><label class="form-label small" for="arsiv_gun">Tam kalite saklama (gün)</label><input class="form-control" type="number" min="7" max="365" name="arsiv_gun" id="arsiv_gun">
                 <div class="form-text">Sonra küçük fotoğraflı aylık arşive geçer.</div></div>
@@ -395,7 +401,7 @@ document.documentElement.dataset.bsTheme = localStorage.getItem("tema") ||
 <script src="/hesabim.js"></script>
 <script src="/canli.js"></script>
 <script src="/ui/islemler.js?v=1"></script>
-<script src="/ui/panel.js?v=10"></script>
-<script src="/ui/panel-site.js?v=6"></script>
+<script src="/ui/panel.js?v=11"></script>
+<script src="/ui/panel-site.js?v=7"></script>
 </body>
 </html>

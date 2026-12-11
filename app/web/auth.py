@@ -86,6 +86,8 @@ YETKILER = {
     ("GET", "/api/rapor"): {YONETICI},
     ("GET", "/api/ayarlar"): {YONETICI},  # kapi turu, kepenk korumasi, fotosel girisi, arac hakki
     ("POST", "/api/ayarlar"): {YONETICI},
+    ("GET", "/api/cihaz_bul"): {YONETICI},   # agdaki kamera/role kartlarini listeler (yalnizca okur)
+    ("POST", "/api/cihaz_sec"): {YONETICI},  # bulunanlardan birini kamera/role adresi yapar
     ("GET", "/arsiv/"): {YONETICI},
     ("GET", "/api/islemler"): {YONETICI},
     ("GET", "/api/hesaplar"): {YONETICI},

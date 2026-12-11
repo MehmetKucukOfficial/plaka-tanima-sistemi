@@ -27,11 +27,19 @@ class RoleHatasi(RuntimeError):
 
 
 class RoleKarti:
-    def __init__(self, ip: str = "192.168.1.200", port: int = 502, birim: int = 1, zaman_asimi: float = 1.5):
-        self.ip, self.port, self.birim, self.zaman_asimi = ip, port, birim, zaman_asimi
+    def __init__(self, ip: str = "192.168.1.200", port: int = 502, birim: int = 1, zaman_asimi: float = 1.5,
+                 ip_al=None):
+        # ip_al: adres her istekte ayardan okunur (adres panelden ya da otomatik bulmayla degisince
+        # program yeniden baslatilmadan yeni adres kullanilir)
+        self._ip, self.ip_al = ip, ip_al
+        self.port, self.birim, self.zaman_asimi = port, birim, zaman_asimi
         self._islem_no = 0
         self._kilit = threading.Lock()
         self.son_hata: str | None = None
+
+    @property
+    def ip(self) -> str:
+        return self.ip_al() if self.ip_al else self._ip
 
     # --- Modbus TCP ---
     def _istek(self, pdu: bytes) -> bytes:
