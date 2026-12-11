@@ -35,3 +35,5 @@ OpaxCamera.jpeg
 *.log
 # Kurulum paketi ciktisi (scripts/build_package.ps1)
 /dist/
+# Internetsiz kurulum dosyalari: Python kurucusu ve paketler (scripts/build_package.ps1)
+/kurulum_dosyalari/
