@@ -22,12 +22,28 @@ function sekmeAc(ad) { location.hash = ad; sekmeGoster(); }
 sekmeGoster();
 
 // --- Durum ---
+// Kamera/role 2 dk'dan uzun kopuksa (sunucu alerts.BaglantiIzleyici) ana sayfanin ustunde kirmizi uyari.
+// Ust cubuktaki kucuk nokta gozden kacabilir; gorevli kapinin elle acilmasi gerektigini bilmeli.
+function kopukGoster(kopuk) {
+  const kutu = $("#kopuk-uyari"), cihazlar = Object.entries(kopuk);
+  kutu.hidden = !cihazlar.length;
+  if (!cihazlar.length) return;
+  const sure = (sn) => sn < 3600 ? `${Math.max(1, Math.round(sn / 60))} dakikadır` : `${Math.floor(sn / 3600)} saattir`;
+  kutu.replaceChildren(
+    el("div", { class: "fw-bold" }, cihazlar.map(([ad, sn]) => `${ad} ${sure(sn)} bağlı değil.`).join(" ")),
+    el("div", {}, Object.hasOwn(kopuk, "Röle kartı")
+      ? "Kapı otomatik açılmıyor. Gerekirse kapıyı kendi kumandasıyla açın."
+      : "Plakalar okunmuyor; kapı otomatik açılmıyor olabilir. Gerekirse “Kapıyı aç” düğmesini kullanın."),
+    el("div", { class: "small" }, "Kontrol: cihazın ışığı yanıyor mu, kablosu takılı mı? Adres değiştiyse sistem cihazı kendisi arar (Ayarlar › Cihazları bul)."));
+}
+
 async function durumYenile() {
   try {
     const d = await api("/api/durum");
     $("#d-kapi").hidden = d.kapi === undefined; pil("#d-kapi", d.kapi, "Kapı");
     pil("#d-kamera", d.kamera, "Kamera"); pil("#d-role", d.role, "Röle"); pil("#d-okuma", d.okuma_programi, "Plaka okuma");
     $("#okuma-uyari").hidden = d.okuma_programi || d.simulasyon;
+    kopukGoster(d.kopuk || {});
     // otomatik bulma bir adresi duzelttiyse (ya da secim gerekiyorsa) bilgi karti
     $("#adres-olayi").hidden = !d.adres_olayi;
     if (d.adres_olayi) $("#adres-olayi").textContent = `${d.adres_olayi.zaman} · ${d.adres_olayi.yazi}`;
