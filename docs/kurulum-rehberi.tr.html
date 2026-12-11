@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plaka Tanıma – Kurulum Rehberi</title>
+<!-- Mini bilgisayara internetsiz kurulum, adim adim. Telefonda acilir: adima dokununca "yapildi" isaretlenir.
+     Isaretler bu tarayicida saklanir (localStorage), hicbir yere gonderilmez. -->
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: Arial, Helvetica, sans-serif; font-size: 11pt; color: #111; margin: 0 auto; max-width: 760px; padding: 14px; line-height: 1.45; }
+  h1 { font-size: 17pt; margin: 0 0 4px; }
+  .alt { color: #444; margin: 0 0 10px; }
+  h2 { font-size: 12pt; margin: 18px 0 6px; padding: 4px 8px; background: #e9e9e9; border-left: 5px solid #111; }
+  ol.adim { list-style: none; padding: 0; margin: 0; }
+  ol.adim li { display: flex; gap: 10px; padding: 9px 8px; border-bottom: 1px solid #ddd; cursor: pointer; user-select: none; }
+  ol.adim li .kutu { flex: 0 0 20px; height: 20px; border: 2px solid #111; border-radius: 4px; margin-top: 1px; }
+  ol.adim li.tamam { background: #e6f6ea; }
+  ol.adim li.tamam .kutu { background: #0a7a2f; border-color: #0a7a2f; box-shadow: inset 0 0 0 3px #fff; }
+  code, .yol { font-family: Consolas, monospace; background: #f3f3f3; padding: 1px 4px; border-radius: 3px; word-break: break-all; }
+  .uyari { border: 2px solid #b00; background: #fff4f4; padding: 8px 10px; margin: 10px 0; border-radius: 6px; }
+  .bilgi { border: 2px solid #0a5bb0; background: #f2f7ff; padding: 8px 10px; margin: 10px 0; border-radius: 6px; }
+  .ekran { font-family: Consolas, monospace; background: #0c0c0c; color: #ddd; padding: 8px 10px; border-radius: 6px; font-size: 9.5pt; white-space: pre-wrap; margin: 6px 0; }
+  .ekran b { color: #ffd75e; }
+  .araclar { display: flex; gap: 8px; margin: 18px 0 4px; flex-wrap: wrap; }
+  .araclar button { font: inherit; padding: 9px 14px; border: 1px solid #555; background: #f3f3f3; border-radius: 6px; }
+  #sayac { font-weight: bold; }
+  @media print { .araclar { display: none; } ol.adim li { padding: 5px 4px; } }
+</style>
+</head>
+<body>
+
+<h1>Kurulum Rehberi</h1>
+<p class="alt">Mini bilgisayara internetsiz kurulum. Yaptığın adıma dokun, yeşil olsun. <span id="sayac"></span></p>
+
+<div class="bilgi">
+<b>Kurulum dosyası:</b><br>
+<span class="yol">C:\Users\mehme.DESKTOP-2R8FGOF\Desktop\Arge ve Fizibilite Çalışması\dist\PlakaTanima-20261211-a6154a0-internetsiz.zip</span> (185 MB)<br>
+Adında <b>internetsiz</b> yazanı kullan. Yanındaki eski zip'i kullanma.
+</div>
+
+<h2>0 · Gitmeden önce</h2>
+<ol class="adim">
+  <li><span class="kutu"></span><span>Mini bilgisayarda <b>Windows 10 ya da 11</b> kurulu ve açılıyor. Bir kullanıcı hesabıyla masaüstüne giriliyor.</span></li>
+  <li><span class="kutu"></span><span>En az <b>1 GB</b> boş yeri olan bir <b>USB bellek</b> hazır.</span></li>
+  <li><span class="kutu"></span><span>Zip dosyasını bu bilgisayardan USB belleğe kopyaladın.</span></li>
+  <li><span class="kutu"></span><span>Tavsiye: ilk kurulumu <b>evde</b> yap ve kamerayla röleyi evde bağlayıp dene. Sahada sorun çıkma ihtimali azalır.</span></li>
+</ol>
+
+<h2>1 · Zip'i aç</h2>
+<ol class="adim">
+  <li><span class="kutu"></span><span>USB'yi mini bilgisayara tak. Zip dosyasını <b>Masaüstüne</b> kopyala.</span></li>
+  <li><span class="kutu"></span><span>Zip'e <b>sağ tıkla → "Tümünü ayıkla…" → "Ayıkla"</b>. Masaüstünde aynı adlı bir klasör açılır.</span></li>
+  <li><span class="kutu"></span><span>Açılan klasörün içindeki <b>PlakaTanima</b> klasörüne gir. <b>KURULUM</b> dosyası orada.</span></li>
+</ol>
+<div class="uyari">
+<b>KURULUM.bat'ı neden göremeyebilirsin?</b><br>
+1) Zip'e çift tıklayıp <b>içine bakıyorsan</b>, oradan kurulum çalışmaz. Önce "Tümünü ayıkla" de.<br>
+2) Windows dosya uzantılarını gizler. Dosya ekranda <b>.bat</b> olmadan, sadece <b>KURULUM</b> diye görünür (türü: "Windows Toplu İş Dosyası").<br>
+3) KURULUM.bat sadece bu paketin içinde var. Bu bilgisayardaki proje klasöründe <b>yoktur</b>, olması da gerekmiyor.
+</div>
+
+<h2>2 · Kurulumu çalıştır</h2>
+<ol class="adim">
+  <li><span class="kutu"></span><span><b>KURULUM</b> dosyasına çift tıkla. Siyah bir pencere açılır.</span></li>
+  <li><span class="kutu"></span><span>Mavi bir <b>"Windows bilgisayarınızı korudu"</b> uyarısı çıkarsa <b>"Ek bilgi" → "Yine de çalıştır"</b> de.</span></li>
+  <li><span class="kutu"></span><span>Bekle. Python ve program paketleri kurulur. İnternet gerekmez, <b>2-5 dakika</b> sürer.</span></li>
+</ol>
+
+<h2>3 · Pencerenin sorduğu sorular</h2>
+<p>Bu sorulara harfi yaz ve <b>Enter</b>'a bas.</p>
+<div class="ekran">Kamera ve role hangi girise bagli? Numara yazin (bos: atla)</div>
+<p>→ Şimdilik <b>hiçbir şey yazmadan Enter</b>'a bas (atla). Kamera ve röle adreslerini sonra panelden ayarlarız. Bu soru sadece bilgisayarda ikinci bir kablo girişi varsa çıkar.</p>
+<div class="ekran">Windows yonetici izni soracak: 'Evet' deyin.</div>
+<p>→ Bu yazı çıkarsa, açılan Windows penceresinde <b>Evet</b>'e tıkla.</p>
+<ol class="adim">
+  <li><span class="kutu"></span><span>Sonunda pencerede <b>KURULUM BITTI.</b> yazısını gördün. Kapatmak için Enter'a bas.</span></li>
+  <li><span class="kutu"></span><span>Kırmızı bir <b>HATA</b> yazısı çıktıysa pencerenin <b>fotoğrafını çek</b> ve bana gönder. Başka bir şey yapma.</span></li>
+</ol>
+
+<h2>4 · Sistemi aç</h2>
+<ol class="adim">
+  <li><span class="kutu"></span><span>Masaüstünde yeni kısayollar var. <b>"Plaka Tanima Baslat"</b> kısayoluna çift tıkla.</span></li>
+  <li><span class="kutu"></span><span>Tarayıcıda panel açılır. İlk girişte <b>yönetici hesabını</b> oluştur. Kullanıcı adını ve şifreyi kendin belirle, bir yere not et.</span></li>
+  <li><span class="kutu"></span><span>Kamera yoksa da <b>"Plaka Tanima Demo (Simulasyon)"</b> kısayoluyla sistemi deneyebilirsin.</span></li>
+</ol>
+
+<h2>5 · Kamera ve röleyi bağla</h2>
+<ol class="adim">
+  <li><span class="kutu"></span><span>Kamera, röle kartı ve mini bilgisayar <b>aynı switch'e</b> kabloyla bağlı.</span></li>
+  <li><span class="kutu"></span><span>Panelde <b>Ayarlar → Cihaz adresleri</b> bölümünde adresler doğru. Bugünkü adresler: kamera <code>192.168.1.211</code>, röle <code>192.168.1.200</code>.</span></li>
+  <li><span class="kutu"></span><span>Panelde kamera görüntüsü geliyor.</span></li>
+  <li><span class="kutu"></span><span>Kamera ve röle denemelerini <b>Deneme Kâğıdı</b> ile yap: <span class="yol">docs\deneme-kagidi.tr.html</span></span></li>
+</ol>
+
+<h2>6 · Elektrik gidip gelince kendiliğinden açılsın (bir kez)</h2>
+<ol class="adim">
+  <li><span class="kutu"></span><span><b>BIOS:</b> Bilgisayar açılırken F1 tuşuna bas (Lenovo'da genelde bu tuş). "Power" bölümünde <b>"After Power Loss"</b> ya da <b>"Restore on AC Power Loss"</b> ayarını <b>"Power On"</b> yap. Kaydedip çık.</span></li>
+  <li><span class="kutu"></span><span><b>Otomatik oturum açma:</b> Başlat'a <code>netplwiz</code> yaz ve aç. "Kullanıcıların … parola girmesi gerekir" kutusunun işaretini kaldır, <b>şifreni kendin gir</b>. (Bu kutu görünmüyorsa bana yaz.)</span></li>
+  <li><span class="kutu"></span><span>Dene: bilgisayarın fişini çek, 10 saniye bekle, geri tak. Bilgisayar açılmalı ve <b>5 dakika içinde</b> sistem kendiliğinden başlamalı.</span></li>
+</ol>
+
+<h2>7 · Evden izlemek için (sahada internet varsa)</h2>
+<ol class="adim">
+  <li><span class="kutu"></span><span>Mini bilgisayara <b>AnyDesk</b> ya da <b>RustDesk</b> kur. Bu adım internet ister.</span></li>
+  <li><span class="kutu"></span><span>Bu programda "gözetimsiz erişim" şifresini <b>kendin belirle</b>. Bilgisayarın numarasını not et.</span></li>
+  <li><span class="kutu"></span><span>Evdeki bilgisayarına ya da telefonuna aynı programı kur. Numara ve şifreyle bağlan, paneli oradan aç.</span></li>
+</ol>
+
+<div class="bilgi"><b>Bilmen gereken:</b> Sistem internetsiz de çalışır: plakayı okur, kepengi açar ve kaydeder. İnternet yalnızca evden izlemek için gerekir.</div>
+
+<div class="araclar">
+  <button onclick="window.print()">Yazdır</button>
+  <button onclick="temizle()">İşaretleri temizle</button>
+</div>
+
+<script>
+  // Adima dokununca yesil olur; durum bu tarayicida saklanir.
+  var ANAHTAR = "kurulum-rehberi-v1";
+  var adimlar = Array.prototype.slice.call(document.querySelectorAll("ol.adim li"));
+  function oku() { try { return JSON.parse(localStorage.getItem(ANAHTAR) || "[]"); } catch (e) { return []; } }
+  function yaz(d) { try { localStorage.setItem(ANAHTAR, JSON.stringify(d)); } catch (e) {} }
+  function say() {
+    var n = adimlar.filter(function (li) { return li.classList.contains("tamam"); }).length;
+    document.getElementById("sayac").textContent = "(" + n + " / " + adimlar.length + " tamam)";
+  }
+  var durum = oku();
+  adimlar.forEach(function (li, i) {
+    if (durum[i]) li.classList.add("tamam");
+    li.addEventListener("click", function () {
+      li.classList.toggle("tamam");
+      yaz(adimlar.map(function (x) { return x.classList.contains("tamam") ? 1 : 0; }));
+      say();
+    });
+  });
+  function temizle() {
+    if (!confirm("Bütün işaretler silinsin mi?")) return;
+    adimlar.forEach(function (li) { li.classList.remove("tamam"); });
+    yaz([]); say();
+  }
+  say();
+</script>
+</body>
+</html>
