@@ -352,3 +352,7 @@ Runtime data (git-ignored): `kayitlar/` (pass log + crops), `data/` (database + 
 
 - [Feasibility & system plan (TR)](docs/feasibility-plan.tr.md)
 - [Turkish user manual](docs/README.tr.md)
+
+## License
+
+Proprietary, all rights reserved. Use requires a written agreement. See [LICENSE](LICENSE); open source components: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

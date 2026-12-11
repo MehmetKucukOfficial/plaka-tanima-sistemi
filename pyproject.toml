@@ -4,6 +4,8 @@ version = "0.2.0"
 description = "Automatic number plate recognition with Modbus TCP barrier control and a local web dashboard"
 readme = "README.md"
 requires-python = ">=3.11"
+license = { file = "LICENSE" }   # tum haklari sakli (kapali kaynak)
+authors = [{ name = "Mehmet Küçük" }]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
