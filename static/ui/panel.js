@@ -459,6 +459,8 @@ async function okumaYenile() {
   try { o = await api("/api/okuma"); } catch { $("#okuma-rozet").textContent = "Çalışmıyor"; $("#okuma-rozet").className = "badge sag text-bg-danger"; return; }
   let [yazi, sinif] = OKUMA_DURUM[o.durum] || [o.durum, "text-bg-secondary"];
   if (o.durum === "baglanamadi" && o.sebep) yazi = o.sebep;
+  // program acik ama kameradan kare gelmiyor: plaka okunmuyor, "Çalışıyor" demek yanlis olur
+  if (o.goruntu_yok) [yazi, sinif] = ["Kameradan görüntü gelmiyor", "text-bg-danger"];
   $("#okuma-rozet").textContent = yazi; $("#okuma-rozet").className = "badge sag " + sinif;
   $("#okuma-uyari").replaceChildren(ikon("kamera"), `Plaka okuma çalışmıyor (${yazi}). Açmak için dokunun.`);
   const aktif = ["calisiyor", "baslatiliyor", "yeniden_baslatiliyor"].includes(o.durum);

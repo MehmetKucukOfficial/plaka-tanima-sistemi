@@ -292,6 +292,28 @@ def test_yayin_portu_doluysa_cokmez():
     y1.durdur()
 
 
+def test_kamera_koptuysa_okuma_calisiyor_denmez():
+    """Program acik ama kameradan kare gelmiyorsa (onizleme eski) ekran 'Çalışıyor' dememeli."""
+    taban, p, s, r = kur()
+
+    class SahteYonetici:
+        def bilgi(self):
+            return {"durum": "calisiyor", "kullanici": "x"}
+
+    p.yonetici, p.kimlik_dosyasi = SahteYonetici(), None
+    p.onizleme = os.path.join(tempfile.mkdtemp(), "son_kare.jpg")
+    assert iste(taban, "/api/okuma")[1]["goruntu_yok"] is True          # hic kare yok
+    with open(p.onizleme, "wb") as f:
+        f.write(b"x")
+    eski = time.time() - 60
+    os.utime(p.onizleme, (eski, eski))
+    kod, o = iste(taban, "/api/okuma")
+    assert kod == 200 and o["goruntu_yok"] is True and o["durum"] == "calisiyor"  # kamera koptu
+    os.utime(p.onizleme, None)
+    assert iste(taban, "/api/okuma")[1]["goruntu_yok"] is False         # kare geliyor
+    s.shutdown(); r.shutdown()
+
+
 def test_gercek_liste_dosyasina_dokunulmaz():
     oncesi = os.path.getmtime(P.IZINLI_DOSYASI) if os.path.exists(P.IZINLI_DOSYASI) else None
     taban, p, s, r = kur()

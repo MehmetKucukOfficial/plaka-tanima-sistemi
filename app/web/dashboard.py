@@ -178,6 +178,10 @@ class Panel:
         if b["kayitli_kimlik"] and not b["kullanici"]:
             kayitli = credentials.yukle(self.kimlik_dosyasi)
             b["kullanici"] = kayitli[0] if kayitli else ""
+        # Program acik olsa da kamera koptuysa yeni kare gelmez ve onizleme eskir: o zaman plaka okunmuyor.
+        # 'durum' degismez (start_system.ps1 kullanir); ekran bu alana bakip "goruntu gelmiyor" der.
+        yas = time.time() - os.path.getmtime(self.onizleme) if self.onizleme and os.path.exists(self.onizleme) else None
+        b["goruntu_yok"] = b.get("durum") == "calisiyor" and (yas is None or yas >= 10)
         return b
 
     def okumayi_baslat(self, kullanici="", sifre="", hatirla=False, bariyer_kapali=False):
